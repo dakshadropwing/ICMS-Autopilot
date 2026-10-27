@@ -52,7 +52,11 @@ def _row_to_dict(row) -> dict:
     }
 
 
+_last_good_state: Optional[dict] = None
+
+
 def get_maintenance_state(use_cache: bool = True) -> dict:
+    global _last_good_state
     if use_cache:
         cached = _state_cache.get(_CACHE_KEY)
         if cached is not None:
@@ -61,8 +65,9 @@ def get_maintenance_state(use_cache: bool = True) -> dict:
     from app.database import SessionLocal
     from app.models.maintenance_state import MaintenanceState
 
-    db = SessionLocal()
+    db = None
     try:
+        db = SessionLocal()
         row = db.query(MaintenanceState).filter(MaintenanceState.id == 1).first()
         if row is None:
             row = MaintenanceState(id=1, enabled=False, message=_DEFAULT_MESSAGE)
@@ -70,10 +75,20 @@ def get_maintenance_state(use_cache: bool = True) -> dict:
             db.commit()
             db.refresh(row)
         state = _row_to_dict(row)
+        _last_good_state = state
         _state_cache.set(_CACHE_KEY, state)
         return state
+    except Exception:
+        # The database is unreachable or the table is missing. This runs for EVERY request (health checks included), so
+        # it must not turn a database outage into a 500 on every route: keep serving with the last known state
+        # (or "not in maintenance") and retry after the cache TTL instead of on every request.
+        logger.warning("maintenance state unreadable; using the last known state", exc_info=False)
+        fallback = _last_good_state or {"enabled": False, "message": _DEFAULT_MESSAGE, "updated_at": None, "updated_by": None}
+        _state_cache.set(_CACHE_KEY, fallback)
+        return fallback
     finally:
-        db.close()
+        if db is not None:
+            db.close()
 
 
 def set_maintenance_state(enabled: bool, message: Optional[str] = None, updated_by: Optional[str] = None) -> dict:

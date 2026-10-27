@@ -166,7 +166,21 @@ const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 /** Declare which app this is (call once at start-up). Also routes the app's raw `fetch` calls to the API through the cookie rules. */
 export function setAppId(id) {
     appId = id;
+    purgeLegacyTokens();
     installApiFetch();
+}
+/** Tokens used to live in localStorage; remove any a previous release left in this browser. */
+function purgeLegacyTokens() {
+    try {
+        if (typeof localStorage === 'undefined')
+            return;
+        localStorage.removeItem('icms_token');
+        localStorage.removeItem('icms_refresh_token');
+        localStorage.removeItem('token');
+    }
+    catch {
+        /* storage unavailable */
+    }
 }
 export function getAppId() {
     return appId;
@@ -207,16 +221,7 @@ export function getCsrfToken() {
 export function clearSession() {
     csrfToken = null;
     writeSessionHint(false);
-    try {
-        // Tokens were never meant to be in localStorage; remove any a previous release left behind.
-        if (typeof localStorage !== 'undefined') {
-            localStorage.removeItem('icms_token');
-            localStorage.removeItem('icms_refresh_token');
-        }
-    }
-    catch {
-        /* storage unavailable */
-    }
+    purgeLegacyTokens();
 }
 function isApiUrl(url) {
     const bases = [getApiBaseUrl(), getSuperadminApiBaseUrl()];
@@ -528,5 +533,94 @@ export async function request(path, options = {}) {
     catch {
         throw new Error(`Invalid response format from server (${res.status})`);
     }
+}
+const MAX_MESSAGE = 500;
+const MAX_STACK = 3000;
+const MAX_PER_PAGE_SESSION = 10;
+const DEDUP_WINDOW_MS = 60000;
+const REDACTIONS = [
+    [/\bBearer\s+[A-Za-z0-9._~+/=-]{6,}/gi, 'Bearer [redacted]'],
+    [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g, '[jwt]'],
+    [/\buniex_[a-z-]+_(?:at|rt|csrf)=[^\s;,]+/gi, '[session-cookie]'],
+    [/(["']?(?:authorization|cookie|x-csrf-token|api[_-]?key|secret|password|passwd|token|access[_-]?token|refresh[_-]?token|session|otp|code|signature)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;&"'}\]]+)/gi, '$1[redacted]'],
+    [/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]'],
+    [/(?<![\w.])\+?\d[\d\s().-]{8,}\d(?![\w.])/g, '[number]'],
+    [/\b[A-Fa-f0-9]{32,}\b/g, '[hex]'],
+    [/\?[^\s)'"]*/g, '?[query-removed]'],
+    [/#[^\s)'"]+/g, '#[fragment-removed]'],
+];
+/** Remove credentials, personal data and URL query strings from text and cap its length. */
+export function sanitizeClientText(value, limit) {
+    let text = value === null || value === undefined ? '' : String(value);
+    for (const [pattern, replacement] of REDACTIONS)
+        text = text.replace(pattern, replacement);
+    return text.slice(0, limit);
+}
+const IGNORED = [/ResizeObserver loop/i, /^Script error\.?$/i, /chrome-extension:\/\//i, /moz-extension:\/\//i, /Non-Error promise rejection/i];
+let installed = false;
+let sentThisPage = 0;
+let reporting = false;
+const recent = new Map();
+function currentRoute() {
+    if (typeof window === 'undefined' || !window.location)
+        return '';
+    return window.location.pathname.slice(0, 200); // never the query string or fragment
+}
+/** Send one report. Never throws, never recurses, drops duplicates and anything over the per-page budget. */
+export async function reportClientError(kind, error, release) {
+    try {
+        const app = getAppId();
+        if (!app || reporting || sentThisPage >= MAX_PER_PAGE_SESSION)
+            return false;
+        const err = error;
+        const message = sanitizeClientText(typeof err === 'string' ? err : err?.message ?? 'unknown error', MAX_MESSAGE);
+        if (!message || IGNORED.some((re) => re.test(message)))
+            return false;
+        const stack = sanitizeClientText(typeof err === 'object' && err ? err.stack ?? '' : '', MAX_STACK);
+        const key = `${kind}|${message}`;
+        const now = Date.now();
+        const last = recent.get(key);
+        if (last !== undefined && now - last < DEDUP_WINDOW_MS)
+            return false;
+        recent.set(key, now);
+        sentThisPage += 1;
+        reporting = true;
+        const report = {
+            app, kind, release: sanitizeClientText(release ?? process.env['NEXT_PUBLIC_RELEASE'] ?? 'unknown', 40),
+            message, stack, route: sanitizeClientText(currentRoute(), 200),
+        };
+        const res = await fetch(`${getApiBaseUrl()}/api/client-errors`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(report),
+            keepalive: true,
+        });
+        return res.status === 204;
+    }
+    catch {
+        return false; // reporting must never raise
+    }
+    finally {
+        reporting = false;
+    }
+}
+/** Install window-level handlers once per page. Call after setAppId(). */
+export function installErrorReporting(options = {}) {
+    if (installed || typeof window === 'undefined' || typeof window.addEventListener !== 'function')
+        return;
+    installed = true;
+    window.addEventListener('error', (event) => {
+        void reportClientError('error', event.error ?? event.message, options.release);
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+        void reportClientError('unhandledrejection', event.reason, options.release);
+    });
+}
+/** Test hook. */
+export function _resetErrorReportingForTests() {
+    installed = false;
+    sentThisPage = 0;
+    reporting = false;
+    recent.clear();
 }
 //# sourceMappingURL=core.js.map

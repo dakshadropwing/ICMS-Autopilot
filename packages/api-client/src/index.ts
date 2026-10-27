@@ -25,6 +25,9 @@ export {
   setCsrfToken,
   getCsrfToken,
   clearSession,
+  installErrorReporting,
+  reportClientError,
+  sanitizeClientText,
   restoreSession,
   ensureCsrfToken,
   withCookieAuth,
@@ -33,7 +36,7 @@ export {
   MAINTENANCE_EVENT,
   MAINTENANCE_CLEARED_EVENT,
 } from './core';
-export type { MaintenanceInfo, AppId } from './core';
+export type { MaintenanceInfo, AppId, ClientErrorKind } from './core';
 
 // API namespaces and methods
 export { authApi, usersApi } from './auth';

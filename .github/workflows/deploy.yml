@@ -202,6 +202,8 @@ jobs:
             echo "POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}"
             echo "POSTGRES_SUPERADMIN_PASSWORD=${{ secrets.POSTGRES_SUPERADMIN_PASSWORD }}"
             echo "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY }}"
+            # Deployed version: shown in error events and alerts, and checked after the deploy (not a secret).
+            echo "RELEASE=${{ github.sha }}"
           } >> .env
           chmod 600 .env backend/.env superadmin-backend/.env
 
@@ -355,10 +357,15 @@ jobs:
       # -----------------------------------------------------------------------
       - name: Build, Restart, and Verify Production Containers
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          # Optional: where deployment results are announced (a Slack/Teams/Discord-compatible incoming webhook).
+          # Unset = no notification; the step still fails the deployment on an unhealthy result.
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
+          envs: ALERT_WEBHOOK_URL
           timeout: 45m
           command_timeout: 45m
           script: |
@@ -401,6 +408,13 @@ jobs:
               exit 1
             fi
 
+            echo "=== Post-deploy verification: every service healthy, running this release, no crash loop ==="
+            # Waits through normal start-up (Docker's "starting" is not a failure), fails on a persistent unhealthy
+            # container, a not-ready backend (database unreachable), a wrong release, or restarts during a settle period.
+            # A failure here fails the deployment and announces it (ALERT_WEBHOOK_URL, if set).
+            python3 scripts/monitor/post_deploy_check.py --config monitoring/monitor.json \
+              --release "${{ github.sha }}" --docker "sudo docker" --timeout 240
+
             echo "=== Container status ==="
             sudo docker compose ps
 
@@ -408,3 +422,20 @@ jobs:
             sudo docker image prune -f
 
             echo "=== Deploy complete ==="
+
+      # -----------------------------------------------------------------------
+      # Announce a failed deployment (any step above), even when the server was never reached.
+      # Contains only repository, commit, workflow run link: no secrets, no customer data.
+      # -----------------------------------------------------------------------
+      - name: Announce failed deployment
+        if: failure()
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ -z "${ALERT_WEBHOOK_URL:-}" ]; then
+            echo "::warning::ALERT_WEBHOOK_URL is not configured: the failed deployment was not announced anywhere but this workflow run."
+            exit 0
+          fi
+          curl -sS -m 10 -X POST -H 'Content-Type: application/json' "$ALERT_WEBHOOK_URL" -d "{\"text\": \"[SEV2] deployment of ${SHA:0:12} FAILED (production): see ${RUN_URL}\", \"state\": \"firing\", \"severity\": \"SEV2\", \"service\": \"deployment\", \"environment\": \"production\", \"release\": \"${SHA:0:12}\"}" >/dev/null || echo "::warning::could not deliver the deployment failure notification"

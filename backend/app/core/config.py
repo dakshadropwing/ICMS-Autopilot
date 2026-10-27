@@ -390,6 +390,17 @@ class Settings(BaseSettings):
     TRACKING_RATE_LIMIT: str = "20/minute"
     WEBHOOK_RATE_LIMIT: str = "120/minute"
 
+    # --- Observability (docs/operations/MONITORING_AND_ALERTING.md) ---
+    SERVICE_NAME: str = "backend"
+    # Deployed version (git SHA): set by the deploy workflow through the RELEASE environment variable.
+    RELEASE: str = "unknown"
+    ERROR_REPORTING_ENABLED: bool = True
+    # Incoming webhook (Slack/Teams/Discord compatible JSON) for error notifications. It contains a secret token:
+    # set it only through the environment/secret manager; it is never logged. Unset = errors are logged only.
+    ALERT_WEBHOOK_URL: Optional[str] = None
+    ERROR_ALERT_COOLDOWN_SECONDS: int = 600
+    CLIENT_ERRORS_ENABLED: bool = True
+
     # --- Per-tenant rate limits (in addition to the per-IP limits above) ---
     # Counted per tenant for authenticated requests (tenant taken from the verified user, never from a header),
     # shared across workers through REDIS_URL when set. Several windows may be combined: "50/second;1200/minute".

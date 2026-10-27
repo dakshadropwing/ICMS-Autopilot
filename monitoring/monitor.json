@@ -1,0 +1,54 @@
+{
+  "_comment": "Monitoring as code for scripts/monitor/uniex_monitor.py and post_deploy_check.py. See docs/operations/MONITORING_AND_ALERTING.md. Contains no secrets: the alert webhook comes from the ALERT_WEBHOOK_URL environment variable.",
+  "environment": "production",
+  "defaults": {
+    "timeout_seconds": 5,
+    "fail_after": 3,
+    "recover_after": 2,
+    "reminder_minutes": {"SEV1": 60, "SEV2": 240, "SEV3": 1440}
+  },
+  "http_targets": [
+    {"id": "backend-liveness",      "service": "backend",             "check": "liveness",  "severity": "SEV1", "owner": "platform",
+     "public_url": "https://mainapi.santhoshv.xyz/api/health",        "local_url": "http://127.0.0.1:8000/api/health",        "expect_json": {"status": "ok"}},
+    {"id": "backend-readiness",     "service": "backend",             "check": "readiness", "severity": "SEV2", "owner": "platform",
+     "public_url": "https://mainapi.santhoshv.xyz/api/health/ready",  "local_url": "http://127.0.0.1:8000/api/health/ready",  "expect_json_any": [{"status": "ready"}, {"status": "degraded"}], "skip_if_status": [404]},
+    {"id": "superadmin-backend-liveness",  "service": "superadmin-backend", "check": "liveness",  "severity": "SEV1", "owner": "platform",
+     "public_url": "https://superapi.santhoshv.xyz/api/health",       "local_url": "http://127.0.0.1:8101/api/health",        "expect_json": {"status": "ok"}},
+    {"id": "superadmin-backend-readiness", "service": "superadmin-backend", "check": "readiness", "severity": "SEV2", "owner": "platform",
+     "public_url": "https://superapi.santhoshv.xyz/api/health/ready", "local_url": "http://127.0.0.1:8101/api/health/ready", "expect_json_any": [{"status": "ready"}], "skip_if_status": [404]},
+    {"id": "portal-liveness",       "service": "portal",              "check": "liveness",  "severity": "SEV2", "owner": "frontend",
+     "public_url": "https://customer.santhoshv.xyz/api/health",      "local_url": "http://127.0.0.1:3000/api/health",       "expect_json": {"status": "ok"}, "skip_if_status": [404]},
+    {"id": "admin-liveness",        "service": "admin",               "check": "liveness",  "severity": "SEV2", "owner": "frontend",
+     "public_url": "https://admins.santhoshv.xyz/api/health/",       "local_url": "http://127.0.0.1:3001/api/health/",      "expect_json": {"status": "ok"}, "skip_if_status": [404]},
+    {"id": "super-admin-liveness",  "service": "super-admin",         "check": "liveness",  "severity": "SEV2", "owner": "platform",
+     "public_url": "https://superadmins.santhoshv.xyz/api/health",   "local_url": "http://127.0.0.1:3002/api/health",       "expect_json": {"status": "ok"}, "skip_if_status": [404]}
+  ],
+  "containers": [
+    {"id": "container-backend",             "service": "backend",            "container": "uniex_backend",             "severity": "SEV1", "owner": "platform", "release_env": true, "internal_port": 8000, "ready_path": "/api/health/ready"},
+    {"id": "container-superadmin-backend",  "service": "superadmin-backend", "container": "uniex_superadmin_backend",  "severity": "SEV1", "owner": "platform", "release_env": true, "internal_port": 8100, "ready_path": "/api/health/ready"},
+    {"id": "container-portal",              "service": "portal",             "container": "uniex_portal",              "severity": "SEV2", "owner": "frontend", "release_env": false, "internal_port": 3000, "health_path": "/api/health"},
+    {"id": "container-admin",               "service": "admin",              "container": "uniex_admin",               "severity": "SEV2", "owner": "frontend", "release_env": false, "internal_port": 3001, "health_path": "/api/health/"},
+    {"id": "container-super-admin",         "service": "super-admin",        "container": "uniex_superadmin",          "severity": "SEV2", "owner": "platform", "release_env": false, "internal_port": 3002, "health_path": "/api/health"},
+    {"id": "container-postgres",            "service": "postgres",           "container": "uniex_postgres",            "severity": "SEV1", "owner": "platform", "release_env": false},
+    {"id": "container-postgres-superadmin", "service": "postgres-superadmin","container": "uniex_postgres_superadmin", "severity": "SEV1", "owner": "platform", "release_env": false},
+    {"id": "container-redis",               "service": "redis",              "container": "uniex_redis",               "severity": "SEV3", "owner": "platform", "release_env": false}
+  ],
+  "crash_loop": {"restarts_in_window": 3, "window_minutes": 10, "severity": "SEV2"},
+  "error_rate": {
+    "window_minutes": 5,
+    "rules": [
+      {"id": "errors-backend",            "service": "backend",            "container": "uniex_backend",            "min_errors": 10, "min_percent": 5, "severity": "SEV2", "owner": "platform"},
+      {"id": "errors-superadmin-backend", "service": "superadmin-backend", "container": "uniex_superadmin_backend", "min_errors": 5,  "min_percent": 5, "severity": "SEV2", "owner": "platform"}
+    ],
+    "tenant_top_n": 3
+  },
+  "host": {
+    "disk": {"id": "host-disk", "path": "/", "warn_percent": 85, "severity": "SEV3", "critical_percent": 95, "critical_severity": "SEV2", "owner": "platform"},
+    "backup": {"id": "host-backup", "status_file": "~/UNIEX/db-backups/LAST_STATUS", "max_age_hours": 26, "severity": "SEV3", "owner": "platform"}
+  },
+  "deploy": {
+    "settle_seconds": 20,
+    "unhealthy_grace_seconds": 30,
+    "services": ["container-backend", "container-superadmin-backend", "container-portal", "container-admin", "container-super-admin"]
+  }
+}

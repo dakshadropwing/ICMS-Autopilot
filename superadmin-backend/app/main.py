@@ -24,6 +24,7 @@ from slowapi.errors import RateLimitExceeded
 from sqlalchemy.exc import OperationalError, TimeoutError as SATimeoutError
 
 from app.api.router import api_router
+from app.core import observability, request_context
 from app.core.config import settings
 from app.core.tenant_rate_limit import RateLimitExceededError
 from app.middleware import (
@@ -68,6 +69,20 @@ app = FastAPI(
     openapi_url="/openapi.json" if settings.ENABLE_DOCS else None,
 )
 
+class _RedactAccessQuery(logging.Filter):
+    """uvicorn's access log prints the request target: mask the values of credential-like query parameters."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
+            path, sep, query = args[2].partition("?")
+            if sep:
+                record.args = args[:2] + (path + "?" + (request_context.redact_query(query) or ""),) + args[3:]
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_RedactAccessQuery())
+
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
 app.add_exception_handler(RateLimitExceededError, tenant_rate_limit_handler)
@@ -79,6 +94,7 @@ app.add_exception_handler(RateLimitExceededError, tenant_rate_limit_handler)
 async def _database_operational_error(request: Request, exc: OperationalError):
     if getattr(exc.orig, "pgcode", None) == "57014":
         logging.getLogger("superadmin.database").warning("statement timeout: %s %s", request.method, request.url.path)
+        observability.report_exception(request, exc, status=504, level="warning")
         return JSONResponse(status_code=504, content={"detail": "The request took too long to complete. Please narrow the request and try again."})
     raise exc
 
@@ -86,6 +102,7 @@ async def _database_operational_error(request: Request, exc: OperationalError):
 @app.exception_handler(SATimeoutError)
 async def _database_pool_exhausted(request: Request, exc: SATimeoutError):
     logging.getLogger("superadmin.database").error("connection pool exhausted: %s %s", request.method, request.url.path)
+    observability.report_exception(request, exc, status=503, level="error")
     return JSONResponse(status_code=503, content={"detail": "The service is busy. Please retry shortly."}, headers={"Retry-After": "5"})
 
 
@@ -99,6 +116,8 @@ def _allowed_cors_headers(request: Request) -> dict:
 @app.exception_handler(HTTPException)
 async def custom_http_exception_handler(request: Request, exc: HTTPException):
     headers = {**dict(exc.headers or {}), **_allowed_cors_headers(request)}
+    if exc.status_code >= 500:
+        observability.report_exception(request, exc, status=exc.status_code, level="warning")
     return JSONResponse(
         status_code=exc.status_code,
         content={"detail": exc.detail},
@@ -108,7 +127,12 @@ async def custom_http_exception_handler(request: Request, exc: HTTPException):
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
     headers = _allowed_cors_headers(request)
-    logging.getLogger("superadmin").error("Unhandled exception: %s", exc, exc_info=True)
+    request_id = getattr(request.state, "request_id", None)
+    if request_id:
+        headers["X-Request-ID"] = request_id  # 500s are built outside the logging middleware: keep the correlation id
+    event = observability.report_exception(request, exc, status=500)
+    logging.getLogger("superadmin").error("Unhandled exception: %s", observability.redact(exc), exc_info=False,
+                                          extra={"fingerprint": event.get("fingerprint")})
     return JSONResponse(
         status_code=500,
         content={"detail": "Internal server error"},
@@ -160,5 +184,29 @@ def root():
 
 @app.get("/api/health", tags=["health"])
 def health():
-    """Lightweight health-check for load-balancer / uptime monitors."""
+    """Liveness: the process is up and answering (Docker health check, uptime monitors). Says nothing about the database."""
     return {"status": "ok"}
+
+
+def _check_database() -> None:
+    from sqlalchemy import text
+    from app.database import engine
+    with engine.connect() as conn:
+        conn.execute(text("SELECT 1"))
+
+
+@app.get("/api/health/ready", tags=["health"])
+async def readiness():
+    """Readiness: 200 {"status":"ready"} when the database answers, 503 {"status":"not_ready"} when it does not or is too
+    slow. No versions, hostnames, component names or error text in the response; details go to the server log."""
+    import anyio
+    headers = {"Cache-Control": "no-store"}
+    try:
+        with anyio.fail_after(3):
+            await anyio.to_thread.run_sync(_check_database, abandon_on_cancel=True)
+    except BaseException as exc:  # noqa: BLE001 - includes the timeout
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        logging.getLogger("superadmin.health").warning("readiness: database check failed: %s", type(exc).__name__)
+        return JSONResponse(status_code=503, content={"status": "not_ready"}, headers={**headers, "Retry-After": "5"})
+    return JSONResponse(content={"status": "ready"}, headers=headers)

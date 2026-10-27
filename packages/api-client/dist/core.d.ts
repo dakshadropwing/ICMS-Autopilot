@@ -57,4 +57,23 @@ export declare const MAINTENANCE_CLEARED_EVENT = "uniex:maintenance-cleared";
 export declare function isMaintenanceError(err: unknown): err is MaintenanceError;
 export declare function isDevelopmentEnvironment(): boolean;
 export declare function request<T>(path: string, options?: RequestInit): Promise<T>;
+export type ClientErrorKind = 'error' | 'unhandledrejection' | 'render';
+export interface ClientErrorReport {
+    app: AppId;
+    kind: ClientErrorKind;
+    release: string;
+    message: string;
+    stack: string;
+    route: string;
+}
+/** Remove credentials, personal data and URL query strings from text and cap its length. */
+export declare function sanitizeClientText(value: unknown, limit: number): string;
+/** Send one report. Never throws, never recurses, drops duplicates and anything over the per-page budget. */
+export declare function reportClientError(kind: ClientErrorKind, error: unknown, release?: string): Promise<boolean>;
+/** Install window-level handlers once per page. Call after setAppId(). */
+export declare function installErrorReporting(options?: {
+    release?: string;
+}): void;
+/** Test hook. */
+export declare function _resetErrorReportingForTests(): void;
 //# sourceMappingURL=core.d.ts.map

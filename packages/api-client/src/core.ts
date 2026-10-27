@@ -579,3 +579,109 @@ export async function request<T>(
   }
 }
 
+// ─── Browser error reporting (sanitized, rate-limited; POST /api/client-errors) ─────────────
+//
+// Uncaught errors, unhandled rejections and React render errors (each app's error.tsx) are reported without tokens, cookies,
+// headers, form values, a tenant id or the query string: only app, kind, release, message, stack and the route. The server adds
+// service/environment, the correlation id and, from a valid session only, the tenant id.
+
+export type ClientErrorKind = 'error' | 'unhandledrejection' | 'render';
+
+export interface ClientErrorReport {
+  app: AppId;
+  kind: ClientErrorKind;
+  release: string;
+  message: string;
+  stack: string;
+  route: string;
+}
+
+const MAX_MESSAGE = 500;
+const MAX_STACK = 3000;
+const MAX_PER_PAGE_SESSION = 10;
+const DEDUP_WINDOW_MS = 60_000;
+
+const REDACTIONS: Array<[RegExp, string]> = [
+  [/\bBearer\s+[A-Za-z0-9._~+/=-]{6,}/gi, 'Bearer [redacted]'],
+  [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g, '[jwt]'],
+  [/\buniex_[a-z-]+_(?:at|rt|csrf)=[^\s;,]+/gi, '[session-cookie]'],
+  [/(["']?(?:authorization|cookie|x-csrf-token|api[_-]?key|secret|password|passwd|token|access[_-]?token|refresh[_-]?token|session|otp|code|signature)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;&"'}\]]+)/gi, '$1[redacted]'],
+  [/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]'],
+  [/(?<![\w.])\+?\d[\d\s().-]{8,}\d(?![\w.])/g, '[number]'],
+  [/\b[A-Fa-f0-9]{32,}\b/g, '[hex]'],
+  [/\?[^\s)'"]*/g, '?[query-removed]'],
+  [/#[^\s)'"]+/g, '#[fragment-removed]'],
+];
+
+/** Remove credentials, personal data and URL query strings from text and cap its length. */
+export function sanitizeClientText(value: unknown, limit: number): string {
+  let text = value === null || value === undefined ? '' : String(value);
+  for (const [pattern, replacement] of REDACTIONS) text = text.replace(pattern, replacement);
+  return text.slice(0, limit);
+}
+
+const IGNORED = [/ResizeObserver loop/i, /^Script error\.?$/i, /chrome-extension:\/\//i, /moz-extension:\/\//i, /Non-Error promise rejection/i];
+
+let installed = false;
+let sentThisPage = 0;
+let reporting = false;
+const recent = new Map<string, number>();
+
+function currentRoute(): string {
+  if (typeof window === 'undefined' || !window.location) return '';
+  return window.location.pathname.slice(0, 200); // never the query string or fragment
+}
+
+/** Send one report. Never throws, never recurses, drops duplicates and anything over the per-page budget. */
+export async function reportClientError(kind: ClientErrorKind, error: unknown, release?: string): Promise<boolean> {
+  try {
+    const app = getAppId();
+    if (!app || reporting || sentThisPage >= MAX_PER_PAGE_SESSION) return false;
+    const err = error as { message?: unknown; stack?: unknown } | string | null;
+    const message = sanitizeClientText(typeof err === 'string' ? err : err?.message ?? 'unknown error', MAX_MESSAGE);
+    if (!message || IGNORED.some((re) => re.test(message))) return false;
+    const stack = sanitizeClientText(typeof err === 'object' && err ? err.stack ?? '' : '', MAX_STACK);
+    const key = `${kind}|${message}`;
+    const now = Date.now();
+    const last = recent.get(key);
+    if (last !== undefined && now - last < DEDUP_WINDOW_MS) return false;
+    recent.set(key, now);
+    sentThisPage += 1;
+    reporting = true;
+    const report: ClientErrorReport = {
+      app, kind, release: sanitizeClientText(release ?? process.env['NEXT_PUBLIC_RELEASE'] ?? 'unknown', 40),
+      message, stack, route: sanitizeClientText(currentRoute(), 200),
+    };
+    const res = await fetch(`${getApiBaseUrl()}/api/client-errors`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(report),
+      keepalive: true,
+    });
+    return res.status === 204;
+  } catch {
+    return false; // reporting must never raise
+  } finally {
+    reporting = false;
+  }
+}
+
+/** Install window-level handlers once per page. Call after setAppId(). */
+export function installErrorReporting(options: { release?: string } = {}): void {
+  if (installed || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+  installed = true;
+  window.addEventListener('error', (event: ErrorEvent) => {
+    void reportClientError('error', event.error ?? event.message, options.release);
+  });
+  window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
+    void reportClientError('unhandledrejection', event.reason, options.release);
+  });
+}
+
+/** Test hook. */
+export function _resetErrorReportingForTests(): void {
+  installed = false;
+  sentThisPage = 0;
+  reporting = false;
+  recent.clear();
+}

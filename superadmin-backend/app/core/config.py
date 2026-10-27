@@ -184,6 +184,13 @@ class Settings(BaseSettings):
     # --- Outbound webhooks (tenant lifecycle events) ---
     WEBHOOK_SIGNING_SECRET: str = ""
 
+    # --- Observability (docs/operations/MONITORING_AND_ALERTING.md; same meaning as in the monolith) ---
+    SERVICE_NAME: str = "superadmin-backend"
+    RELEASE: str = "unknown"          # git SHA, set by the deploy workflow
+    ERROR_REPORTING_ENABLED: bool = True
+    ALERT_WEBHOOK_URL: Optional[str] = None   # contains a secret token: environment/secret manager only; never logged
+    ERROR_ALERT_COOLDOWN_SECONDS: int = 600
+
     # --- Rate limiting ---
     API_RATE_LIMIT: str = "120/minute"
     MUTATION_RATE_LIMIT: str = "30/minute"

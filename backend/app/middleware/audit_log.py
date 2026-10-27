@@ -31,47 +31,57 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
     # No tenant is resolved for these (health checks, service-to-service control plane, docs).
     _NO_TENANT_PREFIXES = ("/api/health", "/internal", "/docs", "/redoc", "/openapi.json")
 
+    def _log(self, request: Request, request_id: str, status: int, start: float, tenant_ctx: dict) -> None:
+        path = request.url.path
+        if path in self._SKIP_PATHS:
+            return
+        auth_header = request.headers.get("authorization", "")
+        if tenant_ctx["tenant_id"] is None and not auth_header.startswith("Bearer ") \
+                and not path.startswith(self._NO_TENANT_PREFIXES):
+            domain_tenant = request_context.resolve_domain_tenant(
+                request.headers.get("origin"), request.headers.get("host"))
+            request_context.set_tenant(domain_tenant, "domain")
+        record = {
+            "request_id": request_id,
+            "method": request.method,
+            # Document paths and signed links identify (or unlock) stored files: never logged in clear.
+            "path": redact_sensitive_path(path),
+            "query": None if is_sensitive_path(path) else request_context.redact_query(str(request.url.query)),
+            "status": status,
+            "duration_ms": round((time.perf_counter() - start) * 1000),
+            "client_ip": (
+                request.headers.get("x-forwarded-for")
+                or (request.client.host if request.client else "unknown")
+            ),
+            "authenticated": auth_header.startswith("Bearer "),
+            # How the caller presented credentials: browser session cookie, Bearer header, or none.
+            # Used during the cookie-auth rollout to see when legacy Bearer use from browsers has stopped.
+            "auth_mode": (
+                "cookie" if auth_cookies.read_access_cookie(request)
+                else "bearer" if auth_header.lower().startswith("bearer ") else "none"
+            ),
+            "tenant_id": tenant_ctx["tenant_id"],
+            "tenant_source": tenant_ctx["tenant_source"],
+            "user_agent": request.headers.get("user-agent", "")[:120],
+        }
+        audit_logger.info(json.dumps(record))
+
     async def dispatch(self, request: Request, call_next) -> Response:
         request_id = uuid.uuid4().hex[:12]
         request.state.request_id = request_id
 
         tenant_ctx = request_context.begin_request()
+        request.state.tenant_ctx = tenant_ctx  # also reachable from exception handlers (outside this middleware)
         start = time.perf_counter()
-        response: Response = await call_next(request)
-        duration_ms = round((time.perf_counter() - start) * 1000)
+        try:
+            response: Response = await call_next(request)
+        except Exception:
+            # An unhandled exception used to skip the request log entirely (the 500 is built by the error handler,
+            # outside this middleware), which hid exactly the failures that matter. Log it as a 500, then re-raise.
+            self._log(request, request_id, 500, start, tenant_ctx)
+            raise
 
-        path = request.url.path
-        if path not in self._SKIP_PATHS:
-            auth_header = request.headers.get("authorization", "")
-            if tenant_ctx["tenant_id"] is None and not auth_header.startswith("Bearer ") \
-                    and not path.startswith(self._NO_TENANT_PREFIXES):
-                domain_tenant = request_context.resolve_domain_tenant(
-                    request.headers.get("origin"), request.headers.get("host"))
-                request_context.set_tenant(domain_tenant, "domain")
-            record = {
-                "request_id": request_id,
-                "method": request.method,
-                # Document paths and signed links identify (or unlock) stored files: never logged in clear.
-                "path": redact_sensitive_path(path),
-                "query": None if is_sensitive_path(path) else request_context.redact_query(str(request.url.query)),
-                "status": response.status_code,
-                "duration_ms": duration_ms,
-                "client_ip": (
-                    request.headers.get("x-forwarded-for")
-                    or (request.client.host if request.client else "unknown")
-                ),
-                "authenticated": auth_header.startswith("Bearer "),
-                # How the caller presented credentials: browser session cookie, Bearer header, or none.
-                # Used during the cookie-auth rollout to see when legacy Bearer use from browsers has stopped.
-                "auth_mode": (
-                    "cookie" if auth_cookies.read_access_cookie(request)
-                    else "bearer" if auth_header.lower().startswith("bearer ") else "none"
-                ),
-                "tenant_id": tenant_ctx["tenant_id"],
-                "tenant_source": tenant_ctx["tenant_source"],
-                "user_agent": request.headers.get("user-agent", "")[:120],
-            }
-            audit_logger.info(json.dumps(record))
+        self._log(request, request_id, response.status_code, start, tenant_ctx)
 
         # Stamp every response with a traceable request ID
         response.headers["X-Request-ID"] = request_id
