@@ -8,6 +8,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core import request_context
 from app.core.security import decode_access_token
 from app.database import SessionLocal
 
@@ -59,6 +60,7 @@ def get_current_claims(
             detail="Token has been revoked",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    request_context.set_tenant_from_claims(payload)
     return payload
 
 
@@ -107,6 +109,7 @@ def get_current_superadmin_claims(
             detail="Super admin privileges required",
         )
 
+    request_context.set_tenant_from_claims(payload)
     return payload
 
 

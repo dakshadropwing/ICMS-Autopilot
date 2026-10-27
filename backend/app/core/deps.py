@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.database import SessionLocal
 from app.core.security import decode_access_token
 from app.core.config import settings
+from app.core import request_context
 from app.models.user import User
 
 security = HTTPBearer(auto_error=False)
@@ -45,6 +46,7 @@ def get_current_user(
         if not user:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User associated with API key not found")
         user.tenant_id = api_key_obj.tenant_id
+        request_context.set_tenant_from_user(user)
         return user
 
     if not raw_token:
@@ -89,6 +91,7 @@ def get_current_user(
         session_service.touch_or_reject(db, sid, user)
     from app.services import settings_store
     settings_store.enforce_ip_allowlist(db, user)
+    request_context.set_tenant_from_user(user)
     return user
 
 

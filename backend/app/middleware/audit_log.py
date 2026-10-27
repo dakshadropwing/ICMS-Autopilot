@@ -3,6 +3,11 @@ AuditLogMiddleware
 Logs every inbound request with: request-id, method, path, status code,
 duration, client IP, and whether the call was authenticated.
 Each log line is a flat JSON record so it can be shipped to any log aggregator.
+
+`tenant_id` is the server-resolved tenant (see app.core.request_context): the authenticated user's
+own tenant, else the registered domain the request came from, else null with
+`tenant_source: "unresolved"`. Client-supplied tenant headers/params are never used. Health, internal
+and docs paths are not resolved (null).
 """
 import json
 import logging
@@ -13,6 +18,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.core import request_context
 from app.core.file_access import is_sensitive_path, redact_sensitive_path
 
 # Use a dedicated logger so operators can route audit lines separately
@@ -22,11 +28,14 @@ audit_logger = logging.getLogger("icms.audit")
 class AuditLogMiddleware(BaseHTTPMiddleware):
     # Paths that are too noisy to log individually
     _SKIP_PATHS = {"/", "/docs", "/openapi.json", "/redoc"}
+    # No tenant is resolved for these (health checks, service-to-service control plane, docs).
+    _NO_TENANT_PREFIXES = ("/api/health", "/internal", "/docs", "/redoc", "/openapi.json")
 
     async def dispatch(self, request: Request, call_next) -> Response:
         request_id = uuid.uuid4().hex[:12]
         request.state.request_id = request_id
 
+        tenant_ctx = request_context.begin_request()
         start = time.perf_counter()
         response: Response = await call_next(request)
         duration_ms = round((time.perf_counter() - start) * 1000)
@@ -34,12 +43,17 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
         path = request.url.path
         if path not in self._SKIP_PATHS:
             auth_header = request.headers.get("authorization", "")
+            if tenant_ctx["tenant_id"] is None and not auth_header.startswith("Bearer ") \
+                    and not path.startswith(self._NO_TENANT_PREFIXES):
+                domain_tenant = request_context.resolve_domain_tenant(
+                    request.headers.get("origin"), request.headers.get("host"))
+                request_context.set_tenant(domain_tenant, "domain")
             record = {
                 "request_id": request_id,
                 "method": request.method,
                 # Document paths and signed links identify (or unlock) stored files: never logged in clear.
                 "path": redact_sensitive_path(path),
-                "query": None if is_sensitive_path(path) else (str(request.url.query) or None),
+                "query": None if is_sensitive_path(path) else request_context.redact_query(str(request.url.query)),
                 "status": response.status_code,
                 "duration_ms": duration_ms,
                 "client_ip": (
@@ -47,6 +61,8 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
                     or (request.client.host if request.client else "unknown")
                 ),
                 "authenticated": auth_header.startswith("Bearer "),
+                "tenant_id": tenant_ctx["tenant_id"],
+                "tenant_source": tenant_ctx["tenant_source"],
                 "user_agent": request.headers.get("user-agent", "")[:120],
             }
             audit_logger.info(json.dumps(record))

@@ -13,6 +13,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.core import request_context
 from app.core.config import settings
 
 audit_logger = logging.getLogger("superadmin.audit")
@@ -40,7 +41,10 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
 
 class AuditLogMiddleware(BaseHTTPMiddleware):
-    """Structured JSON request log on every call, adds X-Request-ID."""
+    """Structured JSON request log on every call, adds X-Request-ID.
+
+    `tenant_id` comes from the verified token's tenant claim only (null / "unresolved" otherwise);
+    client-supplied tenant headers are never used."""
 
     _SKIP_PATHS = {"/", "/docs", "/openapi.json", "/redoc"}
 
@@ -48,6 +52,7 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
         request_id = uuid.uuid4().hex[:12]
         request.state.request_id = request_id
 
+        tenant_ctx = request_context.begin_request()
         start = time.perf_counter()
         response: Response = await call_next(request)
         duration_ms = round((time.perf_counter() - start) * 1000)
@@ -59,7 +64,7 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
                 "request_id": request_id,
                 "method": request.method,
                 "path": path,
-                "query": str(request.url.query) or None,
+                "query": request_context.redact_query(str(request.url.query)),
                 "status": response.status_code,
                 "duration_ms": duration_ms,
                 "client_ip": (
@@ -67,6 +72,8 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
                     or (request.client.host if request.client else "unknown")
                 ),
                 "authenticated": auth_header.startswith("Bearer "),
+                "tenant_id": tenant_ctx["tenant_id"],
+                "tenant_source": tenant_ctx["tenant_source"],
                 "user_agent": request.headers.get("user-agent", "")[:120],
             }
             audit_logger.info(json.dumps(record))
