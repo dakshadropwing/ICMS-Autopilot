@@ -1571,47 +1571,47 @@ export default function ManifestSection() {
         <div id="uniex-sheet-frame" data-print-root className="w-full min-w-0 flex justify-center print:overflow-visible">
         <div
           id="uniex-dispatch-manifest-sheet"
-          className="print-sheet box-border w-full min-w-0 bg-white dark:bg-[var(--bg-card)] text-black p-4 sm:p-6 lg:p-8 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg print:shadow-none print:border-none print:p-0 font-sans text-xs"
+          className="print-sheet box-border w-full min-w-0 bg-[var(--sheet-bg)] text-[var(--sheet-ink)] p-4 sm:p-6 lg:p-8 rounded-xl border border-[var(--sheet-frame)] shadow-lg print:shadow-none print:border-none print:p-0 font-sans text-xs"
           style={{
             maxWidth: 1050,
             margin: '0 auto',
           }}
         >
           {/* Header Grid */}
-          <div className="flex items-start justify-between border-b-2 border-black pb-4 mb-4">
+          <div className="flex items-start justify-between border-b-2 border-[var(--sheet-line)] pb-4 mb-4">
             <div>
-              <div className="text-2xl font-black tracking-tight text-blue-900 font-sans">
+              <div className="text-2xl font-black tracking-tight text-[var(--sheet-accent)] font-sans">
                 {companyName}
               </div>
-              <div className="text-[10px] text-gray-600 dark:text-slate-400 max-w-sm mt-1 leading-tight font-medium">
+              <div className="text-[10px] text-[var(--sheet-muted)] max-w-sm mt-1 leading-tight font-medium">
                 {companyAddress}
               </div>
-              <div className="text-[10px] text-gray-700 dark:text-slate-300 mt-1 font-semibold">
+              <div className="text-[10px] text-[var(--sheet-muted-strong)] mt-1 font-semibold">
                 Tel: +91 98400 12345 / +91 44 2250 1234 • Email: ops@uniex.in
               </div>
             </div>
 
             <div className="text-right">
-              <div className="text-base font-black tracking-wider uppercase bg-black text-white px-3 py-1 rounded inline-block">
+              <div className="text-base font-black tracking-wider uppercase bg-[var(--sheet-badge-bg)] text-[var(--sheet-badge-ink)] px-3 py-1 rounded inline-block">
                 CARRIER DISPATCH MANIFEST
               </div>
               <div className="mt-2 text-xs font-mono font-bold">
-                Manifest No: <span className="text-blue-900 font-extrabold">{manifestNo}</span>
+                Manifest No: <span className="text-[var(--sheet-accent)] font-extrabold">{manifestNo}</span>
               </div>
-              <div className="text-xs font-bold text-gray-700 dark:text-slate-300">Date: {manifestDate}</div>
+              <div className="text-xs font-bold text-[var(--sheet-muted-strong)]">Date: {manifestDate}</div>
               {selectedHub && (
-                <div className="text-xs font-bold text-gray-700 dark:text-slate-300">
+                <div className="text-xs font-bold text-[var(--sheet-muted-strong)]">
                   Hub: <span className="font-extrabold">{selectedHub.name} (ID {selectedHub.id})</span>
                 </div>
               )}
-              <div className="text-xs font-bold text-gray-700 dark:text-slate-300">
+              <div className="text-xs font-bold text-[var(--sheet-muted-strong)]">
                 Carrier: <span className="font-extrabold">{carrier === 'ALL' ? 'UNIVERSAL / CO-LOADER' : carrier}</span>
               </div>
             </div>
           </div>
 
           {/* Consignments Sheet Table */}
-          <table className="manifest-sheet-table w-full min-w-0 max-w-full table-fixed border-collapse border border-black text-[10px] mb-4" style={{ width: '100%', maxWidth: '100%', minWidth: 0, tableLayout: 'fixed', borderCollapse: 'collapse', boxSizing: 'border-box' }}>
+          <table className="manifest-sheet-table w-full min-w-0 max-w-full table-fixed border-collapse border border-[var(--sheet-line)] text-[10px] mb-4" style={{ width: '100%', maxWidth: '100%', minWidth: 0, tableLayout: 'fixed', borderCollapse: 'collapse', boxSizing: 'border-box' }}>
             <colgroup>
               <col style={{ width: '4%' }} />
               <col style={{ width: '13%' }} />
@@ -1625,49 +1625,49 @@ export default function ManifestSection() {
               <col style={{ width: '10%' }} />
             </colgroup>
             <thead>
-              <tr className="bg-gray-100 dark:bg-gray-500/15 dark:bg-white/10 text-black border-b border-black font-bold uppercase tracking-wider">
-                <th className="border border-black p-1 text-center">#</th>
-                <th className="border border-black p-1 text-left break-words">Master AWB</th>
-                <th className="border border-black p-1 text-left break-words">Consignee Name & Destination</th>
-                <th className="border border-black p-1 text-center">Country</th>
-                <th className="border border-black p-1 text-left break-words">Service</th>
-                <th className="border border-black p-1 text-right">Act Wt</th>
-                <th className="border border-black p-1 text-right">Chg Wt</th>
-                <th className="border border-black p-1 text-center">Pcs</th>
-                <th className="border border-black p-1 text-right">Freight</th>
-                <th className="border border-black p-1 text-center">Sign / Stamp</th>
+              <tr className="bg-[var(--sheet-head-bg)] text-[var(--sheet-ink)] border-b border-[var(--sheet-line)] font-bold uppercase tracking-wider">
+                <th className="border border-[var(--sheet-line)] p-1 text-center">#</th>
+                <th className="border border-[var(--sheet-line)] p-1 text-left break-words">Master AWB</th>
+                <th className="border border-[var(--sheet-line)] p-1 text-left break-words">Consignee Name & Destination</th>
+                <th className="border border-[var(--sheet-line)] p-1 text-center">Country</th>
+                <th className="border border-[var(--sheet-line)] p-1 text-left break-words">Service</th>
+                <th className="border border-[var(--sheet-line)] p-1 text-right">Act Wt</th>
+                <th className="border border-[var(--sheet-line)] p-1 text-right">Chg Wt</th>
+                <th className="border border-[var(--sheet-line)] p-1 text-center">Pcs</th>
+                <th className="border border-[var(--sheet-line)] p-1 text-right">Freight</th>
+                <th className="border border-[var(--sheet-line)] p-1 text-center">Sign / Stamp</th>
               </tr>
             </thead>
             <tbody>
               {selectedShipments.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="border border-black p-4 text-center text-gray-500 dark:text-slate-400 font-semibold">
+                  <td colSpan={10} className="border border-[var(--sheet-line)] p-4 text-center text-[var(--sheet-subtle)] font-semibold">
                     No shipments currently selected for this manifest batch. Toggle checkboxes in the grid above.
                   </td>
                 </tr>
               ) : (
                 selectedShipments.map((s, idx) => (
-                  <tr key={s.id} className="border-b border-gray-400 hover:bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5">
-                    <td className="border border-black p-1 text-center font-bold">{idx + 1}</td>
-                    <td className="border border-black p-1 font-mono font-bold text-blue-900 break-all">
+                  <tr key={s.id} className="border-b border-[var(--sheet-row-line)] hover:bg-[var(--sheet-row-hover)]">
+                    <td className="border border-[var(--sheet-line)] p-1 text-center font-bold">{idx + 1}</td>
+                    <td className="border border-[var(--sheet-line)] p-1 font-mono font-bold text-[var(--sheet-accent)] break-all">
                       <div>{s.awb}</div>
                       {s.carrier_awb && s.carrier_awb !== s.awb && (
-                        <div className="text-[9px] text-gray-600 dark:text-slate-400 font-mono">3PL: {s.carrier_awb}</div>
+                        <div className="text-[9px] text-[var(--sheet-muted)] font-mono">3PL: {s.carrier_awb}</div>
                       )}
                     </td>
-                    <td className="border border-black p-1 break-words">
+                    <td className="border border-[var(--sheet-line)] p-1 break-words">
                       <div className="font-bold">{s.consignee}</div>
-                      <div className="text-[9px] text-gray-600 dark:text-slate-400">{s.city} {s.postal_code}</div>
+                      <div className="text-[9px] text-[var(--sheet-muted)]">{s.city} {s.postal_code}</div>
                     </td>
-                    <td className="border border-black p-1 text-center font-bold break-words">{s.destination}</td>
-                    <td className="border border-black p-1 font-medium break-words">{s.service}</td>
-                    <td className="border border-black p-1 text-right font-mono tabular-nums">{s.actual_weight.toFixed(3)}</td>
-                    <td className="border border-black p-1 text-right font-mono font-bold tabular-nums">{s.chargeable_weight.toFixed(3)}</td>
-                    <td className="border border-black p-1 text-center font-bold tabular-nums">{s.pcs}</td>
-                    <td className="border border-black p-1 text-right font-mono tabular-nums">
+                    <td className="border border-[var(--sheet-line)] p-1 text-center font-bold break-words">{s.destination}</td>
+                    <td className="border border-[var(--sheet-line)] p-1 font-medium break-words">{s.service}</td>
+                    <td className="border border-[var(--sheet-line)] p-1 text-right font-mono tabular-nums">{s.actual_weight.toFixed(3)}</td>
+                    <td className="border border-[var(--sheet-line)] p-1 text-right font-mono font-bold tabular-nums">{s.chargeable_weight.toFixed(3)}</td>
+                    <td className="border border-[var(--sheet-line)] p-1 text-center font-bold tabular-nums">{s.pcs}</td>
+                    <td className="border border-[var(--sheet-line)] p-1 text-right font-mono tabular-nums">
                       ₹{(s.amount || 0).toFixed(2)}
                     </td>
-                    <td className="border border-black p-1 text-center text-[9px] text-gray-400 dark:text-slate-500">
+                    <td className="border border-[var(--sheet-line)] p-1 text-center text-[9px] text-[var(--sheet-faint)]">
                       ____________
                     </td>
                   </tr>
@@ -1675,53 +1675,53 @@ export default function ManifestSection() {
               )}
             </tbody>
             <tfoot>
-              <tr className="bg-[var(--brand-light)] text-[var(--text-primary)] font-extrabold border-t-2 border-[var(--border-default)]">
-                <td colSpan={5} className="border border-black p-1 text-right uppercase tracking-wider">
+              <tr className="bg-[var(--sheet-total-bg)] text-[var(--sheet-total-ink)] font-extrabold border-t-2 border-[var(--border-default)]">
+                <td colSpan={5} className="border border-[var(--sheet-line)] p-1 text-right uppercase tracking-wider">
                   Consolidated Totals ({selectedShipments.length} consignments):
                 </td>
-                <td className="border border-black p-1 text-right font-mono tabular-nums">
+                <td className="border border-[var(--sheet-line)] p-1 text-right font-mono tabular-nums">
                   {stats.totalActualWeight.toFixed(3)}
                 </td>
-                <td className="border border-black p-1 text-right font-mono tabular-nums text-blue-950">
+                <td className="border border-[var(--sheet-line)] p-1 text-right font-mono tabular-nums text-[var(--sheet-accent-strong)]">
                   {stats.totalChargeableWeight.toFixed(3)}
                 </td>
-                <td className="border border-black p-1 text-center tabular-nums">{stats.totalPcs}</td>
-                <td className="border border-black p-1 text-right font-mono tabular-nums">
+                <td className="border border-[var(--sheet-line)] p-1 text-center tabular-nums">{stats.totalPcs}</td>
+                <td className="border border-[var(--sheet-line)] p-1 text-right font-mono tabular-nums">
                   ₹{stats.totalAmount.toFixed(2)}
                 </td>
-                <td className="border border-black p-1"></td>
+                <td className="border border-[var(--sheet-line)] p-1"></td>
               </tr>
             </tfoot>
           </table>
 
           {/* Handover Declarations & Signatures */}
-          <div className="mt-8 pt-4 border-t border-black grid grid-cols-2 gap-8 text-[11px]">
+          <div className="mt-8 pt-4 border-t border-[var(--sheet-line)] grid grid-cols-2 gap-8 text-[11px]">
             <div>
-              <div className="font-bold text-gray-800 dark:text-slate-200 uppercase tracking-wider mb-1">
+              <div className="font-bold text-[var(--sheet-strong)] uppercase tracking-wider mb-1">
                 Dispatching Logistics Hub Associate
               </div>
-              <p className="text-[10px] text-gray-600 dark:text-slate-400 mb-6">
+              <p className="text-[10px] text-[var(--sheet-muted)] mb-6">
                 I hereby certify that the above mentioned consignments have been inspected, weighed, scale-verified, and handed over in secure condition.
               </p>
-              <div className="border-t border-black w-48 pt-1 font-bold">
+              <div className="border-t border-[var(--sheet-line)] w-48 pt-1 font-bold">
                 Authorized Signature
               </div>
-              <span className="text-[10px] text-gray-600 dark:text-slate-400">
+              <span className="text-[10px] text-[var(--sheet-muted)]">
                 UniEx Logistics Operations
               </span>
             </div>
 
             <div className="text-right">
-              <div className="font-bold text-gray-800 dark:text-slate-200 uppercase tracking-wider mb-1">
+              <div className="font-bold text-[var(--sheet-strong)] uppercase tracking-wider mb-1">
                 Receiving Carrier / Co-Loader Agent
               </div>
-              <p className="text-[10px] text-gray-600 dark:text-slate-400 mb-6">
+              <p className="text-[10px] text-[var(--sheet-muted)] mb-6">
                 Received the above mentioned {stats.count} shipment(s) totaling {stats.totalPcs} piece(s) and {stats.totalChargeableWeight.toFixed(2)} kg in intact, sound, and sealed condition.
               </p>
-              <div className="border-t border-black w-48 ml-auto pt-1 font-bold">
+              <div className="border-t border-[var(--sheet-line)] w-48 ml-auto pt-1 font-bold">
                 Receiver Signature
               </div>
-              <span className="text-[10px] text-gray-600 dark:text-slate-400">
+              <span className="text-[10px] text-[var(--sheet-muted)]">
                 Carrier Sign / Stamp / Date
               </span>
             </div>
@@ -1732,6 +1732,70 @@ export default function ManifestSection() {
 
       {/* ── Print Styles ── */}
       <style>{`
+        /* Sheet colours are theme-aware on screen and always the light palette when printed. */
+        #uniex-dispatch-manifest-sheet {
+          --sheet-bg: #ffffff;
+          --sheet-ink: #000000;
+          --sheet-strong: #1f2937;
+          --sheet-muted-strong: #374151;
+          --sheet-muted: #4b5563;
+          --sheet-faint: #9ca3af;
+          --sheet-accent: #1e3a8a;
+          --sheet-accent-strong: #172554;
+          --sheet-subtle: #6b7280;
+          --sheet-total-ink: var(--text-primary);
+          --sheet-line: #000000;
+          --sheet-row-line: #9ca3af;
+          --sheet-frame: #e5e7eb;
+          --sheet-head-bg: #f3f4f6;
+          --sheet-row-hover: #f9fafb;
+          --sheet-total-bg: #f0fdf4;
+          --sheet-badge-bg: #000000;
+          --sheet-badge-ink: #ffffff;
+        }
+        [data-app-theme="dark"] #uniex-dispatch-manifest-sheet {
+          --sheet-bg: var(--bg-card);
+          --sheet-ink: #f8fafc;
+          --sheet-strong: #e2e8f0;
+          --sheet-muted-strong: #cbd5e1;
+          --sheet-muted: #cbd5e1;
+          --sheet-faint: #94a3b8;
+          --sheet-accent: #93c5fd;
+          --sheet-accent-strong: #bfdbfe;
+          --sheet-subtle: #94a3b8;
+          --sheet-total-ink: #f8fafc;
+          --sheet-line: #64748b;
+          --sheet-row-line: #3d5447;
+          --sheet-frame: rgba(255, 255, 255, 0.1);
+          --sheet-head-bg: rgba(255, 255, 255, 0.1);
+          --sheet-row-hover: rgba(255, 255, 255, 0.05);
+          --sheet-total-bg: rgba(37, 94, 45, 0.28);
+          --sheet-badge-bg: #f8fafc;
+          --sheet-badge-ink: #0b100d;
+        }
+        @media print {
+          #uniex-dispatch-manifest-sheet,
+          [data-app-theme="dark"] #uniex-dispatch-manifest-sheet {
+            --sheet-bg: #ffffff;
+            --sheet-ink: #000000;
+            --sheet-strong: #1f2937;
+            --sheet-muted-strong: #374151;
+            --sheet-muted: #4b5563;
+            --sheet-faint: #9ca3af;
+            --sheet-accent: #1e3a8a;
+            --sheet-accent-strong: #172554;
+            --sheet-subtle: #6b7280;
+            --sheet-total-ink: #0f172a;
+            --sheet-line: #000000;
+            --sheet-row-line: #9ca3af;
+            --sheet-frame: #e5e7eb;
+            --sheet-head-bg: #f3f4f6;
+            --sheet-row-hover: transparent;
+            --sheet-total-bg: #f0fdf4;
+            --sheet-badge-bg: #000000;
+            --sheet-badge-ink: #ffffff;
+          }
+        }
         #uniex-dispatch-manifest-sheet .manifest-sheet-table {
           display: table !important;
           width: 100% !important;
