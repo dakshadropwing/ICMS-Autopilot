@@ -8,8 +8,8 @@ from pydantic import model_validator
 
 # Values that ship in version control and must never reach production.
 _INSECURE_DEFAULTS = {
-    "JWT_SECRET": "icms-secret-key-change-in-production-2024",
-    "INTERNAL_SERVICE_SECRET": "change-me-internal-secret-shared-with-superadmin-backend",
+    "JWT_SECRET": "local-dev-only-not-for-production-00000000000000000000000000000000",
+    "INTERNAL_SERVICE_SECRET": "local-dev-only-distinct-not-production-000000000000000000000000",
 }
 
 
@@ -75,7 +75,7 @@ class Settings(BaseSettings):
     # strict domain resolver still returns None; only customer signup/login fall
     # back to this so the customer app is not locked out of tenant-scoped routes.
     DEFAULT_TENANT_ID: int = 1
-    JWT_SECRET: str = "icms-secret-key-change-in-production-2024"
+    JWT_SECRET: str = "local-dev-only-not-for-production-00000000000000000000000000000000"
     JWT_ALGORITHM: str = "HS256"
     # Key for encrypting MFA TOTP secrets at rest (app/core/crypto.py). If unset,
     # a key is derived from JWT_SECRET -- set this explicitly in production so
@@ -104,7 +104,7 @@ class Settings(BaseSettings):
     # for the separate superadmin-backend service to reach User/KYCDocument data
     # that still lives in this database after the tenant/plan/billing tables moved
     # out to their own service and database.
-    INTERNAL_SERVICE_SECRET: str = "change-me-internal-secret-shared-with-superadmin-backend"
+    INTERNAL_SERVICE_SECRET: str = "local-dev-only-distinct-not-production-000000000000000000000000"
 
     # --- CORS ---
     # Tightened: explicit trusted-origin allowlist. Add your production domain via .env:

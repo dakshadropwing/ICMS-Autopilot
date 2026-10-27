@@ -20,7 +20,7 @@ os.environ.update({
     "ENV": "development",
     "DATABASE_URL": db_url,
     "JWT_SECRET": "test-secret-key-that-is-long-enough-to-pass-checks",
-    "INTERNAL_SERVICE_SECRET": "change-me-internal-secret",
+    "INTERNAL_SERVICE_SECRET": "local-dev-only-distinct-not-production-000000000000000000000000",
     "RATE_LIMITS_ENABLED": "false",
     "SEED_FEATURE_CATALOG_ON_STARTUP": "false",
     "ENABLE_DOCS": "true",

@@ -138,7 +138,7 @@ The following checks were run against the live environment to assess readiness f
 [PASS] PAYMENT_MOCK_MODE absent (defaults False)
 [PASS] INTERNAL_SERVICE_SECRET not default
 [PASS] INTERNAL_SERVICE_SECRET length >= 32 (len=43)
-[FAIL] POSTGRES_PASSWORD is weak default "uniex_pass"
+[FAIL] POSTGRES_PASSWORD is weak default "[removed exposed credential]"
 ```
 
 **Result: 8/9 preflight checks pass. One blocker: core PostgreSQL password must be rotated before ENV=production is set.**
@@ -402,11 +402,11 @@ This is likely the real operational superadmin password currently in use in prod
 **Severity:** High — weak database password on a container with persistent production data
 
 **Finding:**  
-The core PostgreSQL container (`uniex_postgres`) is configured with `POSTGRES_PASSWORD: uniex_pass` — a short, dictionary-adjacent string. This password also appears in plain text in the `DATABASE_URL` environment variable passed to the backend container at line 64 of the compose file.
+The core PostgreSQL container (`uniex_postgres`) is configured with `POSTGRES_PASSWORD: [removed exposed credential]` — a short, dictionary-adjacent string. This password also appears in plain text in the `DATABASE_URL` environment variable passed to the backend container at line 64 of the compose file.
 
 While PostgreSQL is not exposed to the host (correct — internal Docker network only), the weak password is a defence-in-depth failure. If any container in the stack is compromised, lateral movement to the database is trivial.
 
-**Preflight result:** `[FAIL] POSTGRES_PASSWORD is weak default "uniex_pass"`
+**Preflight result:** `[FAIL] POSTGRES_PASSWORD is weak default "[removed exposed credential]"`
 
 **Action Required:**  
 **Owner authorization needed.** Rotation requires:
@@ -415,7 +415,7 @@ While PostgreSQL is not exposed to the host (correct — internal Docker network
 3. Run `ALTER USER uniex WITH PASSWORD '...'` inside the PostgreSQL container
 4. Restart the backend container
 
-This is a scheduled maintenance operation. The superadmin PostgreSQL password (`uniex_sa_db2024`) is stronger and was not flagged; only the core DB password needs rotation.
+This is a scheduled maintenance operation. The superadmin PostgreSQL password (`[removed exposed credential]`) is stronger and was not flagged; only the core DB password needs rotation.
 
 ---
 
@@ -615,7 +615,7 @@ Impersonation exchange codes are short-lived (15-minute TTL with APScheduler pur
 **Severity:** Low — overridden at runtime in current deployment; risk only if `.env` is missing
 
 **Finding:**  
-`JWT_SECRET` has a class default of `"icms-secret-key-change-in-production-2024"` — a known string committed to the repository. If the backend were ever started without a `.env` file (or with a missing `JWT_SECRET` line), this default would be used silently in development mode. A production guard exists but only fires when `ENV=production`.
+`JWT_SECRET` has a class default of `"[removed exposed credential]"` — a known string committed to the repository. If the backend were ever started without a `.env` file (or with a missing `JWT_SECRET` line), this default would be used silently in development mode. A production guard exists but only fires when `ENV=production`.
 
 **Recommendation:** The class default is harmless given current deployment practices. For defense-in-depth, the default could be replaced with an obviously non-functional placeholder that fails the length check even in development.
 

@@ -12,7 +12,7 @@ Work through sections in order. Do not proceed past a BLOCKER item.
 - [ ] Confirm no secrets in diff output
 - [ ] Backup both databases: run `scripts/backup.sh` and verify exit 0
 - [ ] Confirm backup files written to `db-backups/` with today's date
-- [ ] **NOTE:** POSTGRES_PASSWORD is weak (`uniex_pass`) — rotate before go-live (requires DB password migration)
+- [ ] **NOTE:** POSTGRES_PASSWORD is weak (`[removed exposed credential]`) — rotate before go-live (requires DB password migration)
 - [ ] Confirm `superadmin@uniex.in` password has been rotated (credential was in seed scripts and frontend — treat as compromised)
 
 ---
@@ -24,7 +24,7 @@ Work through sections in order. Do not proceed past a BLOCKER item.
 - [ ] INTERNAL_SERVICE_SECRET not default — **PASSES** (len=43)
 - [ ] DATABASE_URL contains no "changeme" — **PASSES**
 - [ ] PAYMENT_MOCK_MODE absent or false — **PASSES**
-- [ ] POSTGRES_PASSWORD rotated from `uniex_pass` — **PENDING** ⛔ BLOCKER
+- [ ] POSTGRES_PASSWORD rotated from `[removed exposed credential]` — **PENDING** ⛔ BLOCKER
 - [ ] All health endpoints return 200 before restart
 
 ---

@@ -513,15 +513,15 @@ SlowAPI is used for rate limiting:
 
 In `backend/app/core/config.py` (committed):
 ```python
-ATLANTIC_USERNAME: str = "pan050"
-ATLANTIC_PASSWORD: str = "TallGate19"
+ATLANTIC_USERNAME: str = "[removed exposed account identifier]"
+ATLANTIC_PASSWORD: str = "[removed exposed credential]"
 ```
 These are Atlantic Courier API credentials set as Python defaults — not in an environment variable file.
 
 **Hardcoded secrets in docker-compose.yml** (committed):
 ```yaml
-JWT_SECRET: b95b2f3d914767bc70c7a1290f994d3815ceba293bec754c7b5c6abcfa9d0c04d37a72e5878831ca8b87a29ceface69e
-INTERNAL_SERVICE_SECRET: bdf29596348bd95466c0944d79f0fd650f861a40690e12363db207b40c82d3eb
+JWT_SECRET: [removed exposed credential]
+INTERNAL_SERVICE_SECRET: [removed exposed credential]
 ```
 These secrets are in `docker-compose.yml` and are therefore **committed to the repository and tracked in git history**.
 
@@ -586,8 +586,8 @@ Booking OTP verification is disabled by default because the Flutter app does not
 - **Files:** `backend/app/core/config.py:255-256`
 - **Evidence:**
   ```python
-  ATLANTIC_USERNAME: str = "pan050"
-  ATLANTIC_PASSWORD: str = "TallGate19"
+  ATLANTIC_USERNAME: str = "[removed exposed account identifier]"
+  ATLANTIC_PASSWORD: str = "[removed exposed credential]"
   ```
   These are Python class attribute defaults — not read from an environment file. They are committed to the git repository and visible to anyone who clones the repo.
 - **Business Impact:** Atlantic Courier API credentials are exposed in version control. Any person with repository access can access the Atlantic Courier API as this account.
@@ -606,8 +606,8 @@ Booking OTP verification is disabled by default because the Flutter app does not
 - **Files:** `docker-compose.yml:141-142`
 - **Evidence:**
   ```yaml
-  JWT_SECRET: b95b2f3d914767bc70c7a1290f994d3815ceba293bec754c7b5c6abcfa9d0c04d37a72e5878831ca8b87a29ceface69e
-  INTERNAL_SERVICE_SECRET: bdf29596348bd95466c0944d79f0fd650f861a40690e12363db207b40c82d3eb
+  JWT_SECRET: [removed exposed credential]
+  INTERNAL_SERVICE_SECRET: [removed exposed credential]
   ```
   `docker-compose.yml` is tracked by git (not in `.gitignore`). The same values appear in `backend/.env` and `superadmin-backend/.env` (gitignored but present on disk).
 - **Business Impact:** The JWT signing secret is in git history. Anyone who can read the repository can forge JWTs for any user including superadmins. The internal service secret allows calling internal service-to-service endpoints.

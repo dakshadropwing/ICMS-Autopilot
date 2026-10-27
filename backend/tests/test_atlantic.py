@@ -40,7 +40,7 @@ def test_atlantic_adapter_registration():
 def test_atlantic_credential_status():
     """Verify credential status reflects configured credentials."""
     adapter = AtlanticAdapter(
-        username="pan050",
+        username="test-atlantic-user",
         password="test_password",
         customer_code="CHE",
     )
@@ -53,7 +53,7 @@ def test_atlantic_credential_status():
 def test_atlantic_health_check_success():
     """Verify health check returns LIVE when Atlantic Cloud API responds."""
     adapter = AtlanticAdapter(
-        username="pan050",
+        username="test-atlantic-user",
         password="test_password",
         customer_code="CHE",
     )
@@ -66,16 +66,16 @@ def test_atlantic_health_check_success():
         health = adapter.health_check()
         assert health.status == CredentialStatus.LIVE
         assert health.is_live_api_active is True
-        assert "pan050" in health.details
+        assert "test-atlantic-user" in health.details
         mock_post.assert_called_once()
         call_kwargs = mock_post.call_args[1]
-        assert call_kwargs["json"]["UserID"] == "pan050"
+        assert call_kwargs["json"]["UserID"] == "test-atlantic-user"
 
 
 def test_atlantic_health_check_failure():
     """Verify health check gracefully handles authentication or network failure."""
     adapter = AtlanticAdapter(
-        username="pan050",
+        username="test-atlantic-user",
         password="wrong_password",
         customer_code="CHE",
     )
@@ -94,7 +94,7 @@ def test_atlantic_health_check_failure():
 def test_atlantic_create_shipment_live_success():
     """Verify create_shipment consumes Atlantic Awbentry response."""
     adapter = AtlanticAdapter(
-        username="pan050",
+        username="test-atlantic-user",
         password="test_password",
         customer_code="CHE",
     )
@@ -142,7 +142,7 @@ def test_atlantic_create_shipment_live_success():
 def test_atlantic_create_shipment_fallback_on_api_error():
     """Verify create_shipment falls back to deterministic AWB when API errors."""
     adapter = AtlanticAdapter(
-        username="pan050",
+        username="test-atlantic-user",
         password="test_password",
         customer_code="CHE",
     )
@@ -179,7 +179,7 @@ def test_atlantic_create_shipment_fallback_on_api_error():
 def test_atlantic_label_generation():
     """Verify generate_label retrieves base64 label from Atlantic API."""
     adapter = AtlanticAdapter(
-        username="pan050",
+        username="test-atlantic-user",
         password="test_password",
         customer_code="CHE",
     )
@@ -202,7 +202,7 @@ def test_atlantic_label_generation():
 def test_atlantic_tracking_canonical_mapping():
     """Verify tracking event mapping into UniEx canonical statuses."""
     adapter = AtlanticAdapter(
-        username="pan050",
+        username="test-atlantic-user",
         password="test_password",
         customer_code="CHE",
     )
@@ -261,9 +261,9 @@ def test_atlantic_get_quote():
 def test_atlantic_cancel_shipment_success():
     """Verify cancel_shipment posts to CancelAWB endpoint."""
     adapter = AtlanticAdapter(
-        username="pan050",
+        username="test-atlantic-user",
         password="test_password",
-        customer_code="pan050",
+        customer_code="test-atlantic-user",
     )
 
     mock_resp = MagicMock()
@@ -282,5 +282,5 @@ def test_atlantic_cancel_shipment_success():
         mock_post.assert_called_once()
         call_json = mock_post.call_args[1]["json"]
         assert call_json["AWBNo"] == "9221380220"
-        assert call_json["CustomerCode"] == "pan050"
+        assert call_json["CustomerCode"] == "test-atlantic-user"
 

@@ -8,7 +8,7 @@
     env_file:
       - ./backend/.env
     environment:
-      DATABASE_URL: postgresql://uniex:uniex_pass@postgres:5432/uniex
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the deployment environment}
       REDIS_URL: redis://redis:6379/0
       ENV: production
       ALLOW_SQLITE_FALLBACK: "false"

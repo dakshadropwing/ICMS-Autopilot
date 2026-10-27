@@ -28,7 +28,7 @@ from app.models.refresh_token import RefreshToken
 
 
 def _get_internal_headers():
-    secret = getattr(settings, "INTERNAL_SERVICE_SECRET", "change-me-internal-secret")
+    secret = getattr(settings, "INTERNAL_SERVICE_SECRET", "local-dev-only-distinct-not-production-000000000000000000000000")
     return {"X-Internal-Secret": secret}
 
 

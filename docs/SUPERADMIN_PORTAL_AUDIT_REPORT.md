@@ -151,7 +151,7 @@ Centralized variables were added to eliminate fragmented inline styles:
 ## 5. Backend Integration & Multi-Tenant Synchronization
 
 ### 5.1. Service-to-Service Secret Alignment
-- **Problem**: Core backend (`backend/.env`) used `INTERNAL_SERVICE_SECRET=bdf29596348bd...`, while `superadmin-backend/.env` had an unconfigured placeholder `change-me-internal-secret`.
+- **Problem**: Core backend (`backend/.env`) used `INTERNAL_SERVICE_SECRET=[removed exposed credential]`, while `superadmin-backend/.env` had an unconfigured placeholder `[removed exposed credential]`.
 - **Result**: Core rejected all Superadmin internal calls with `401 Unauthorized` or `404 Not Found`.
 - **Resolution**: Aligned both `.env` configurations to use matching cryptographic tokens and verified end-to-end handshake.
 

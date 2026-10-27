@@ -51,7 +51,7 @@ class TestMonolithMaintenanceModeMiddleware:
 
             # 4. Whitelisted paths bypass maintenance mode
             # /internal/maintenance
-            secret = getattr(settings, "INTERNAL_SERVICE_SECRET", "change-me-internal-secret")
+            secret = getattr(settings, "INTERNAL_SERVICE_SECRET", "local-dev-only-distinct-not-production-000000000000000000000000")
             int_res = client.get("/internal/maintenance", headers={"X-Internal-Secret": secret})
             assert int_res.status_code == 200
 

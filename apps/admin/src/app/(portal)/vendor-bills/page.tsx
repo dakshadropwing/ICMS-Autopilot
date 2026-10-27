@@ -61,7 +61,7 @@ const VENDOR_OPTIONS = [
 ];
 
 const CARRIER_SYNC_OPTIONS = [
-  { code: 'ATLANTIC', name: 'Atlantic Courier (Partner pan050)', badge: 'Cloud API', color: 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 border-blue-200', description: 'Auto-fetches partner consignments & carrier tracking AWBs via cloud.atlanticcourier.net integration' },
+  { code: 'ATLANTIC', name: 'Atlantic Courier (Partner)', badge: 'Cloud API', color: 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 border-blue-200', description: 'Auto-fetches partner consignments & carrier tracking AWBs via cloud.atlanticcourier.net integration' },
   { code: 'DHL', name: 'DHL Express', badge: 'MyDHL+ XML', color: 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 border-amber-300', description: 'Aggregates dispatched international DHL Express shipments with carrier tracking numbers' },
   { code: 'FEDEX', name: 'FedEx Web Services', badge: 'REST API', color: 'bg-purple-50 dark:bg-purple-500/15 text-purple-700 border-purple-200', description: 'Aggregates dispatched FedEx consignments with master tracking numbers' },
   { code: 'UPS', name: 'UPS Worldwide Express', badge: 'OAuth 2.0', color: 'bg-amber-900/10 text-amber-900 border-amber-900/20', description: 'Pulls UPS tracking numbers & freight charges for reconciliation' },

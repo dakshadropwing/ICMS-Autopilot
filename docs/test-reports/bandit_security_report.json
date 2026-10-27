@@ -3200,7 +3200,7 @@
       "test_name": "try_except_pass"
     },
     {
-      "code": "9 _INSECURE_DEFAULTS = {\n10     \"JWT_SECRET\": \"icms-secret-key-change-in-production-2024\",\n11     \"INTERNAL_SERVICE_SECRET\": \"change-me-internal-secret-shared-with-superadmin-backend\",\n12 }\n13 \n14 \n",
+      "code": "9 _INSECURE_DEFAULTS = {\n10     \"JWT_SECRET\": \"[removed exposed credential]\",\n11     \"INTERNAL_SERVICE_SECRET\": \"[removed exposed credential]\",\n12 }\n13 \n14 \n",
       "col_offset": 4,
       "end_col_offset": 16,
       "filename": "backend/app/core/config.py",
@@ -3210,7 +3210,7 @@
         "link": "https://cwe.mitre.org/data/definitions/259.html"
       },
       "issue_severity": "LOW",
-      "issue_text": "Possible hardcoded password: 'icms-secret-key-change-in-production-2024'",
+      "issue_text": "Possible hardcoded password: '[removed exposed credential]'",
       "line_number": 10,
       "line_range": [
         9,
@@ -3223,7 +3223,7 @@
       "test_name": "hardcoded_password_string"
     },
     {
-      "code": "10     \"JWT_SECRET\": \"icms-secret-key-change-in-production-2024\",\n11     \"INTERNAL_SERVICE_SECRET\": \"change-me-internal-secret-shared-with-superadmin-backend\",\n12 }\n13 \n14 \n15 _DEFAULT_TRUSTED_ORIGINS: List[str] = [\n",
+      "code": "10     \"JWT_SECRET\": \"[removed exposed credential]\",\n11     \"INTERNAL_SERVICE_SECRET\": \"[removed exposed credential]\",\n12 }\n13 \n14 \n15 _DEFAULT_TRUSTED_ORIGINS: List[str] = [\n",
       "col_offset": 4,
       "end_col_offset": 29,
       "filename": "backend/app/core/config.py",
@@ -3233,7 +3233,7 @@
         "link": "https://cwe.mitre.org/data/definitions/259.html"
       },
       "issue_severity": "LOW",
-      "issue_text": "Possible hardcoded password: 'change-me-internal-secret-shared-with-superadmin-backend'",
+      "issue_text": "Possible hardcoded password: '[removed exposed credential]'",
       "line_number": 11,
       "line_range": [
         9,

@@ -61,7 +61,7 @@ Session: **2026-10-09** Branch: `main` Commit: `a92a265` Pushed to: `github.com:
 ## Issues Requiring Your Action
 
 - **Superadmin password in git history** — `superadmin@uniex.in / SuperAdmin@2026` is exposed in seed scripts and git history. Rotate immediately via admin panel or direct DB update.
-- **POSTGRES_PASSWORD is weak** — `uniex_pass` is a known default. Rotate: backup DB → update `docker-compose.pi.yml` and `DATABASE_URL` → restart postgres + backends.
+- **POSTGRES_PASSWORD is weak** — `[removed exposed credential]` is a known default. Rotate: backup DB → update `docker-compose.pi.yml` and `DATABASE_URL` → restart postgres + backends.
 - **ENV=development in production** — Both backends run with development guards disabled. Once postgres password is rotated, change to `ENV: production` in `docker-compose.pi.yml` and restart.
 - **customer.demo@uniex.in doesn't exist** — HTTP 401 on login. Create via customer portal sign-up.
 - **Backup cron not scheduled** — Last backup was 2026-09-16. Run:

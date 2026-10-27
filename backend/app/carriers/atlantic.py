@@ -96,7 +96,7 @@ class AtlanticAdapter(CarrierAdapter):
             if username is not None
             else (
                 settings.ATLANTIC_USERNAME
-                or "pan050"
+                or ""
             )
         )
         self.password = (
@@ -104,7 +104,7 @@ class AtlanticAdapter(CarrierAdapter):
             if password is not None
             else (
                 settings.ATLANTIC_PASSWORD
-                or "TallGate19"
+                or ""
             )
         )
         raw_cust = (
@@ -113,10 +113,10 @@ class AtlanticAdapter(CarrierAdapter):
             else (
                 settings.ATLANTIC_CUSTOMER_CODE
                 or self.username
-                or "pan050"
+                or ""
             )
         )
-        self.customer_code = self.username if raw_cust == "CHE" and self.username else (raw_cust or "pan050")
+        self.customer_code = self.username if raw_cust == "CHE" and self.username else (raw_cust or "")
         self.company_code = (
             company_code
             if company_code is not None

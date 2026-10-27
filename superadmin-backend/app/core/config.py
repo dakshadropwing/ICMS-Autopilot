@@ -7,8 +7,8 @@ from pydantic import model_validator
 
 # Values that ship in version control and must never reach production.
 _INSECURE_DEFAULTS = {
-    "JWT_SECRET": "icms-secret-key-change-in-production-2024",
-    "INTERNAL_SERVICE_SECRET": "change-me-internal-secret",
+    "JWT_SECRET": "local-dev-only-not-for-production-00000000000000000000000000000000",
+    "INTERNAL_SERVICE_SECRET": "local-dev-only-distinct-not-production-000000000000000000000000",
 }
 
 
@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     # This service owns its OWN database -- a sibling to the monolith's,
     # never the same one. Tables here (tenants, plans, audit_logs, ...) are
     # managed by this service's own Alembic revision chain.
-    DATABASE_URL: str = "postgresql://uniex:uniex_pass@postgres-superadmin:5432/uniex_superadmin"
+    DATABASE_URL: str = "postgresql://uniex:local-dev-only-db-password@localhost:5432/uniex_superadmin"
 
     # --- SQLAlchemy connection pool (performance requirement) ---
     DB_POOL_SIZE: int = 10
@@ -51,14 +51,14 @@ class Settings(BaseSettings):
     # MUST be byte-for-byte identical to the monolith's JWT_SECRET/JWT_ALGORITHM.
     # This service never queries a User table; it trusts the monolith's
     # signature and reads role/sub claims directly off the token.
-    JWT_SECRET: str = "icms-secret-key-change-in-production-2024"
+    JWT_SECRET: str = "local-dev-only-not-for-production-00000000000000000000000000000000"
     JWT_ALGORITHM: str = "HS256"
 
     # --- Monolith internal API (for the 5 sub-domains this service does not own) ---
     MONOLITH_INTERNAL_URL: str = "http://localhost:8000"
     # Shared secret -- same env var name/value must exist in the monolith's
     # .env so it can authenticate calls from this service.
-    INTERNAL_SERVICE_SECRET: str = "change-me-internal-secret"
+    INTERNAL_SERVICE_SECRET: str = "local-dev-only-distinct-not-production-000000000000000000000000"
     MONOLITH_HTTP_TIMEOUT_SECONDS: float = 10.0
 
     FRONTEND_URL: str = "http://localhost:3000"
@@ -189,7 +189,7 @@ class Settings(BaseSettings):
         for field, insecure in _INSECURE_DEFAULTS.items():
             if getattr(self, field, None) == insecure:
                 problems.append(f"{field} is still the committed default value")
-        if "changeme" in self.DATABASE_URL or "uniex_pass" in self.DATABASE_URL:
+        if "changeme" in self.DATABASE_URL or "local-dev-only-db-password" in self.DATABASE_URL:
             problems.append("DATABASE_URL still contains a placeholder password")
         if len(self.JWT_SECRET) < 32:
             problems.append("JWT_SECRET must be at least 32 characters")
