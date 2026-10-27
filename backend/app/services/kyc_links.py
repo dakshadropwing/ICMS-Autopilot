@@ -15,11 +15,13 @@ from app.services import audit_service
 access_logger = logging.getLogger("icms.kyc.access")
 
 KYC_STAFF_ROLES = ("superadmin", "admin", "operations")
+# Documents a tenant submits about its own business are for its administrators and the platform only.
+BUSINESS_DOC_PREFIX = "biz_"
 
 
-def decide_kyc_access(owner, actor):
+def decide_kyc_access(owner, actor, doc_type=None):
     """(allowed, reason) for reading a KYC file: its owner; a superadmin; or admin/operations of the owner's
-    own tenant. Anyone else, including staff of another tenant, is refused."""
+    own tenant (business documents: admin only). Anyone else, including staff of another tenant, is refused."""
     if actor is None:
         return False, "unauthenticated"
     if owner is not None and actor.id == owner.id:
@@ -28,6 +30,8 @@ def decide_kyc_access(owner, actor):
         return True, "superadmin"
     if actor.role in KYC_STAFF_ROLES:
         if owner is not None and actor.tenant_id is not None and actor.tenant_id == owner.tenant_id:
+            if (doc_type or "").startswith(BUSINESS_DOC_PREFIX) and actor.role != "admin":
+                return False, "business_document_admin_only"
             return True, "staff_same_tenant"
         return False, "cross_tenant"
     return False, "not_owner_or_staff"
@@ -51,6 +55,7 @@ def _cosmetic_name(file_name: Optional[str], mime_type: Optional[str]) -> str:
 def signed_kyc_url(
     kind: str, row_id: int, viewer, file_url: str,
     file_name: Optional[str] = None, mime_type: Optional[str] = None, owner=None,
+    doc_type: Optional[str] = None,
 ) -> str:
     """Link for a KYC document (`kind="doc"`) or update-request file (`kind="upd"`) for `viewer`.
 
@@ -63,7 +68,7 @@ def signed_kyc_url(
         return file_url
     if viewer is None or getattr(viewer, "id", None) is None:
         return ""
-    if owner is not None and not decide_kyc_access(owner, viewer)[0]:
+    if owner is not None and not decide_kyc_access(owner, viewer, doc_type)[0]:
         return ""  # the link would be refused on use, so do not hand one out
     token = sign_file_token({
         "k": kind, "id": int(row_id), "uid": int(viewer.id), "tid": getattr(viewer, "tenant_id", None),

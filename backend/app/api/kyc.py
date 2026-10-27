@@ -625,8 +625,8 @@ def review_kyc_update_request(
 _log_kyc_access = log_kyc_access
 
 
-def _decide_kyc_access(owner: Optional[User], actor: Optional[User]):
-    return decide_kyc_access(owner, actor)
+def _decide_kyc_access(owner: Optional[User], actor: Optional[User], doc_type: Optional[str] = None):
+    return decide_kyc_access(owner, actor, doc_type)
 
 
 def _authorize_kyc_row(
@@ -634,7 +634,7 @@ def _authorize_kyc_row(
     target_ref: Optional[str] = None,
 ) -> str:
     """Raise 401/403 (after auditing the denial) unless `actor` may read this row's file. Returns the reason."""
-    allowed, reason = _decide_kyc_access(owner, actor)
+    allowed, reason = _decide_kyc_access(owner, actor, getattr(row, "doc_type", None))
     row_id = getattr(row, "id", None)
     if not allowed:
         _log_kyc_access(db, request, actor=actor, outcome="denied", reason=reason, via=via, doc_id=row_id,
