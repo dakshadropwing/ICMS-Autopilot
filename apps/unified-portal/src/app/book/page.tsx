@@ -1302,6 +1302,23 @@ function BookContent() {
     };
   }, [destinationPostal, destinationCountry]);
 
+  // Receiver pincode and the package card's Dest. ZIP are one value: the rate
+  // quote, remote-area surcharge and city/state resolution all key off
+  // destinationPostal, so both inputs write here and receiver.postal_code is
+  // kept in step immediately (not only after a successful lookup), otherwise an
+  // unresolvable edit would submit the previous pincode.
+  const handleDestinationPostalChange = (raw: string) => {
+    const value = raw.toUpperCase();
+    setDestinationPostal(value);
+    setReceiver(prev => ({ ...prev, postal_code: value.trim() }));
+    setFieldErrors(fe => {
+      const c = { ...fe };
+      delete c.destinationPostal;
+      delete c.receiver_postal_code;
+      return c;
+    });
+  };
+
   // ─── Receiver International Postal Code Auto-Resolution (Country-Aware) ─────
   const receiverPostalDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
   const receiverPostalRequestId = useRef(0);
@@ -1723,6 +1740,11 @@ function BookContent() {
             msg = 'Destination State / Province / District is required.';
         }
         break;
+      case 'receiver_postal_code': {
+        const r = validatePostalCode(destinationPostal, destinationCountry);
+        if (!r.valid) msg = r.message || `Enter a valid postal / ZIP code for ${destinationCountry || 'the destination country'}.`;
+        break;
+      }
       default:
         break;
     }
@@ -2801,7 +2823,7 @@ function BookContent() {
                         )}
                       </div>
 
-                      {/* Destination Country & Postal Code (Locked from Step 1) */}
+                      {/* Destination Country (locked — set in Package Specs) & editable Postal Code */}
                       <div className="space-y-3">
                         <div>
                           <label className={LABEL}>Destination Country (Locked)</label>
@@ -2811,12 +2833,32 @@ function BookContent() {
                           </div>
                         </div>
                         <div>
-                          <label className={LABEL}>Postal Code / ZIP (Locked)</label>
-                          <div className="flex items-center justify-between px-3.5 py-2.5 bg-gray-50 border-2 border-gray-200 rounded-lg text-sm font-mono font-bold text-gray-800">
-                            <span>{destinationPostal || receiver.postal_code || 'N/A'}</span>
-                            <Lock size={14} className="text-gray-400" />
+                          <div className="flex items-center justify-between mb-1">
+                            <label htmlFor="receiver-postal-code" className={LABEL}>Postal Code / ZIP *</label>
+                            {destLocationLoading && (
+                              <span className="text-[10px] font-medium text-brand flex items-center gap-1 animate-pulse">
+                                <Loader2 size={10} className="animate-spin" /> Resolving…
+                              </span>
+                            )}
                           </div>
-                          {destLocationMsg && (
+                          <input
+                            id="receiver-postal-code"
+                            type="text"
+                            required
+                            autoComplete="postal-code"
+                            value={destinationPostal}
+                            onChange={e => handleDestinationPostalChange(e.target.value)}
+                            onBlur={() => handleFieldBlur('receiver_postal_code')}
+                            placeholder="e.g. 90210, SW1A 1AA"
+                            aria-invalid={Boolean(fieldErrors.receiver_postal_code || fieldErrors.destinationPostal) || undefined}
+                            className={`font-mono ${fieldErrors.receiver_postal_code || fieldErrors.destinationPostal ? INPUT_ERROR : INPUT_VALID}`}
+                          />
+                          {(fieldErrors.receiver_postal_code || fieldErrors.destinationPostal) && (
+                            <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
+                              <AlertCircle size={11} /> {fieldErrors.receiver_postal_code || fieldErrors.destinationPostal}
+                            </p>
+                          )}
+                          {destLocationMsg && !destLocationLoading && (
                             <p className={`text-xs font-semibold mt-1.5 flex items-center gap-1.5 px-2.5 py-1 rounded-md border w-fit ${
                               destLocationType === 'success'
                                 ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
@@ -2826,7 +2868,7 @@ function BookContent() {
                               <span>{destLocationMsg.replace(/^✓\s*/, '')}</span>
                             </p>
                           )}
-                          <p className="text-xs text-gray-500 mt-1 font-medium">Set in Step 1 · City &amp; State auto-populated above</p>
+                          <p className="text-xs text-gray-500 mt-1 font-medium">Synced with Dest. ZIP in Package Specs · changing it re-checks serviceability, rate &amp; City/State</p>
                         </div>
                       </div>
 
@@ -2913,14 +2955,7 @@ function BookContent() {
                               type="text"
                               required
                               value={destinationPostal}
-                              onChange={e => {
-                                setDestinationPostal(e.target.value.toUpperCase());
-                                setFieldErrors(fe => {
-                                  const c = { ...fe };
-                                  delete c.destinationPostal;
-                                  return c;
-                                });
-                              }}
+                              onChange={e => handleDestinationPostalChange(e.target.value)}
                               placeholder="e.g. 90210"
                               className={fieldErrors.destinationPostal ? INPUT_ERROR : INPUT_VALID}
                             />
