@@ -378,6 +378,23 @@ export default function VendorPricingMasterSection({
           <Button
             variant="outline"
             className="btn-compact"
+            onClick={async () => {
+              try {
+                await pricingAdminApi.refreshCache();
+                alert('Pricing cache successfully purged and refreshed!');
+              } catch (e: any) {
+                alert('Failed to refresh pricing cache: ' + e?.message);
+              }
+            }}
+            title="Purge cached pricing configs and tariff calculations"
+          >
+            <RefreshCw size={14} className="mr-1.5" />
+            Refresh Cache
+          </Button>
+
+          <Button
+            variant="outline"
+            className="btn-compact"
             onClick={() => setIsBenchOpen(true)}
           >
             <Calculator size={14} className="mr-1.5" />

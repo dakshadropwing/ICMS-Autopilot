@@ -21,7 +21,7 @@ from app.services.partner_import_service import (
 )
 from app.services.textract_import_service import extract_tables_from_upload
 from app.services.rate_card_auto_mapper import suggest_header_row_and_mapping, grid_to_zones_and_slabs
-from app.services.pricing_service import get_pricing_config
+from app.services.pricing_service import get_pricing_config, invalidate_pricing_cache
 
 _IMPORT_CACHE_PREFIX = "rate_card_import:"
 _IMPORT_CACHE_TTL_SECONDS = 900
@@ -328,6 +328,7 @@ def update_partner(
                           old_value=before, new_value=changes)
     db.commit()
     db.refresh(partner)
+    invalidate_pricing_cache()
     return partner
 
 
@@ -349,6 +350,7 @@ def delete_partner(
                           entity_type="delivery_partner", entity_id=partner.id,
                           old_value={"code": partner.code, "name": partner.name})
     db.commit()
+    invalidate_pricing_cache()
     return {"success": True, "message": "Partner deleted"}
 
 
@@ -626,6 +628,7 @@ def create_slab(
     db.add(slab)
     db.commit()
     db.refresh(slab)
+    invalidate_pricing_cache()
     return slab
 
 
@@ -656,6 +659,7 @@ def _perform_update_slab(slab_id: int, req: SlabUpdate, db: Session, current_use
                           entity_type="partner_rate_slab", entity_id=slab.id,
                           old_value=old_value, new_value=updates, commit=True)
     db.refresh(slab)
+    invalidate_pricing_cache()
     return slab
 
 
@@ -686,6 +690,7 @@ def delete_partner_slab(
         raise HTTPException(404, "Slab not found")
     db.delete(slab)
     db.commit()
+    invalidate_pricing_cache()
     return {"deleted": True}
 
 
@@ -698,6 +703,7 @@ def delete_slab(
         raise HTTPException(404, "Slab not found")
     db.delete(slab)
     db.commit()
+    invalidate_pricing_cache()
     return {"deleted": True}
 
 
@@ -928,6 +934,7 @@ def commit_rate_card_import(
         new_value={"partner_code": code_upper, "filename": cached.get("filename"), **staged},
     )
     db.commit()
+    invalidate_pricing_cache()
     return {"dry_run": False, "warnings": warnings, "preview_rows": preview_rows, "sample_quotes": sample_quotes, **staged}
 
 

@@ -40,6 +40,7 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
   const [verifyQuote, setVerifyQuote] = useState<CRMQuotation | null>(null);
   const [breakdown, setBreakdown] = useState<QuotationBreakdown | null>(null);
   const [loadingBreakdown, setLoadingBreakdown] = useState(false);
+  const [recalculatingQuote, setRecalculatingQuote] = useState(false);
 
   // Edit & Delete state
   const [editingQuote, setEditingQuote] = useState<CRMQuotation | null>(null);
@@ -241,6 +242,25 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
       setVerifyError(err.message || `Failed to update status to ${status}`);
     } finally {
       setUpdatingStatus(false);
+    }
+  };
+
+  const handleRecalculateQuoteRates = async () => {
+    if (!verifyQuote) return;
+    setRecalculatingQuote(true);
+    setVerifyError('');
+    try {
+      const updated = await crmApi.updateQuote(verifyQuote.id, { recalculate: true });
+      setVerifyQuote(updated);
+      setQuotes(quotes.map(q => q.id === updated.id ? updated : q));
+      const bd = await crmApi.getQuoteBreakdown(updated.id);
+      setBreakdown(bd);
+      setVerifyDiscount(bd.discount_amount || 0);
+      setSuccessMsg(`Quotation #${updated.quote_number} recalculated with latest partner rate slabs and tariffs!`);
+    } catch (err: any) {
+      setVerifyError(err.message || 'Failed to recalculate quote rates.');
+    } finally {
+      setRecalculatingQuote(false);
     }
   };
 
@@ -561,9 +581,21 @@ export default function QuotationsSection({ initialLead }: QuotationsSectionProp
                   Destination: <strong className="text-[var(--text-primary)]">{verifyQuote.destination_country}</strong> · Weight: <strong className="text-[var(--text-primary)]">{verifyQuote.actual_weight} kg</strong> (Chargeable: {verifyQuote.chargeable_weight} kg)
                 </p>
               </div>
-              <button onClick={() => setVerifyQuote(null)} className="text-[var(--text-muted)] hover:text-[var(--text-secondary)] p-1">
-                <X size={20} />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={recalculatingQuote || loadingBreakdown}
+                  onClick={handleRecalculateQuoteRates}
+                  className="btn-outline text-xs px-2.5 py-1.5 flex items-center gap-1.5 font-bold"
+                  title="Recalculate tariffs and margins using latest partner rate slabs and country overrides"
+                >
+                  <RefreshCw size={13} className={recalculatingQuote ? 'animate-spin' : ''} />
+                  <span>{recalculatingQuote ? 'Recalculating...' : 'Refresh Latest Rates'}</span>
+                </button>
+                <button onClick={() => setVerifyQuote(null)} className="text-[var(--text-muted)] hover:text-[var(--text-secondary)] p-1">
+                  <X size={20} />
+                </button>
+              </div>
             </div>
 
             {verifyError && (

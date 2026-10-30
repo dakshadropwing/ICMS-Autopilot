@@ -273,6 +273,8 @@ def create_or_update_rate_override(
 
     db.commit()
     db.refresh(override)
+    from app.services.pricing_service import invalidate_pricing_cache
+    invalidate_pricing_cache(tenant_id=tenant_id)
     return override
 
 
@@ -294,7 +296,20 @@ def delete_rate_override(
         raise HTTPException(status_code=404, detail="Rate override not found")
     db.delete(override)
     db.commit()
+    from app.services.pricing_service import invalidate_pricing_cache
+    invalidate_pricing_cache(tenant_id=tenant_id)
     return {"message": "Rate override deleted successfully"}
+
+
+@router.post("/refresh-cache")
+def refresh_pricing_cache(
+    current_user: User = Depends(require_role(*_STAFF_ROLES)),
+):
+    """Admin: force refresh and clear cached pricing configurations and rates."""
+    from app.services.pricing_service import invalidate_pricing_cache
+    tenant_id = getattr(current_user, "tenant_id", None)
+    invalidate_pricing_cache(tenant_id=tenant_id)
+    return {"message": "Pricing cache cleared and refreshed successfully.", "tenant_id": tenant_id}
 
 
 @router.get("/audit/slabs", response_model=RateSlabAuditSummary)

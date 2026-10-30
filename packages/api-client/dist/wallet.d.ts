@@ -26,7 +26,11 @@ export declare const walletApi: {
         razorpay_signature: string;
         amount?: number;
     }) => Promise<WalletSummary>;
-    payWithWallet: (shipment_id: number, amount: number) => Promise<{
+    /**
+     * Pay (all or part of) a shipment from the wallet. Pass an `idempotencyKey`
+     * so a retried request replays the first result instead of debiting twice.
+     */
+    payWithWallet: (shipment_id: number, amount: number, idempotencyKey?: string) => Promise<{
         success: boolean;
         shipment_id: number;
         booking_number: string;

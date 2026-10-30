@@ -221,6 +221,17 @@ async function attemptTokenRefresh() {
                 body: JSON.stringify({ refresh_token: refreshToken }),
             });
             if (!res.ok) {
+                if (res.status === 503) {
+                    // Maintenance, not a bad session: keep the user signed in and tell the app.
+                    refreshBlockedByMaintenance = true;
+                    try {
+                        const body = await res.json();
+                        raiseMaintenance(typeof body?.detail === 'string' ? body.detail : 'The platform is under maintenance.');
+                    }
+                    catch {
+                        raiseMaintenance('The platform is under maintenance.');
+                    }
+                }
                 return null;
             }
             const data = await res.json();
@@ -271,6 +282,43 @@ export function isDevelopmentEnvironment() {
         }
     }
     return false;
+}
+let refreshBlockedByMaintenance = false;
+const maintenanceListeners = new Set();
+/** Subscribe to "the platform is in maintenance" signals raised by any API call that gets a maintenance 503. */
+export function onMaintenance(listener) {
+    maintenanceListeners.add(listener);
+    return () => { maintenanceListeners.delete(listener); };
+}
+const lockListeners = new Set();
+/** Subscribe to "this organisation has been locked" (suspended / expired / cancelled) signals. */
+export function onTenantLocked(listener) {
+    lockListeners.add(listener);
+    return () => { lockListeners.delete(listener); };
+}
+function raiseLocked(lock) {
+    lockListeners.forEach(l => { try {
+        l(lock);
+    }
+    catch { /* listener errors must not break requests */ } });
+}
+function raiseMaintenance(message) {
+    maintenanceListeners.forEach(l => { try {
+        l({ active: true, message });
+    }
+    catch { /* listener errors must not break requests */ } });
+}
+/** Current maintenance status (public, always reachable). Returns null when it cannot be read. */
+export async function fetchMaintenanceStatus() {
+    try {
+        const res = await fetch(`${getApiBaseUrl()}/api/public/tenant/maintenance`, { cache: 'no-store' });
+        if (!res.ok)
+            return null;
+        return (await res.json());
+    }
+    catch {
+        return null;
+    }
 }
 export async function request(path, options = {}) {
     const token = getToken();
@@ -331,7 +379,11 @@ export async function request(path, options = {}) {
             path.includes('/api/auth/phone/otp/verify') ||
             path.includes('/api/auth/register');
         if (!isAuthEndpoint) {
+            refreshBlockedByMaintenance = false;
             const newAccessToken = await attemptTokenRefresh();
+            if (!newAccessToken && refreshBlockedByMaintenance) {
+                throw new Error('The platform is under maintenance. Please try again shortly.');
+            }
             if (newAccessToken) {
                 const retryHeaders = {
                     ...headers,
@@ -356,12 +408,28 @@ export async function request(path, options = {}) {
             handleAuthFailure();
         }
     }
+    if (res.status === 403) {
+        const locked = res.headers.get('x-tenant-locked');
+        if (locked) {
+            let message = 'Access to this organisation is currently blocked.';
+            try {
+                const body = await res.clone().json();
+                if (typeof body?.detail === 'string')
+                    message = body.detail;
+            }
+            catch { /* keep default */ }
+            raiseLocked({ status: locked, message });
+        }
+    }
     if (!res.ok) {
         let detail = `HTTP ${res.status}`;
         try {
             const text = await res.text();
             try {
                 const err = JSON.parse(text);
+                if (res.status === 503 && err && err.maintenance === true) {
+                    raiseMaintenance(typeof err.detail === 'string' ? err.detail : 'The platform is under maintenance.');
+                }
                 if (typeof err.detail === 'string') {
                     detail = err.detail;
                 }

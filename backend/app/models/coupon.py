@@ -31,6 +31,7 @@ class Coupon(Base):
     # Per-customer cap: how many times a single customer may use this code
     # (null = unlimited per customer, subject to the global max_uses).
     max_uses_per_user = Column(Integer, nullable=True)
+    valid_from = Column(DateTime, nullable=True)
     valid_until = Column(DateTime, nullable=True)
     # Comma-separated eligibility categories (e.g. "student,new_customer").
     # Null / empty string means all customers are eligible.

@@ -3874,6 +3874,10 @@ export function CouponsAdminSection() {
   const [discountValue, setDiscountValue] = useState(10);
   const [minOrder, setMinOrder] = useState(0);
   const [maxDiscount, setMaxDiscount] = useState<number | ''>('');
+  const [maxUses, setMaxUses] = useState<number | ''>('');
+  const [maxUsesPerUser, setMaxUsesPerUser] = useState<number | ''>('');
+  const [validFrom, setValidFrom] = useState('');
+  const [validUntil, setValidUntil] = useState('');
   const [creating, setCreating] = useState(false);
   const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
 
@@ -3891,6 +3895,16 @@ export function CouponsAdminSection() {
 
   const openCreateModal = () => {
     setEditingCoupon(null);
+    setCode('');
+    setDescription('');
+    setDiscountType('percentage');
+    setDiscountValue(10);
+    setMinOrder(0);
+    setMaxDiscount('');
+    setMaxUses('');
+    setMaxUsesPerUser('');
+    setValidFrom('');
+    setValidUntil('');
     setShowModal(true);
   };
 
@@ -3902,6 +3916,10 @@ export function CouponsAdminSection() {
     setDiscountValue(coupon.discount_value);
     setMinOrder(coupon.min_order_amount ?? 0);
     setMaxDiscount(coupon.max_discount_amount ?? '');
+    setMaxUses(coupon.max_uses ?? '');
+    setMaxUsesPerUser(coupon.max_uses_per_user ?? '');
+    setValidFrom(coupon.valid_from ? coupon.valid_from.split('T')[0] : '');
+    setValidUntil(coupon.valid_until ? coupon.valid_until.split('T')[0] : '');
     setMsg(null);
     setShowModal(true);
   };
@@ -3927,23 +3945,25 @@ export function CouponsAdminSection() {
     setCreating(true);
     setMsg(null);
     try {
+      const payload: any = {
+        description,
+        discount_type: discountType,
+        discount_value: Number(discountValue),
+        min_order_amount: Math.max(0, Number(minOrder)),
+        max_discount_amount: maxDiscount !== '' ? Math.max(0, Number(maxDiscount)) : null,
+        max_uses: maxUses !== '' ? Math.max(1, Number(maxUses)) : null,
+        max_uses_per_user: maxUsesPerUser !== '' ? Math.max(1, Number(maxUsesPerUser)) : null,
+        valid_from: validFrom ? new Date(validFrom).toISOString() : null,
+        valid_until: validUntil ? new Date(validUntil).toISOString() : null,
+      };
+
       if (editingCoupon) {
-        await couponsApi.adminUpdate(editingCoupon.id, {
-          description,
-          discount_type: discountType,
-          discount_value: Number(discountValue),
-          min_order_amount: Math.max(0, Number(minOrder)),
-          max_discount_amount: maxDiscount !== '' ? Math.max(0, Number(maxDiscount)) : null,
-        });
+        await couponsApi.adminUpdate(editingCoupon.id, payload);
         setMsg({ type: 'success', text: `Promo code ${editingCoupon.code} updated.` });
       } else {
         await couponsApi.adminCreate({
           code: code.trim().toUpperCase(),
-          description,
-          discount_type: discountType,
-          discount_value: Number(discountValue),
-          min_order_amount: Math.max(0, Number(minOrder)),
-          max_discount_amount: maxDiscount !== '' ? Math.max(0, Number(maxDiscount)) : undefined,
+          ...payload,
         });
         setMsg({ type: 'success', text: `Promo code ${code.toUpperCase()} created successfully!` });
       }
@@ -3953,6 +3973,10 @@ export function CouponsAdminSection() {
       setDescription('');
       setMinOrder(0);
       setMaxDiscount('');
+      setMaxUses('');
+      setMaxUsesPerUser('');
+      setValidFrom('');
+      setValidUntil('');
       loadCoupons();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message || 'Failed to create coupon.' });
@@ -4099,7 +4123,14 @@ export function CouponsAdminSection() {
                   <p><strong>Discount:</strong> {c.discount_type === 'percentage' ? `${c.discount_value}% OFF` : `₹${c.discount_value} OFF`}</p>
                   {c.min_order_amount > 0 && <p><strong>Min Order:</strong> ₹{c.min_order_amount}</p>}
                   {c.max_discount_amount && <p><strong>Max Cap:</strong> ₹{c.max_discount_amount}</p>}
-                  <p><strong>Total Uses:</strong> {c.usage_count} times</p>
+                  <p><strong>Usage Limit:</strong> {c.usage_count} / {c.max_uses ? `${c.max_uses} max` : '∞'}</p>
+                  {c.max_uses_per_user && <p><strong>Per Customer:</strong> {c.max_uses_per_user} max</p>}
+                  <p>
+                    <strong>Validity:</strong>{' '}
+                    {c.valid_from ? new Date(c.valid_from).toLocaleDateString() : 'Immediate'}
+                    {' → '}
+                    {c.valid_until ? new Date(c.valid_until).toLocaleDateString() : 'No expiry'}
+                  </p>
                 </div>
               </div>
 
@@ -4240,6 +4271,64 @@ export function CouponsAdminSection() {
                       }
                     }}
                     className="w-full border-2 border-[var(--border-soft)] rounded-xl px-3 py-2.5 text-sm font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Max Total Uses</label>
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="Unlimited"
+                    value={maxUses}
+                    onChange={e => {
+                      if (!e.target.value) setMaxUses('');
+                      else {
+                        const val = parseInt(e.target.value, 10);
+                        setMaxUses(isNaN(val) ? '' : Math.max(1, val));
+                      }
+                    }}
+                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-3 py-2.5 text-sm font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Max Per Customer</label>
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="Unlimited"
+                    value={maxUsesPerUser}
+                    onChange={e => {
+                      if (!e.target.value) setMaxUsesPerUser('');
+                      else {
+                        const val = parseInt(e.target.value, 10);
+                        setMaxUsesPerUser(isNaN(val) ? '' : Math.max(1, val));
+                      }
+                    }}
+                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-3 py-2.5 text-sm font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Valid From (Start Date)</label>
+                  <input
+                    type="date"
+                    value={validFrom}
+                    onChange={e => setValidFrom(e.target.value)}
+                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-3 py-2 text-sm bg-[var(--bg-card)] font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Valid Until (End Date)</label>
+                  <input
+                    type="date"
+                    value={validUntil}
+                    onChange={e => setValidUntil(e.target.value)}
+                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-3 py-2 text-sm bg-[var(--bg-card)] font-semibold"
                   />
                 </div>
               </div>

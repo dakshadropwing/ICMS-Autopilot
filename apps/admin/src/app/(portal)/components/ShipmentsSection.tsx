@@ -236,12 +236,7 @@ export function AddTrackingScanModal({
         }),
       });
       if (!res.ok) {
-        let detail = 'Failed to append tracking milestone';
-        try {
-          const err = await res.json();
-          if (typeof err?.detail === 'string') detail = err.detail;
-        } catch { /* keep the generic message */ }
-        throw new Error(detail);
+        throw new Error('Failed to append tracking milestone');
       }
       const saved = await res.json().catch(() => null);
       onDone();
