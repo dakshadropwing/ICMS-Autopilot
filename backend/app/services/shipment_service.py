@@ -820,6 +820,11 @@ def auto_assign_pickup(db: Session, shipment: Shipment, force: bool = False) -> 
     if shipment.assigned_rider_id and not force:
         return db.query(User).filter(User.id == shipment.assigned_rider_id).first()
 
+    # UX-118: once this routing commits, alert admins if it left the shipment
+    # with neither a hub nor a pickup executive.
+    from app.services.assignment_alert_service import queue_assignment_check
+    queue_assignment_check(db, shipment, source="routing")
+
     # Step 1: Pincode-to-Hub Routing
     hub = route_shipment_to_hub(db, shipment)
 

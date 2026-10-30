@@ -31,6 +31,7 @@ interface Notification {
   title: string;
   message: string;
   type: string;
+  link?: string | null;
   is_read: boolean;
   created_at: string;
 }
@@ -443,6 +444,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       setSearchLoading(false);
     }, 300);
   }, []);
+
+  const openNotification = async (n: Notification) => {
+    if (!n.link) return;
+    setNotifOpen(false);
+    router.push(n.link);
+    if (n.is_read) return;
+    setNotifications(prev => prev.map(x => (x.id === n.id ? { ...x, is_read: true } : x)));
+    setUnreadCount(c => Math.max(0, c - 1));
+    try {
+      await fetch(`${getApiBaseUrl()}/api/notifications/${n.id}/read`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${localStorage.getItem('icms_token')}` },
+      });
+    } catch (err) {
+      console.warn('[notifications] mark read failed', err);
+    }
+  };
 
   const markAllRead = async () => {
     const token = localStorage.getItem('icms_token');
@@ -968,7 +986,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     ) : notifications.map(n => (
                       <div
                         key={n.id}
-                        className={`p-3.5 transition-colors ${n.is_read ? 'bg-[var(--bg-card)]' : 'bg-[var(--brand-light)]/50'}`}
+                        role={n.link ? 'button' : undefined}
+                        tabIndex={n.link ? 0 : undefined}
+                        onClick={n.link ? () => openNotification(n) : undefined}
+                        onKeyDown={n.link ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNotification(n); } } : undefined}
+                        className={`p-3.5 transition-colors ${n.is_read ? 'bg-[var(--bg-card)]' : 'bg-[var(--brand-light)]/50'} ${n.link ? 'cursor-pointer hover:bg-[var(--bg-page)]' : ''}`}
                       >
                         <div className="flex items-start gap-2.5">
                           {!n.is_read && (

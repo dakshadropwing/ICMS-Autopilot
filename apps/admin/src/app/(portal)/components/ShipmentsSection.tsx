@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import PortalModal from './PortalModal';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { 
   AdminShipment, 
   getApiBaseUrl, 
@@ -523,6 +523,12 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
   const [statusFilter, setStatusFilter] = useState('');
   const [carrierFilter, setCarrierFilter] = useState('');
   const [searchQ, setSearchQ] = useState('');
+  // Deep links (e.g. the "needs a hub or pickup executive" notification) open
+  // /shipments?q=<booking number> with the search pre-filled.
+  const urlQuery = useSearchParams()?.get('q') ?? '';
+  useEffect(() => {
+    if (urlQuery) setSearchQ(urlQuery);
+  }, [urlQuery]);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [dateError, setDateError] = useState('');

@@ -788,6 +788,8 @@ def unassign_shipment_from_hub(
 
     shipment.hub_id = None
     shipment.updated_at = datetime.datetime.utcnow()
+    from app.services.assignment_alert_service import queue_assignment_check
+    queue_assignment_check(db, shipment, source="hub_unassign")
     db.commit()
     db.refresh(shipment)
     return _shipment_to_admin_out(shipment)

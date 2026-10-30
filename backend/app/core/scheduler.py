@@ -55,6 +55,24 @@ def _run_carrier_tracking_poll():
         db.close()
 
 
+def _run_unassigned_shipment_scan():
+    """UX-118: alert admins about shipments with no hub and no pickup
+    executive that the post-routing check didn't catch (e.g. unassigned later
+    by another code path), resolve alerts whose shipment is now assigned, and
+    retry deliveries that failed."""
+    from app.database import SessionLocal
+    from app.services.assignment_alert_service import scan_unassigned_shipments
+    db = SessionLocal()
+    try:
+        result = scan_unassigned_shipments(db)
+        if result:
+            logger.info("Unassigned shipment scan: %s", result)
+    except Exception as exc:
+        logger.error("Unassigned shipment scan failed: %s", exc)
+    finally:
+        db.close()
+
+
 def start_scheduler():
     global _scheduler
     if _scheduler is not None:
@@ -74,10 +92,17 @@ def start_scheduler():
         id="carrier_tracking_poll",
         replace_existing=True,
     )
+    # Alert admins about shipments with no hub and no pickup executive every 15 minutes
+    _scheduler.add_job(
+        _run_unassigned_shipment_scan,
+        IntervalTrigger(minutes=15),
+        id="unassigned_shipment_scan",
+        replace_existing=True,
+    )
     _scheduler.start()
     logger.info(
         "Background scheduler started (impersonation_purge every 30m, "
-        "carrier_tracking_poll every 15m)"
+        "carrier_tracking_poll every 15m, unassigned_shipment_scan every 15m)"
     )
 
 
