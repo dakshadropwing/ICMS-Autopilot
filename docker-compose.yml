@@ -81,6 +81,31 @@ services:
       retries: 3
       start_period: 30s
 
+  # ── Background Worker (Celery) ──────────────────────────────────────────────
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: uniex_worker
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the deployment environment}
+      REDIS_URL: redis://redis:6379/0
+      ENV: production
+      ALLOW_SQLITE_FALLBACK: "false"
+    volumes:
+      - uniex_uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    command: ["celery", "-A", "app.core.celery_app", "worker", "--loglevel=info", "-c", "2"]
+
   # ── PostgreSQL database — superadmin-backend's own, separate from `postgres` ──
   postgres-superadmin:
     image: postgres:16-alpine

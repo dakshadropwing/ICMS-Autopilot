@@ -47,11 +47,11 @@ if $DO_PULL; then
   echo ""
 fi
 
-# ── Backend ────────────────────────────────────────────────────────────────────
+# ── Backend & Background Worker ───────────────────────────────────────────────
 if $BACKEND; then
-  echo "▶  Restarting backend…"
-  docker compose restart backend 2>/dev/null || docker compose up -d backend
-  echo "   ✓ Backend restarted"
+  echo "▶  Restarting backend & worker…"
+  docker compose restart backend worker 2>/dev/null || docker compose up -d backend worker
+  echo "   ✓ Backend and Celery worker restarted"
   echo ""
 fi
 
