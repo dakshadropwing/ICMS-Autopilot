@@ -45,22 +45,46 @@ def upgrade():
             op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY;")
             # Drop policy if already exists to ensure idempotent migration
             op.execute(f"DROP POLICY IF EXISTS rls_{table}_tenant_isolation ON {table};")
-            # Create tenant isolation policy
-            op.execute(f"""
-                CREATE POLICY rls_{table}_tenant_isolation ON {table}
-                AS PERMISSIVE FOR ALL
-                USING (
-                    current_setting('app.bypass_rls', true) = 'on'
-                    OR current_setting('app.is_superadmin', true) = 'on'
-                    OR tenant_id IS NULL
-                    OR tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer
-                )
-                WITH CHECK (
-                    current_setting('app.bypass_rls', true) = 'on'
-                    OR current_setting('app.is_superadmin', true) = 'on'
-                    OR tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer
-                );
-            """)
+
+            if table == "kyc_documents":
+                op.execute(f"""
+                    CREATE POLICY rls_kyc_documents_tenant_isolation ON kyc_documents
+                    AS PERMISSIVE FOR ALL
+                    USING (
+                        current_setting('app.bypass_rls', true) = 'on'
+                        OR current_setting('app.is_superadmin', true) = 'on'
+                        OR user_id IN (
+                            SELECT id FROM users
+                            WHERE tenant_id IS NULL OR tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer
+                        )
+                    )
+                    WITH CHECK (
+                        current_setting('app.bypass_rls', true) = 'on'
+                        OR current_setting('app.is_superadmin', true) = 'on'
+                        OR user_id IN (
+                            SELECT id FROM users
+                            WHERE tenant_id IS NULL OR tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer
+                        )
+                    );
+                """)
+            else:
+                # Create tenant isolation policy
+                op.execute(f"""
+                    CREATE POLICY rls_{table}_tenant_isolation ON {table}
+                    AS PERMISSIVE FOR ALL
+                    USING (
+                        current_setting('app.bypass_rls', true) = 'on'
+                        OR current_setting('app.is_superadmin', true) = 'on'
+                        OR tenant_id IS NULL
+                        OR tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer
+                    )
+                    WITH CHECK (
+                        current_setting('app.bypass_rls', true) = 'on'
+                        OR current_setting('app.is_superadmin', true) = 'on'
+                        OR tenant_id IS NULL
+                        OR tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer
+                    );
+                """)
 
 
 def downgrade():
