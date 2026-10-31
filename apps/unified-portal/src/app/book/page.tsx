@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
-import CourierLogo from '@/components/CourierLogo';
 
 function IndiaFlagIcon({ className = "w-4 h-2.5 shrink-0 rounded-xs overflow-hidden shadow-2xs inline-block" }: { className?: string }) {
   return (
@@ -245,10 +244,7 @@ function OrderSummary({
           </div>
           <div>
             <span className="text-gray-500 font-semibold block text-xs">Shipping Service</span>
-            <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-              {courier && <CourierLogo name={courier} size={18} />}
-              <span className="font-extrabold text-emerald-700 truncate block text-xs sm:text-sm">{courier || 'Select service'}</span>
-            </div>
+            <span className="font-extrabold text-emerald-700 truncate block text-xs sm:text-sm">{courier || 'Select service'}</span>
           </div>
         </div>
       </div>
@@ -3487,12 +3483,11 @@ function BookContent() {
                                   >
                                     {/* Header: Radio + Title + Badge */}
                                     <div className="flex items-center justify-between gap-2">
-                                      <div className="flex items-center gap-2.5 min-w-0">
+                                      <div className="flex items-center gap-2 min-w-0">
                                         <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-brand bg-brand text-white' : 'border-gray-300'
                                           }`}>
                                           {isSelected && <Check size={10} strokeWidth={3} />}
                                         </div>
-                                        <CourierLogo name={courierName || displayName} size={28} />
                                         <span className="font-bold text-sm text-ink leading-tight truncate">
                                           {displayName}
                                         </span>

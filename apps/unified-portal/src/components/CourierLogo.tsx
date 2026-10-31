@@ -13,27 +13,24 @@ export interface CourierBrand {
   fg: string;
   accent?: string;
   border?: string;
-  logoUrl?: string;
 }
 
 export const COURIER_BRANDS: Record<string, CourierBrand> = {
   DHL: {
     name: 'DHL Express',
     shortName: 'DHL',
-    bg: '#FFCC00',
-    fg: '#D40511',
+    bg: '#D40511',
+    fg: '#FFCC00',
     accent: '#BA0C12',
     border: '#E8A0A0',
-    logoUrl: '/images/carriers/dhl.png',
   },
   FedEx: {
     name: 'FedEx Priority',
     shortName: 'FedEx',
-    bg: '#FFFFFF',
-    fg: '#4D148C',
+    bg: '#4D148C',
+    fg: '#FFFFFF',
     accent: '#FF6600',
     border: '#B39DDB',
-    logoUrl: '/images/carriers/fedex.png',
   },
   UPS: {
     name: 'UPS Express',
@@ -42,25 +39,22 @@ export const COURIER_BRANDS: Record<string, CourierBrand> = {
     fg: '#FFB500',
     accent: '#23120E',
     border: '#BCAAA4',
-    logoUrl: '/images/carriers/ups.png',
   },
   Aramex: {
     name: 'Aramex',
     shortName: 'Aramex',
-    bg: '#D40511',
+    bg: '#EA8A0B',
     fg: '#FFFFFF',
-    accent: '#C00000',
+    accent: '#D07604',
     border: '#FFE0B2',
-    logoUrl: '/images/carriers/aramex.png',
   },
   Atlantic: {
     name: 'Atlantic Economy',
     shortName: 'Atlantic',
-    bg: '#FFFFFF',
-    fg: '#E31B23',
+    bg: '#0055A5',
+    fg: '#FFFFFF',
     accent: '#003F7A',
     border: '#90CAF9',
-    logoUrl: '/images/carriers/atlantic.png',
   },
 };
 
@@ -102,86 +96,43 @@ export default function CourierLogo({
   variant = 'mark',
   className = '',
 }: CourierLogoProps) {
-  const [imgError, setImgError] = React.useState(false);
   const brand = resolveCourierBrand(name);
   const text = brand.shortName;
   const isLong = text.length > 3;
   const hPad = isLong ? Math.max(8, Math.round(size * 0.28)) : 0;
   const fontSize = Math.max(10, Math.round(size * (text.length > 6 ? 0.33 : 0.36)));
 
-  const logoAspectWidth = Math.round(size * 1.45);
-
   if (variant === 'badge') {
     return (
       <div
-        className={`inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl border border-slate-200/90 bg-white shadow-2xs ${className}`}
+        className={`inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl border border-slate-200/80 bg-white shadow-2xs ${className}`}
       >
-        {brand.logoUrl && !imgError ? (
-          <span
-            className="inline-flex shrink-0 items-center justify-center bg-white rounded-lg border border-slate-100 p-0.5 overflow-hidden"
-            style={{
-              height: size,
-              width: logoAspectWidth,
-            }}
-          >
-            <img
-              src={brand.logoUrl}
-              alt={brand.name}
-              className="w-full h-full object-contain"
-              onError={() => setImgError(true)}
-              loading="lazy"
-            />
-          </span>
-        ) : (
-          <span
-            className="inline-flex shrink-0 items-center justify-center font-extrabold tracking-tight shadow-xs select-none whitespace-nowrap"
-            style={{
-              height: size,
-              minWidth: size,
-              width: isLong ? 'auto' : size,
-              paddingLeft: hPad,
-              paddingRight: hPad,
-              borderRadius: Math.round(size / 2),
-              backgroundColor: brand.bg,
-              color: brand.fg,
-              fontSize,
-            }}
-            aria-hidden="true"
-          >
-            {text}
-          </span>
-        )}
+        <span
+          className="inline-flex shrink-0 items-center justify-center font-extrabold tracking-tight shadow-xs select-none whitespace-nowrap"
+          style={{
+            height: size,
+            minWidth: size,
+            width: isLong ? 'auto' : size,
+            paddingLeft: hPad,
+            paddingRight: hPad,
+            borderRadius: Math.round(size / 2),
+            backgroundColor: brand.bg,
+            color: brand.fg,
+            fontSize,
+          }}
+          aria-hidden="true"
+        >
+          {text}
+        </span>
         <div className="flex flex-col text-left">
           <span className="text-xs font-bold text-slate-900 leading-tight">
             {name || brand.name}
           </span>
-          <span className="text-[10px] font-medium text-emerald-700 leading-tight flex items-center gap-1 mt-0.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span> Official Partner
+          <span className="text-[10px] font-medium text-slate-500 leading-tight">
+            Official Partner
           </span>
         </div>
       </div>
-    );
-  }
-
-  if (brand.logoUrl && !imgError) {
-    return (
-      <span
-        className={`inline-flex shrink-0 items-center justify-center bg-white rounded-lg border border-slate-200/90 shadow-2xs overflow-hidden p-0.5 ${className}`}
-        style={{
-          height: size,
-          width: logoAspectWidth,
-        }}
-        aria-label={`${brand.name} logo`}
-        title={brand.name}
-      >
-        <img
-          src={brand.logoUrl}
-          alt={brand.name}
-          className="w-full h-full object-contain"
-          onError={() => setImgError(true)}
-          loading="lazy"
-        />
-      </span>
     );
   }
 

@@ -1294,54 +1294,6 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
         </div>
       </section>
 
-      {/* ── AUTHORIZED GLOBAL CARRIER PARTNERS STRIP ── */}
-      <section className="bg-white border-b border-slate-200/90 py-8 sm:py-10 shadow-2xs relative z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
-            <div className="text-center lg:text-left shrink-0">
-              <span className="text-[11px] font-extrabold uppercase tracking-widest text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200 inline-block mb-1">
-                Official Network Integrations
-              </span>
-              <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                Global Express Carrier Network
-              </h3>
-              <p className="text-xs text-slate-500 font-normal">
-                Direct daily flight loads and wholesale hub connectivity across 220+ countries
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4 w-full lg:w-auto">
-              {[
-                { name: 'DHL Express', file: 'dhl.png', badge: 'Worldwide Air', tag: '220+ Countries' },
-                { name: 'FedEx Priority', file: 'fedex.png', badge: 'Direct Linehaul', tag: '3–5 Days USA/UK' },
-                { name: 'UPS Express', file: 'ups.png', badge: 'Air Saver', tag: 'Heavy Baggage' },
-                { name: 'Aramex', file: 'aramex.png', badge: 'Middle East Hub', tag: 'GCC Specialist' },
-                { name: 'Atlantic Economy', file: 'atlantic.png', badge: 'Global Joy', tag: 'Student & Cargo' },
-              ].map((carrier) => (
-                <div
-                  key={carrier.name}
-                  className="group flex flex-col items-center justify-center p-3 sm:px-4 sm:py-3.5 bg-slate-50/70 hover:bg-white rounded-2xl border border-slate-200 hover:border-emerald-500/50 hover:shadow-md transition-all duration-200 text-center"
-                >
-                  <div className="h-9 w-24 relative flex items-center justify-center mb-1.5">
-                    <img
-                      src={`/images/carriers/${carrier.file}`}
-                      alt={carrier.name}
-                      className="max-h-8 max-w-full object-contain filter group-hover:scale-105 transition-transform"
-                    />
-                  </div>
-                  <span className="text-xs font-bold text-slate-900 group-hover:text-emerald-700 transition-colors truncate max-w-[120px]">
-                    {carrier.name}
-                  </span>
-                  <span className="text-[10px] text-emerald-700 font-semibold bg-emerald-100/60 px-2 py-0.5 rounded-full mt-1 border border-emerald-200/50">
-                    {carrier.tag}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* ── LIVE RATE CALCULATOR RESULTS ─────────────────────────────── */}
       {result && (
         <section id="rate-calculator-results" className="py-16 sm:py-20 bg-brand-light/40">
