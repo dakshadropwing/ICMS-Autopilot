@@ -205,6 +205,9 @@ class Settings(BaseSettings):
     # Webhook secret from Razorpay dashboard — required for /api/payments/webhook.
     # Set this in .env; leave blank to disable webhook endpoint.
     RAZORPAY_WEBHOOK_SECRET: str = ""
+    # Stripe Billing & Subscriptions
+    STRIPE_API_KEY: str = ""
+    STRIPE_WEBHOOK_SECRET: str = ""
 
     # --- Shiprocket ---
     SHIPROCKET_EMAIL: str = ""

@@ -122,7 +122,9 @@ __all__ = [
     "ApiKey",
     "WebhookSubscription",
     "WebhookDeliveryLog",
+    "BillingInvoice",
 ]
+from app.models.billing_invoice import BillingInvoice
 from app.models.package_category import PackageCategory
 from app.models.revoked_token import RevokedToken
 from app.models.user_session import UserSession  # noqa: F401

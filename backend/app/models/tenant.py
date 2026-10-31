@@ -101,6 +101,11 @@ class TenantSubscription(Base):
     start_date = Column(DateTime, default=datetime.datetime.utcnow)
     renewal_date = Column(DateTime, nullable=True)
     cancelled_at = Column(DateTime, nullable=True)
+    gateway = Column(String, default="razorpay")  # razorpay, stripe, manual
+    gateway_subscription_id = Column(String, nullable=True, index=True)
+    gateway_customer_id = Column(String, nullable=True, index=True)
+    auto_renew = Column(Boolean, default=True)
+    last_payment_id = Column(String, nullable=True)
 
     tenant = relationship("Tenant", back_populates="subscriptions")
     plan = relationship("Plan", back_populates="subscriptions")

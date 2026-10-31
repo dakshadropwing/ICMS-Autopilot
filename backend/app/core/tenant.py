@@ -105,22 +105,99 @@ def require_tenant_feature(feature_key: str):
     return checker
 
 
+def _trigger_quota_threshold_alert(tenant: Tenant, db: Session, threshold: int, current_count: int, max_shipments: int, month_start: datetime.datetime) -> None:
+    """Dispatches in-app notification and background Celery alert for quota thresholds (80%, 95%, 100%)."""
+    from app.models.notification import Notification
+    from app.models.user import User
+
+    # Deduplicate: check if an alert for this threshold was already logged this month
+    already_alerted = db.query(Notification).filter(
+        Notification.title.like(f"%Quota Alert ({threshold}%)%"),
+        Notification.created_at >= month_start,
+    ).first()
+
+    if already_alerted:
+        return
+
+    admins = db.query(User).filter(
+        User.tenant_id == tenant.id,
+        User.role.in_(["admin", "superadmin"]),
+        User.is_active == True,
+    ).all()
+
+    alert_type = "error" if threshold >= 100 else "warning"
+    for adm in admins:
+        db.add(Notification(
+            user_id=adm.id,
+            title=f"⚠️ Shipment Quota Alert ({threshold}%): Monthly Limit",
+            message=(
+                f"Your organization has utilized {current_count}/{max_shipments} ({threshold}%) of monthly shipment quota. "
+                "Upgrade your plan in Organization Settings to prevent booking disruption."
+            ),
+            type=alert_type,
+            reference_id=f"QUOTA-{threshold}",
+            link="/admin/settings?tab=subscription",
+        ))
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+
+    # Async Celery notification
+    try:
+        from app.tasks import task_send_quota_warning
+        task_send_quota_warning.delay(tenant.id, threshold, current_count, max_shipments)
+    except Exception:
+        pass
+
+
 def check_tenant_shipment_quota(tenant: Tenant, db: Session, additional_count: int = 1) -> None:
-    """Enforce plan shipment quota for the current calendar month."""
-    if not tenant or not tenant.plan:
+    """Enforce active subscription status and monthly shipment quota with 80%/95%/100% alerts."""
+    if not tenant:
+        return
+
+    now = datetime.datetime.utcnow()
+
+    # 1. Enforce Subscription Active Status & Grace Period
+    if getattr(tenant, "status", None) in ("past_due", "cancelled", "expired"):
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=f"Subscription is currently {tenant.status}. Please renew your plan to continue booking shipments.",
+        )
+
+    if tenant.subscription_ends_at:
+        grace_days = getattr(tenant, "grace_period_days", None) or 3
+        if now > (tenant.subscription_ends_at + datetime.timedelta(days=grace_days)):
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail="Your organization subscription has expired and passed its grace period. Please renew to continue booking.",
+            )
+
+    if not tenant.plan:
         return
     max_shipments = tenant.plan.max_shipments_per_month or 0
     if max_shipments <= 0:
         return
 
     from app.models.shipment import Shipment
-    now = datetime.datetime.utcnow()
     month_start = datetime.datetime(now.year, now.month, 1)
     current_count = db.query(Shipment).filter(
         Shipment.tenant_id == tenant.id,
         Shipment.created_at >= month_start,
     ).count()
 
+    total_projected = current_count + max(1, additional_count)
+    pct = int((total_projected / max_shipments) * 100)
+
+    # 2. Threshold warnings (80%, 95%, 100%)
+    if pct >= 100:
+        _trigger_quota_threshold_alert(tenant, db, 100, current_count, max_shipments, month_start)
+    elif pct >= 95:
+        _trigger_quota_threshold_alert(tenant, db, 95, current_count, max_shipments, month_start)
+    elif pct >= 80:
+        _trigger_quota_threshold_alert(tenant, db, 80, current_count, max_shipments, month_start)
+
+    # 3. Hard Quota Enforcement Block
     if (current_count + max(1, additional_count)) > max_shipments if additional_count > 1 else current_count >= max_shipments:
         excess_msg = (
             f"Bulk booking of {additional_count} shipments would exceed your monthly plan quota "

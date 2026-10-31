@@ -98,4 +98,7 @@ api_router.include_router(settings_api.router)
 # System Announcements & Emergency Broadcasts
 from app.api import announcements
 api_router.include_router(announcements.router)
+# SaaS Recurring Billing & Invoices
+from app.api import billing
+api_router.include_router(billing.router)
 

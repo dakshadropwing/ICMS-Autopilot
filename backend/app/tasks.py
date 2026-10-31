@@ -38,3 +38,51 @@ def task_send_email(self, to: str, subject: str, html: str = "", text: str = "",
     except Exception as exc:
         logger.error("Error executing task_send_email to %s: %s", to, exc)
         raise self.retry(exc=exc)
+
+
+@celery_app.task(name="billing.send_quota_warning", bind=True, max_retries=3, default_retry_delay=10)
+def task_send_quota_warning(self, tenant_id: int, threshold_pct: int, current_count: int, max_count: int):
+    """Notify tenant admins asynchronously when shipment quota crosses 80%, 95%, or 100%."""
+    logger.info("Celery executing task_send_quota_warning for tenant %s (threshold %s%%)", tenant_id, threshold_pct)
+    try:
+        from app.database import SessionLocal
+        from app.models.user import User
+        from app.models.tenant import Tenant
+        from app.services.email_service import send_email
+
+        db = SessionLocal()
+        try:
+            tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+            if not tenant:
+                return
+            admins = db.query(User).filter(
+                User.tenant_id == tenant_id,
+                User.role.in_(["admin", "superadmin"]),
+                User.is_active == True,
+            ).all()
+
+            subject = f"⚠️ [Action Required] Monthly Shipment Quota Alert: {threshold_pct}% Reached"
+            body = (
+                f"Hello {tenant.company_name} Admin,\n\n"
+                f"Your organization has utilized {current_count} of your {max_count} allocated monthly shipments "
+                f"({threshold_pct}% of your quota).\n\n"
+            )
+            if threshold_pct >= 100:
+                body += "Your plan quota is fully exhausted. New shipment bookings will be blocked until your plan is upgraded or next month's billing cycle begins.\n\n"
+            else:
+                body += "To ensure uninterrupted bookings and tracking for your customers, consider upgrading your SaaS subscription tier.\n\n"
+            body += "Best regards,\nUniEx SaaS Operations Team"
+
+            for adm in admins:
+                if adm.email:
+                    send_email(
+                        to=adm.email,
+                        subject=subject,
+                        text=body,
+                        tenant_id=tenant_id,
+                    )
+        finally:
+            db.close()
+    except Exception as exc:
+        logger.error("Error executing task_send_quota_warning for tenant %s: %s", tenant_id, exc)
+        raise self.retry(exc=exc)
