@@ -1,7 +1,74 @@
 /**
  * Super Admin (SaaS control plane) and platform-wide APIs
  */
-import type { TenantInfo, SaaSPlan, PlatformFeatureItem, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantUserUpdate, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, LiveConversation, LiveMessage, LiveConversationDetail, OperatorOut, BillingSummaryOut, TenantIntegrationOverride, TenantProvisioningOut, SystemAnnouncement, AnnouncementCreate, AnnouncementPatch, TenantExportBundle, SessionRevocationResult, MaintenanceSchedule, MaintenanceIpBypass } from './types';
+import type { TenantInfo, SaaSPlan, PlatformFeatureItem, GlobalIntegrationItem, MasterDataItem, PlatformAuditLog, ExpiringTenantInfo, SuperAdminDashboardData, SystemHealthData, TenantUserOut, TenantUserInvite, TenantUserUpdate, TenantSubscription, AuditLogPage, KYCDocOut, SuperAdminSessionOut, LiveConversation, LiveMessage, LiveConversationDetail, OperatorOut, BillingSummaryOut, TenantIntegrationOverride, TenantProvisioningOut, SystemAnnouncement, AnnouncementCreate, AnnouncementPatch, TenantExportBundle, SessionRevocationResult, MaintenanceSchedule, MaintenanceIpBypass, IntegrationTestResult, TenantFeatureMatrix, TenantWebhookConfig, WebhookDeliveryRow, TenantWebhookSendResult, DomainDnsInfo, DomainVerifyResult, DomainSslResult, TenantUsageHistory, BusinessKycOverviewRow, TenantBusinessKyc } from './types';
+export interface BillingSellerProfile {
+    legal_name: string | null;
+    gstin: string | null;
+    address: string | null;
+    state: string | null;
+    pincode: string | null;
+    email: string | null;
+    phone: string | null;
+    invoice_prefix: string;
+    default_gst_rate: string | null;
+    missing_for_invoicing: string[];
+}
+export interface BillingSellerProfileInput {
+    legal_name: string | null;
+    gstin: string | null;
+    address: string | null;
+    state: string | null;
+    pincode: string | null;
+    email: string | null;
+    phone: string | null;
+    invoice_prefix: string;
+    default_gst_rate: number | null;
+}
+export interface InvoiceLineInput {
+    description: string;
+    quantity?: string;
+    unit_price: string;
+}
+export interface InvoiceIssueInput {
+    tenant_id: number;
+    subscription_id?: number;
+    line_items?: InvoiceLineInput[];
+    due_date?: string;
+    notes?: string;
+}
+export interface IssuedInvoice {
+    id: number;
+    invoice_number: string;
+    financial_year: string;
+    tenant_id: number;
+    issue_date: string;
+    due_date: string | null;
+    currency: string;
+    line_items: {
+        description: string;
+        quantity: string;
+        unit_price: string;
+        amount: string;
+    }[];
+    subtotal: string;
+    tax_rate: string;
+    tax_treatment: 'intra_state' | 'inter_state';
+    cgst_amount: string;
+    sgst_amount: string;
+    igst_amount: string;
+    total: string;
+    payment_status: string;
+}
+export interface InvoiceListItem {
+    id: number;
+    invoice_number: string;
+    tenant_id: number;
+    issue_date: string;
+    total: string;
+    currency: string;
+    payment_status: string;
+}
 export declare const superadminApi: {
     getDashboard: () => Promise<SuperAdminDashboardData>;
     listTenants: (status?: string) => Promise<TenantInfo[]>;
@@ -203,6 +270,9 @@ export declare const superadminApi: {
         page?: number;
         page_size?: number;
     }) => Promise<AuditLogPage>;
+    /** One row per agency with its business-verification progress. */
+    listBusinessKyc: () => Promise<BusinessKycOverviewRow[]>;
+    getTenantBusinessKyc: (tenantId: number) => Promise<TenantBusinessKyc>;
     listTenantKYC: (tenantId: number) => Promise<KYCDocOut[]>;
     reviewKYCDocument: (docId: number, data: {
         status: string;
@@ -215,8 +285,10 @@ export declare const superadminApi: {
     /** Fetch the KYC document binary as a Blob for in-browser preview. */
     fetchKYCDocument: (docId: number) => Promise<Blob>;
     listSessions: () => Promise<SuperAdminSessionOut[]>;
-    revokeSession: (sessionId: number) => Promise<{
+    /** End one device — pass all of its `session_ids`. */
+    revokeSessions: (sessionIds: string[]) => Promise<{
         success: boolean;
+        ended: number;
         message: string;
     }>;
     /** Log the explicit end of an impersonation session in the audit trail. */
@@ -255,6 +327,18 @@ export declare const superadminApi: {
         operator_id: number;
     }>;
     getBillingSummary: () => Promise<BillingSummaryOut>;
+    getSellerProfile: () => Promise<BillingSellerProfile>;
+    saveSellerProfile: (body: BillingSellerProfileInput) => Promise<BillingSellerProfile>;
+    issueInvoice: (body: InvoiceIssueInput) => Promise<IssuedInvoice>;
+    listInvoices: (params?: {
+        tenant_id?: number;
+        limit?: number;
+        offset?: number;
+    }) => Promise<{
+        total: number;
+        items: InvoiceListItem[];
+    }>;
+    downloadInvoicePdf: (invoiceId: number, invoiceNumber: string) => Promise<void>;
     listTenantIntegrations: (tenantId: number) => Promise<TenantIntegrationOverride[]>;
     updateTenantIntegration: (tenantId: number, providerCode: string, data: {
         is_enabled?: boolean;
@@ -264,20 +348,44 @@ export declare const superadminApi: {
         account_number?: string;
         webhook_secret?: string;
         config_json?: string;
+        /** Provider-specific credential fields (see `fields` on the listing). Blank values keep what is stored. */
+        credentials?: Record<string, string>;
+        clear_fields?: string[];
     }) => Promise<{
         success: boolean;
+        synced_to_platform?: boolean;
         provider_code: string;
         has_custom_credentials: boolean;
         credentials_masked: Record<string, string>;
         is_enabled: boolean;
         environment: string;
     }>;
-    testTenantIntegration: (tenantId: number, providerCode: string) => Promise<{
+    testTenantIntegration: (tenantId: number, providerCode: string) => Promise<IntegrationTestResult>;
+    /** Remove the tenant's own settings so the platform defaults apply again. */
+    resetTenantIntegration: (tenantId: number, providerCode: string) => Promise<{
         success: boolean;
-        provider_code: string;
-        message: string;
-        latency_ms: number;
     }>;
+    getFeatureMatrix: (tenantId: number) => Promise<TenantFeatureMatrix>;
+    removeLegacyFeature: (tenantId: number, key: string) => Promise<{
+        success: boolean;
+    }>;
+    getTenantWebhook: (tenantId: number) => Promise<TenantWebhookConfig>;
+    saveTenantWebhook: (tenantId: number, data: {
+        url: string | null;
+        events: string[] | null;
+    }) => Promise<TenantWebhookConfig>;
+    rotateTenantWebhookSecret: (tenantId: number) => Promise<TenantWebhookConfig>;
+    testTenantWebhook: (tenantId: number) => Promise<TenantWebhookSendResult>;
+    listTenantWebhookDeliveries: (tenantId: number, status?: "success" | "failed") => Promise<WebhookDeliveryRow[]>;
+    retryTenantWebhookDelivery: (tenantId: number, deliveryId: number) => Promise<TenantWebhookSendResult>;
+    getDomainDns: (tenantId: number, domainId: number) => Promise<DomainDnsInfo>;
+    verifyTenantDomain: (tenantId: number, domainId: number) => Promise<DomainVerifyResult>;
+    makeTenantDomainPrimary: (tenantId: number, domainId: number) => Promise<{
+        success: boolean;
+        domain: string;
+    }>;
+    checkTenantDomainSsl: (tenantId: number, domainId: number) => Promise<DomainSslResult>;
+    getTenantUsage: (tenantId: number, months?: number) => Promise<TenantUsageHistory>;
 };
 export declare const notificationsApi: {
     list: (limit?: number) => Promise<{
@@ -362,6 +470,8 @@ export interface TenantUsageRow {
     plan_name: string;
     month_key: string;
     shipments_used: number;
+    /** All-time bookings for the tenant (shipments_used is the selected month only). */
+    shipments_total: number;
     shipments_limit: number;
     customers_used: number;
     customers_limit: number;

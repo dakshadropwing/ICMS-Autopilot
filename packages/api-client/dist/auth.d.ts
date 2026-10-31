@@ -2,6 +2,35 @@
  * Authentication and user APIs
  */
 import type { TokenResponse, RegisterPayload, LoginPayload, ProfileUpdate, UserOut, GoogleStatusResponse, GoogleVerifyPayload } from './types';
+export interface AuthSessionItem {
+    id: string;
+    is_current: boolean;
+    browser: string | null;
+    operating_system: string | null;
+    device_type: string | null;
+    ip_address: string | null;
+    created_at: string;
+    last_seen_at: string;
+    /** One entry is one device: how many sign-ins it has, and their session ids. */
+    session_count?: number;
+    session_ids?: string[];
+}
+export interface AuthSecurityEvent {
+    id: number;
+    event_type: string;
+    outcome: 'success' | 'failed' | 'warning';
+    ip_address: string | null;
+    browser_detail: string | null;
+    created_at: string;
+}
+export interface SecurityPreferences {
+    session_timeout_minutes: number;
+    session_timeout_is_default: boolean;
+    suspicious_login_alerts: boolean;
+    single_device_enforcement: boolean;
+    strict_ip_check: boolean;
+    allowed_timeouts: number[];
+}
 export declare const authApi: {
     register: (data: RegisterPayload) => Promise<TokenResponse>;
     login: (data: LoginPayload) => Promise<TokenResponse>;
@@ -31,6 +60,18 @@ export declare const authApi: {
     mfaBackupCodesStatus: () => Promise<{
         remaining: number;
     }>;
+    listSessions: () => Promise<{
+        sessions: AuthSessionItem[];
+    }>;
+    revokeSession: (sessionId: string) => Promise<void>;
+    revokeOtherSessions: () => Promise<{
+        ended: number;
+    }>;
+    getSecurityEvents: () => Promise<{
+        events: AuthSecurityEvent[];
+    }>;
+    getSecurityPreferences: () => Promise<SecurityPreferences>;
+    saveSecurityPreferences: (body: Partial<Pick<SecurityPreferences, "session_timeout_minutes" | "suspicious_login_alerts" | "single_device_enforcement" | "strict_ip_check">>) => Promise<SecurityPreferences>;
     mfaRegenerateBackupCodes: (totp_code: string) => Promise<{
         backup_codes: string[];
     }>;
@@ -41,6 +82,13 @@ export declare const authApi: {
         message: string;
         dev_otp?: string;
         mfa_token?: string;
+    }>;
+    /** Passwordless customer sign-in: email a one-time code, finish with loginOtpComplete. */
+    loginOtpRequest: (email: string) => Promise<{
+        message: string;
+        mfa_token: string;
+        email: string;
+        dev_otp?: string;
     }>;
     forgotPassword: (email: string) => Promise<{
         message: string;

@@ -27,10 +27,12 @@ export interface BulkImportSummary {
 }
 import type { ShipmentCreate, ShipmentOut, ShipmentAdminOut, ShipmentMeasurementIn, ReceiverAddressUpdate, SenderAddressUpdate, AddressLockUpdate, TrackingEventCreate, StatusUpdate, AWBUpdate, AdminStats, ReportsOverview, DayEndReport, SavedAddress, SavedAddressCreate, RunSheet, FieldSummary, PodPayload, PodOut, CashOtpPayload, CashTxnOut, CompletePickupOut, NdrPayload, NdrOut, PickupOtpRequestOut, PickupOtpOut, CashOtpRequestOut, RetryNotificationOut, FieldStatusUpdate, HubInwardPayload, HubInwardOut, HubManagerOut, UserOut, StaffCreatePayload, StaffUpdatePayload } from './types';
 export declare const shipmentsApi: {
-    create: (data: ShipmentCreate) => Promise<ShipmentOut>;
+    create: (data: ShipmentCreate, idempotencyKey?: string) => Promise<ShipmentOut>;
     updateReceiverAddress: (shipmentId: number, data: ReceiverAddressUpdate) => Promise<ShipmentOut>;
     updateSenderAddress: (shipmentId: number, data: SenderAddressUpdate) => Promise<ShipmentOut>;
     lockAddress: (shipmentId: number, data: AddressLockUpdate) => Promise<ShipmentOut>;
+    /** Customer: keep an unpaid booking by choosing Cash on Pickup after an online payment failed. */
+    switchToCod: (shipmentId: number) => Promise<ShipmentOut>;
     assignCarrier: (shipmentId: number, data: {
         carrier_code: string;
         courier_name?: string;

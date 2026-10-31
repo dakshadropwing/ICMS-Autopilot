@@ -75,5 +75,10 @@ export const pricingAdminApi = {
     request<{ deleted: boolean }>(`/api/admin/users/${userId}/pricing-rules/${ruleId}`, {
       method: 'DELETE',
     }),
+
+  refreshCache: () =>
+    request<{ message: string; tenant_id?: number }>('/api/pricing/refresh-cache', {
+      method: 'POST',
+    }),
 };
 

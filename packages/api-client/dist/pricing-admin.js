@@ -44,5 +44,8 @@ export const pricingAdminApi = {
     deleteCustomerPricingRule: (userId, ruleId) => request(`/api/admin/users/${userId}/pricing-rules/${ruleId}`, {
         method: 'DELETE',
     }),
+    refreshCache: () => request('/api/pricing/refresh-cache', {
+        method: 'POST',
+    }),
 };
 //# sourceMappingURL=pricing-admin.js.map

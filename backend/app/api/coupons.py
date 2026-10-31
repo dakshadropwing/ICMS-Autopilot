@@ -83,6 +83,7 @@ class CouponCreate(BaseModel):
     is_active: bool = True
     max_uses: Optional[int] = Field(None, ge=1)
     max_uses_per_user: Optional[int] = Field(None, ge=1)
+    valid_from: Optional[datetime.datetime] = None
     valid_until: Optional[datetime.datetime] = None
     eligible_for: Optional[str] = None
 
@@ -96,6 +97,7 @@ class CouponUpdate(BaseModel):
     is_active: Optional[bool] = None
     max_uses: Optional[int] = Field(None, ge=1)
     max_uses_per_user: Optional[int] = Field(None, ge=1)
+    valid_from: Optional[datetime.datetime] = None
     valid_until: Optional[datetime.datetime] = None
     eligible_for: Optional[str] = None
 
@@ -112,6 +114,7 @@ class CouponOut(BaseModel):
     usage_count: int
     max_uses: Optional[int] = None
     max_uses_per_user: Optional[int] = None
+    valid_from: Optional[datetime.datetime] = None
     valid_until: Optional[datetime.datetime] = None
     eligible_for: Optional[str] = None
     created_at: datetime.datetime
@@ -294,7 +297,15 @@ def validate_coupon(req: CouponValidateRequest, request: Request, db: Session = 
             message="Invalid or expired promo code."
         )
 
-    if coupon.valid_until and coupon.valid_until < datetime.datetime.utcnow():
+    now = datetime.datetime.utcnow()
+    if coupon.valid_from and coupon.valid_from > now:
+        return CouponValidateResponse(
+            valid=False, code=code_clean, discount_type=coupon.discount_type,
+            discount_value=0.0, discount_amount=0.0, final_amount=req.order_amount,
+            message="This promo code is not active yet."
+        )
+
+    if coupon.valid_until and coupon.valid_until < now:
         return CouponValidateResponse(
             valid=False, code=code_clean, discount_type=coupon.discount_type,
             discount_value=0.0, discount_amount=0.0, final_amount=req.order_amount,
@@ -454,7 +465,9 @@ def create_coupon_admin(
         is_active=req.is_active,
         max_uses=req.max_uses,
         max_uses_per_user=req.max_uses_per_user,
+        valid_from=req.valid_from,
         valid_until=req.valid_until,
+        eligible_for=req.eligible_for,
     )
     db.add(coupon)
     db.commit()

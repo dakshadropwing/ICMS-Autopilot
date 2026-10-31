@@ -362,6 +362,7 @@ class QuotationUpdate(BaseModel):
     discount_amount: Optional[float] = None
     status: Optional[str] = None
     notes: Optional[str] = None
+    recalculate: Optional[bool] = False
 
 
 class QuotationStatusUpdate(BaseModel):

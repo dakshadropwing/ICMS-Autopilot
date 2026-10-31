@@ -21,17 +21,22 @@ async function request(path, options = {}) {
     const res = await fetch(`${baseUrl}${path}`, { ...options, headers });
     if (!res.ok) {
         let detail = `HTTP ${res.status}`;
+        let missing = [];
         try {
             const err = await res.json();
             if (typeof err.detail === 'string')
                 detail = err.detail;
+            else if (err.detail && typeof err.detail.message === 'string') {
+                detail = err.detail.message;
+                missing = Array.isArray(err.detail.missing) ? err.detail.missing : [];
+            }
             else if (Array.isArray(err.detail))
                 detail = err.detail.map((e) => e.msg || JSON.stringify(e)).join(', ');
             else if (err.message)
                 detail = err.message;
         }
         catch { }
-        throw new Error(detail);
+        throw Object.assign(new Error(detail), { missing });
     }
     if (res.status === 204)
         return undefined;
@@ -177,6 +182,9 @@ export const superadminApi = {
         return request(`/api/superadmin/audit-logs/paginated?${q.toString()}`);
     },
     // ── KYC ──────────────────────────────────────────────────────────────────
+    /** One row per agency with its business-verification progress. */
+    listBusinessKyc: () => request('/api/superadmin/kyc/business'),
+    getTenantBusinessKyc: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/business-kyc`),
     listTenantKYC: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/kyc`),
     reviewKYCDocument: (docId, data) => request(`/api/superadmin/kyc/${docId}/review`, { method: 'POST', body: JSON.stringify(data) }),
     /** Fetch the KYC document binary as a Blob for in-browser preview. */
@@ -192,7 +200,11 @@ export const superadminApi = {
     },
     // ── Sessions ──────────────────────────────────────────────────────────────
     listSessions: () => request('/api/superadmin/sessions'),
-    revokeSession: (sessionId) => request(`/api/superadmin/sessions/${sessionId}`, { method: 'DELETE' }),
+    /** End one device — pass all of its `session_ids`. */
+    revokeSessions: (sessionIds) => request('/api/superadmin/sessions/revoke', {
+        method: 'POST',
+        body: JSON.stringify({ session_ids: sessionIds }),
+    }),
     /** Log the explicit end of an impersonation session in the audit trail. */
     logImpersonationEnd: (tenantId, auditRef) => request('/api/superadmin/impersonation/end', { method: 'POST', body: JSON.stringify({ tenant_id: tenantId, audit_ref: auditRef }) }),
     // ── Maintenance: schedule & IP bypass ────────────────────────────────────
@@ -211,10 +223,63 @@ export const superadminApi = {
     deleteOperator: (operatorId) => request(`/api/superadmin/operators/${operatorId}`, { method: 'DELETE' }),
     // ── Billing ───────────────────────────────────────────────────────────────
     getBillingSummary: () => request('/api/superadmin/billing/summary'),
+    getSellerProfile: () => request('/api/superadmin/billing/seller-profile'),
+    saveSellerProfile: (body) => request('/api/superadmin/billing/seller-profile', {
+        method: 'PUT',
+        body: JSON.stringify(body),
+    }),
+    issueInvoice: (body) => request('/api/superadmin/billing/invoices', {
+        method: 'POST',
+        body: JSON.stringify(body),
+    }),
+    listInvoices: (params = {}) => {
+        const query = new URLSearchParams();
+        Object.entries(params).forEach(([k, v]) => {
+            if (v !== undefined)
+                query.set(k, String(v));
+        });
+        const qs = query.toString();
+        return request(`/api/superadmin/billing/invoices${qs ? `?${qs}` : ''}`);
+    },
+    downloadInvoicePdf: async (invoiceId, invoiceNumber) => {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
+        const res = await fetch(`${getSuperadminApiBaseUrl()}/api/superadmin/billing/invoices/${invoiceId}/pdf`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok)
+            throw new Error(`Could not download the invoice (HTTP ${res.status}).`);
+        const url = URL.createObjectURL(await res.blob());
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${invoiceNumber.replace(/\//g, '-')}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
     // ── Tenant Integration Overrides ──────────────────────────────────────────
     listTenantIntegrations: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/integrations`),
     updateTenantIntegration: (tenantId, providerCode, data) => request(`/api/superadmin/tenants/${tenantId}/integrations/${providerCode}`, { method: 'PATCH', body: JSON.stringify(data) }),
     testTenantIntegration: (tenantId, providerCode) => request(`/api/superadmin/tenants/${tenantId}/integrations/${providerCode}/test`, { method: 'POST', body: JSON.stringify({}) }),
+    /** Remove the tenant's own settings so the platform defaults apply again. */
+    resetTenantIntegration: (tenantId, providerCode) => request(`/api/superadmin/tenants/${tenantId}/integrations/${providerCode}`, { method: 'DELETE' }),
+    // ── Tenant feature matrix ────────────────────────────────────────────────
+    getFeatureMatrix: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/features-matrix`),
+    removeLegacyFeature: (tenantId, key) => request(`/api/superadmin/tenants/${tenantId}/features/${key}`, { method: 'DELETE' }),
+    // ── Tenant webhook ───────────────────────────────────────────────────────
+    getTenantWebhook: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/webhook`),
+    saveTenantWebhook: (tenantId, data) => request(`/api/superadmin/tenants/${tenantId}/webhook`, { method: 'PUT', body: JSON.stringify(data) }),
+    rotateTenantWebhookSecret: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/webhook/rotate-secret`, { method: 'POST' }),
+    testTenantWebhook: (tenantId) => request(`/api/superadmin/tenants/${tenantId}/webhook/test`, { method: 'POST' }),
+    listTenantWebhookDeliveries: (tenantId, status) => request(`/api/superadmin/tenants/${tenantId}/webhook/deliveries${status ? `?status=${status}` : ''}`),
+    retryTenantWebhookDelivery: (tenantId, deliveryId) => request(`/api/superadmin/tenants/${tenantId}/webhook/deliveries/${deliveryId}/retry`, { method: 'POST' }),
+    // ── Tenant domains (verification) ────────────────────────────────────────
+    getDomainDns: (tenantId, domainId) => request(`/api/superadmin/tenants/${tenantId}/domains/${domainId}/dns`),
+    verifyTenantDomain: (tenantId, domainId) => request(`/api/superadmin/tenants/${tenantId}/domains/${domainId}/verify`, { method: 'POST' }),
+    makeTenantDomainPrimary: (tenantId, domainId) => request(`/api/superadmin/tenants/${tenantId}/domains/${domainId}/primary`, { method: 'POST' }),
+    checkTenantDomainSsl: (tenantId, domainId) => request(`/api/superadmin/tenants/${tenantId}/domains/${domainId}/check-ssl`, { method: 'POST' }),
+    // ── Tenant usage ─────────────────────────────────────────────────────────
+    getTenantUsage: (tenantId, months = 6) => request(`/api/superadmin/tenants/${tenantId}/usage?months=${months}`),
 };
 export const notificationsApi = {
     list: (limit = 50) => request(`/api/notifications?limit=${limit}`),

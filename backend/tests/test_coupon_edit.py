@@ -44,3 +44,48 @@ def test_edit_rejects_zero_discount_and_unknown_coupon(client, make_user):
                         json={"discount_value": 0}).status_code == 422
     assert client.patch("/api/coupons/admin/999999", headers=admin["headers"],
                         json={"description": "x"}).status_code == 404
+
+
+def test_coupon_valid_from_and_valid_until(client, make_user):
+    import datetime
+    admin = make_user(role="superadmin")
+    now = datetime.datetime.utcnow()
+    future = (now + datetime.timedelta(days=7)).isoformat()
+    past = (now - datetime.timedelta(days=7)).isoformat()
+
+    # Create coupon active only in the future
+    res = client.post("/api/coupons/admin", headers=admin["headers"], json={
+        "code": "FUTUREPROMO", "description": "Future Promo", "discount_type": "percentage",
+        "discount_value": 15, "min_order_amount": 50, "valid_from": future, "is_active": True,
+    })
+    assert res.status_code == 201
+    c = res.json()
+    assert c["valid_from"] is not None
+
+    # Validate before start date -> inactive yet
+    v_res = client.post("/api/coupons/validate", json={"code": "FUTUREPROMO", "order_amount": 500})
+    assert v_res.status_code == 200
+    assert v_res.json()["valid"] is False
+    assert "not active yet" in v_res.json()["message"]
+
+    # Update valid_from to past and valid_until to past -> expired
+    client.patch(f"/api/coupons/admin/{c['id']}", headers=admin["headers"], json={
+        "valid_from": past,
+        "valid_until": past,
+    })
+    v_res2 = client.post("/api/coupons/validate", json={"code": "FUTUREPROMO", "order_amount": 500})
+    assert v_res2.status_code == 200
+    assert v_res2.json()["valid"] is False
+    assert "expired" in v_res2.json()["message"]
+
+
+def test_coupon_max_uses_limit(client, make_user):
+    admin = make_user(role="superadmin")
+    res = client.post("/api/coupons/admin", headers=admin["headers"], json={
+        "code": "CAPLIMIT", "discount_type": "fixed", "discount_value": 50,
+        "min_order_amount": 100, "max_uses": 2, "max_uses_per_user": 1, "is_active": True,
+    })
+    assert res.status_code == 201
+    c = res.json()
+    assert c["max_uses"] == 2
+    assert c["max_uses_per_user"] == 1

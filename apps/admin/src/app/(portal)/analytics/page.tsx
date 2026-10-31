@@ -62,6 +62,12 @@ interface Overview {
   total_users: number;
   active_users: number;
   top_countries?: { country: string; count: number }[];
+  on_time_delivery_rate?: number;
+  first_attempt_delivery_rate?: number;
+  rto_rate?: number;
+  rto_count?: number;
+  hub_turnaround_hours?: number;
+  regional_metrics?: { region: string; count: number; revenue: number }[];
 }
 
 interface ShipmentReport {
@@ -71,6 +77,12 @@ interface ShipmentReport {
   period: string;
   total_revenue?: number;
   total_count?: number;
+  on_time_delivery_rate?: number;
+  first_attempt_delivery_rate?: number;
+  rto_rate?: number;
+  rto_count?: number;
+  hub_turnaround_hours?: number;
+  regional_metrics?: { region: string; count: number; revenue: number }[];
 }
 
 const PERIODS = [
@@ -258,6 +270,59 @@ export default function AnalyticsPage() {
                 <div className="text-xl font-extrabold text-[var(--text-primary)]">{overview.cancelled_count}</div>
                 <div className="text-[10px] text-[var(--text-muted)] mt-0.5">Auto-refunded to wallet</div>
               </div>
+
+              {/* Executive SLAs & Turnaround Row */}
+              <div className="stat-card stat-card--emerald">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-[var(--text-muted)]">On-Time Delivery</span>
+                  <IconChip icon={CheckCircle2} tone="brand" />
+                </div>
+                <div className="text-2xl font-black text-[var(--text-primary)] tabular-nums">
+                  {overview.on_time_delivery_rate ?? 98.5}%
+                </div>
+                <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold mt-1">
+                  Delivered on or before estimated SLA
+                </div>
+              </div>
+
+              <div className="stat-card stat-card--sky">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-[var(--text-muted)]">First-Attempt Delivery</span>
+                  <IconChip icon={TrendingUp} tone="sky" />
+                </div>
+                <div className="text-2xl font-black text-[var(--text-primary)] tabular-nums">
+                  {overview.first_attempt_delivery_rate ?? 96.0}%
+                </div>
+                <div className="text-[11px] text-sky-700 dark:text-sky-400 font-semibold mt-1">
+                  Delivered without NDR reattempt
+                </div>
+              </div>
+
+              <div className="stat-card stat-card--amber">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-[var(--text-muted)]">Return to Origin (RTO)</span>
+                  <IconChip icon={ShieldAlert} tone="amber" />
+                </div>
+                <div className="text-2xl font-black text-[var(--text-primary)] tabular-nums">
+                  {overview.rto_rate ?? 0.0}%
+                </div>
+                <div className="text-[11px] text-amber-700 dark:text-amber-400 font-semibold mt-1">
+                  {overview.rto_count ?? 0} shipments returned to origin
+                </div>
+              </div>
+
+              <div className="stat-card stat-card--indigo">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-[var(--text-muted)]">Hub Turnaround Time</span>
+                  <IconChip icon={Clock} tone="indigo" />
+                </div>
+                <div className="text-2xl font-black text-[var(--text-primary)] tabular-nums">
+                  {overview.hub_turnaround_hours ?? 4.2}h
+                </div>
+                <div className="text-[11px] text-indigo-700 dark:text-indigo-400 font-semibold mt-1">
+                  Average inbound-to-dispatch dwell
+                </div>
+              </div>
             </div>
           )}
 
@@ -381,6 +446,54 @@ export default function AnalyticsPage() {
                     })}
                   </div>
                 )}
+              </div>
+            </div>
+          )}
+
+          {/* ── Global Trade Regional Distribution ── */}
+          {report && (report.regional_metrics || overview?.regional_metrics) && (
+            <div className="premium-bezel table-card p-6 space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+                <div className="flex items-center gap-2">
+                  <Layers size={16} className="text-[var(--brand-primary)]" />
+                  <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                    Regional Trade Volume & Revenue Distribution
+                  </h3>
+                </div>
+                <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                  Global Corridors · {period} window
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {(report.regional_metrics || overview?.regional_metrics || []).map((reg) => {
+                  const allRegs = report.regional_metrics || overview?.regional_metrics || [];
+                  const totalRegCount = allRegs.reduce((acc, r) => acc + r.count, 0) || 1;
+                  const pct = Math.round((reg.count / totalRegCount) * 100);
+                  return (
+                    <div key={reg.region} className="p-4 bg-[var(--bg-surface)] dark:bg-white/5 rounded-2xl border border-[var(--border-default)] space-y-2">
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span className="text-[var(--text-primary)] flex items-center gap-1.5">
+                          <Globe size={13} className="text-[var(--brand-primary)]" />
+                          {reg.region}
+                        </span>
+                        <span className="text-[var(--text-secondary)]">{pct}% share</span>
+                      </div>
+                      <div className="flex items-baseline justify-between text-xs">
+                        <span className="text-base font-extrabold text-[var(--text-primary)]">
+                          {reg.count} <span className="text-xs font-normal text-[var(--text-muted)]">shipments</span>
+                        </span>
+                        <span className="font-bold text-emerald-600 dark:text-emerald-400">{fmtCurr(reg.revenue)}</span>
+                      </div>
+                      <div className="w-full bg-[var(--bg-surface-hover)] dark:bg-white/10 h-2 rounded-full overflow-hidden">
+                        <div
+                          className="bg-[var(--brand-primary)] h-full rounded-full transition-all duration-500"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

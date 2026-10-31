@@ -1,12 +1,12 @@
 import { request } from './core';
 export const claimsApi = {
     // Customer endpoints
-    fileClaim: (payload) => request('/claims', {
+    fileClaim: (payload) => request('/api/claims', {
         method: 'POST',
         body: JSON.stringify(payload),
     }),
-    getMyClaims: () => request('/claims/my-claims'),
-    getClaimById: (id) => request(`/claims/${id}`),
+    getMyClaims: () => request('/api/claims/my-claims'),
+    getClaimById: (id) => request(`/api/claims/${id}`),
     // Admin endpoints
     getAdminClaims: (params) => {
         const sp = new URLSearchParams();
@@ -21,10 +21,10 @@ export const claimsApi = {
         if (params?.limit !== undefined)
             sp.set('limit', String(params.limit));
         const qs = sp.toString();
-        return request(`/admin/claims${qs ? `?${qs}` : ''}`);
+        return request(`/api/admin/claims${qs ? `?${qs}` : ''}`);
     },
-    getAdminClaimDetail: (id) => request(`/admin/claims/${id}`),
-    adjudicate: (id, payload) => request(`/admin/claims/${id}/adjudicate`, {
+    getAdminClaimDetail: (id) => request(`/api/admin/claims/${id}`),
+    adjudicate: (id, payload) => request(`/api/admin/claims/${id}/adjudicate`, {
         method: 'POST',
         body: JSON.stringify(payload),
     }),

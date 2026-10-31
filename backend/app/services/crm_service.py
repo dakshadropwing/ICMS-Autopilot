@@ -480,7 +480,7 @@ def create_crm_quotation(tenant_id: int, q_in: QuotationCreate, user_id: int, db
         height=q_in.height or 10.0,
         category=q_in.category or "Document & Parcels",
     )
-    pricing_res = calculate_pricing(p_req, db)
+    pricing_res = calculate_pricing(p_req, db, tenant_id=tenant_id)
     
     # Pick requested courier plan or default to first/standard
     plan_quote = None
@@ -595,7 +595,7 @@ def create_customer_quote_request(tenant_id: int, req_in: QuotationRequestCreate
         height=req_in.height or 10.0,
         category=req_in.category or "Document & Parcels",
     )
-    pricing_res = calculate_pricing(p_req, db)
+    pricing_res = calculate_pricing(p_req, db, tenant_id=tenant_id)
 
     plan_quote = None
     if req_in.courier_name and pricing_res.options:
@@ -674,8 +674,8 @@ def get_quotation_breakdown(tenant_id: int, quote_id: int, db: Session) -> dict:
         height=quote.height,
         category=quote.category,
     )
-    pricing_res = calculate_pricing(p_req, db)
-    breakdown_list = build_admin_breakdown(pricing_res, db)
+    pricing_res = calculate_pricing(p_req, db, tenant_id=tenant_id)
+    breakdown_list = build_admin_breakdown(pricing_res, db, tenant_id=tenant_id)
 
     matched = None
     if quote.courier_name:
@@ -1065,7 +1065,8 @@ def update_crm_quotation(tenant_id: int, quote_id: int, q_in: QuotationUpdate, u
     if not quote:
         raise HTTPException(status_code=404, detail="Quotation not found")
     
-    should_recalc = (
+    should_recalc = bool(
+        q_in.recalculate or
         (q_in.destination_country is not None and q_in.destination_country != quote.destination_country) or
         (q_in.actual_weight is not None and q_in.actual_weight != quote.actual_weight) or
         (q_in.length is not None and q_in.length != quote.length) or
@@ -1107,7 +1108,7 @@ def update_crm_quotation(tenant_id: int, quote_id: int, q_in: QuotationUpdate, u
                 height=quote.height,
                 category=quote.category,
             )
-            pricing_res = calculate_pricing(p_req, db)
+            pricing_res = calculate_pricing(p_req, db, tenant_id=tenant_id)
             quote.chargeable_weight = pricing_res.chargeable_weight
             plan_quote = None
             if quote.courier_name and pricing_res.options:

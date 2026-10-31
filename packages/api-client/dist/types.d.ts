@@ -16,7 +16,8 @@ export interface TokenResponse {
 }
 export interface RegisterPayload {
     email: string;
-    password: string;
+    /** Omit for passwordless sign-up: the account is verified with an emailed code. */
+    password?: string;
     full_name?: string;
     phone?: string;
 }
@@ -225,6 +226,9 @@ export interface CourierOption {
     currency: string;
     is_recommended?: boolean;
     badge?: string | null;
+    badges?: string[];
+    rank?: number | null;
+    internal_recommended?: boolean;
     benefit_callout?: string | null;
     profit_score?: number;
     floor_price_applied?: boolean;
@@ -350,6 +354,10 @@ export interface TrackingEvent {
     location: string | null;
     description: string | null;
     timestamp: string;
+    /** Only on the response to adding a milestone: where the shipment's own status ended up. */
+    shipment_status?: string | null;
+    status_advanced?: boolean | null;
+    status_note?: string | null;
 }
 export interface ShipmentOut {
     id: number;
@@ -808,7 +816,9 @@ export interface Coupon {
     is_active: boolean;
     usage_count: number;
     max_uses?: number | null;
+    max_uses_per_user?: number | null;
     eligible_for?: string | null;
+    valid_from?: string | null;
     valid_until?: string | null;
     created_at: string;
 }
@@ -818,10 +828,26 @@ export interface CouponCreate {
     discount_type?: string;
     discount_value: number;
     min_order_amount?: number;
-    max_discount_amount?: number;
+    max_discount_amount?: number | null;
     is_active?: boolean;
-    max_uses?: number;
-    valid_until?: string;
+    max_uses?: number | null;
+    max_uses_per_user?: number | null;
+    valid_from?: string | null;
+    valid_until?: string | null;
+    eligible_for?: string | null;
+}
+export interface CouponUpdate {
+    description?: string;
+    discount_type?: string;
+    discount_value?: number;
+    min_order_amount?: number;
+    max_discount_amount?: number | null;
+    is_active?: boolean;
+    max_uses?: number | null;
+    max_uses_per_user?: number | null;
+    valid_from?: string | null;
+    valid_until?: string | null;
+    eligible_for?: string | null;
 }
 export interface PricingConfig {
     gst_percentage: number;
@@ -1259,6 +1285,8 @@ export interface TenantInfo {
     users_count: number;
     shipments_count: number;
     customers_count: number;
+    /** Business verification: not_started | incomplete | in_review | action_needed | verified */
+    kyc_status?: string;
     rate_limit_rpm?: number;
     webhook_url?: string | null;
     features?: {
@@ -1302,7 +1330,127 @@ export interface PlatformFeatureItem {
     badge?: string | null;
     default_enabled: boolean;
     is_active: boolean;
+    /** Set for a sub-feature; the key of the module it belongs to. */
+    parent_key?: string | null;
+    sort_order?: number;
     created_at: string;
+}
+export interface TenantFeatureNode {
+    key: string;
+    name: string;
+    description: string | null;
+    category: string;
+    badge: string | null;
+    parent_key: string | null;
+    default_enabled: boolean;
+    /** The stored switch. */
+    is_enabled: boolean;
+    /** What the tenant actually gets — a sub-feature is off whenever its module is off. */
+    effective: boolean;
+    config: string;
+    is_active: boolean;
+    children?: TenantFeatureNode[];
+}
+export interface TenantFeatureMatrix {
+    modules: TenantFeatureNode[];
+    custom: TenantFeatureNode[];
+    legacy: {
+        feature_key: string;
+        is_enabled: boolean;
+    }[];
+    category_labels: Record<string, string>;
+    totals: {
+        enabled: number;
+        total: number;
+    };
+}
+export interface TenantWebhookConfig {
+    url: string | null;
+    enabled: boolean;
+    /** null = all events */
+    events: string[] | null;
+    all_events: {
+        event: string;
+        description: string;
+    }[];
+    secret_masked: string | null;
+    has_secret: boolean;
+    /** Present only in the response that created or rotated the secret. */
+    secret?: string;
+    stats: {
+        recent: number;
+        succeeded: number;
+        failed: number;
+        last_delivery_at: string | null;
+        last_status: string | null;
+    };
+}
+export interface WebhookDeliveryRow {
+    id: number;
+    event: string;
+    url: string;
+    status: 'success' | 'failed';
+    http_status: number | null;
+    attempts: number;
+    duration_ms: number | null;
+    error: string | null;
+    request_body: string | null;
+    response_snippet: string | null;
+    created_at: string;
+}
+export interface TenantWebhookSendResult {
+    status: 'success' | 'failed';
+    http_status: number | null;
+    attempts: number;
+    duration_ms: number | null;
+    error: string | null;
+    response_snippet: string | null;
+}
+export interface DomainDnsInfo {
+    domain: string;
+    record_type: string;
+    record_name: string;
+    record_value: string;
+    steps: string[];
+}
+export interface DomainVerifyResult {
+    verified: boolean;
+    domain: string;
+    message: string;
+    expected_record?: string;
+    found_records?: string[];
+    ssl_status?: string;
+}
+export interface DomainSslResult {
+    domain: string;
+    ok: boolean;
+    message: string;
+    expires_at: string | null;
+    issuer: string | null;
+    ssl_status: string;
+}
+export interface TenantUsageHistory {
+    tenant_id: number;
+    plan_name: string | null;
+    month: string;
+    limits: {
+        shipments: number;
+        customers: number;
+        users: number;
+    };
+    current: {
+        month: string;
+        shipments: number;
+        customers: number;
+        users: number;
+    };
+    shipments_total: number;
+    history: {
+        month: string;
+        shipments: number;
+        customers: number;
+        users: number;
+    }[];
 }
 export interface GlobalIntegrationItem {
     id: number;
@@ -1431,6 +1579,8 @@ export interface MaintenanceSchedule {
     start: string | null;
     end: string | null;
     note: string;
+    /** True while the window is in force (maintenance applies even if the manual switch is off). */
+    active?: boolean;
 }
 export interface MaintenanceIpBypass {
     ip_list: string[];
@@ -1480,6 +1630,44 @@ export interface AuditLogPage {
     page_size: number;
     pages: number;
 }
+export interface BusinessKycOverviewRow {
+    tenant_id: number;
+    tenant_name: string;
+    slug: string;
+    tenant_status: string;
+    status: 'not_started' | 'incomplete' | 'in_review' | 'action_needed' | 'verified';
+    required_total: number;
+    required_approved: number;
+    pending: number;
+    rejected: number;
+    last_submitted_at: string | null;
+}
+export interface TenantBusinessKyc extends Omit<BusinessKycOverviewRow, 'tenant_name' | 'slug' | 'tenant_status'> {
+    tenant_name: string;
+    tenant_email?: string | null;
+    items: {
+        doc_type: string;
+        label: string;
+        required: boolean;
+        description: string;
+        document: BusinessKycDocRow | null;
+        history: BusinessKycDocRow[];
+    }[];
+}
+export interface BusinessKycDocRow {
+    id: number;
+    doc_type: string;
+    label: string;
+    status: 'pending' | 'approved' | 'rejected';
+    rejection_reason: string | null;
+    file_name: string | null;
+    mime_type: string | null;
+    size_bytes: number | null;
+    uploaded_at: string | null;
+    reviewed_at: string | null;
+    uploaded_by: string | null;
+    reviewed_by: string | null;
+}
 export interface KYCDocOut {
     id: number;
     user_id: number;
@@ -1494,14 +1682,21 @@ export interface KYCDocOut {
     mime_type?: string | null;
 }
 export interface SuperAdminSessionOut {
-    id: number;
+    /** One entry per signed-in device; `session_ids` holds every sign-in from that device. */
+    id: string;
+    session_ids: string[];
+    session_count: number;
+    is_current: boolean;
     user_id: number;
     user_email: string;
+    user_name?: string | null;
+    role: string;
+    browser?: string | null;
+    operating_system?: string | null;
+    device_type?: string | null;
     ip_address?: string | null;
-    user_agent?: string | null;
     created_at: string;
-    last_activity_at?: string | null;
-    is_revoked: boolean;
+    last_seen_at: string;
 }
 export interface OperatorOut {
     id: number;
@@ -1689,14 +1884,39 @@ export interface AfterShipTrackingResponse {
     events_count: number;
     events: AfterShipCheckpointEvent[];
 }
+export interface IntegrationField {
+    key: string;
+    label: string;
+    secret: boolean;
+    required: boolean;
+    help: string;
+}
+export interface IntegrationTestResult {
+    success: boolean;
+    provider_code: string;
+    message: string;
+    using: 'tenant' | 'platform';
+    checks: {
+        field: string;
+        label: string;
+        ok: boolean;
+    }[];
+    latency_ms: number;
+    simulated: boolean;
+    /** False: only the configuration is checked, the provider is not contacted. */
+    live_check: boolean;
+}
 export interface TenantIntegrationOverride {
     id: number | null;
     tenant_id: number;
     provider_code: string;
     provider_name: string | null;
+    category?: string;
     is_enabled: boolean;
     environment: string;
     has_custom_credentials: boolean;
+    platform_has_credentials?: boolean;
+    fields?: IntegrationField[];
     credentials_masked: Record<string, string>;
     config_json: string | null;
     last_tested_at: string | null;
@@ -1899,6 +2119,9 @@ export interface SessionRevocationResult {
     status: string;
     tenant_id: number;
     revoked_refresh_tokens: number;
+    sessions_ended?: number;
+    users_affected?: number;
+    message?: string;
     timestamp: string;
 }
 //# sourceMappingURL=types.d.ts.map

@@ -3,9 +3,10 @@
  */
 import { request, getApiBaseUrl } from './core';
 export const shipmentsApi = {
-    create: (data) => request('/api/shipments', {
+    create: (data, idempotencyKey) => request('/api/shipments', {
         method: 'POST',
         body: JSON.stringify(data),
+        headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
     }),
     updateReceiverAddress: (shipmentId, data) => request(`/api/shipments/${shipmentId}/receiver-address`, {
         method: 'PATCH',
@@ -19,6 +20,8 @@ export const shipmentsApi = {
         method: 'PATCH',
         body: JSON.stringify(data),
     }),
+    /** Customer: keep an unpaid booking by choosing Cash on Pickup after an online payment failed. */
+    switchToCod: (shipmentId) => request(`/api/shipments/${shipmentId}/switch-to-cod`, { method: 'POST' }),
     assignCarrier: (shipmentId, data) => request(`/api/shipments/${shipmentId}/assign-carrier`, {
         method: 'POST',
         body: JSON.stringify(data),

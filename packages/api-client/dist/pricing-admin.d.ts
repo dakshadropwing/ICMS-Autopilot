@@ -32,5 +32,9 @@ export declare const pricingAdminApi: {
     deleteCustomerPricingRule: (userId: number, ruleId: number) => Promise<{
         deleted: boolean;
     }>;
+    refreshCache: () => Promise<{
+        message: string;
+        tenant_id?: number;
+    }>;
 };
 //# sourceMappingURL=pricing-admin.d.ts.map

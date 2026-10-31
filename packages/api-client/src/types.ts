@@ -881,7 +881,9 @@ export interface Coupon {
   is_active: boolean;
   usage_count: number;
   max_uses?: number | null;
+  max_uses_per_user?: number | null;
   eligible_for?: string | null;
+  valid_from?: string | null;
   valid_until?: string | null;
   created_at: string;
 }
@@ -892,10 +894,27 @@ export interface CouponCreate {
   discount_type?: string;
   discount_value: number;
   min_order_amount?: number;
-  max_discount_amount?: number;
+  max_discount_amount?: number | null;
   is_active?: boolean;
-  max_uses?: number;
-  valid_until?: string;
+  max_uses?: number | null;
+  max_uses_per_user?: number | null;
+  valid_from?: string | null;
+  valid_until?: string | null;
+  eligible_for?: string | null;
+}
+
+export interface CouponUpdate {
+  description?: string;
+  discount_type?: string;
+  discount_value?: number;
+  min_order_amount?: number;
+  max_discount_amount?: number | null;
+  is_active?: boolean;
+  max_uses?: number | null;
+  max_uses_per_user?: number | null;
+  valid_from?: string | null;
+  valid_until?: string | null;
+  eligible_for?: string | null;
 }
 
 // ---- Pricing Admin ----
