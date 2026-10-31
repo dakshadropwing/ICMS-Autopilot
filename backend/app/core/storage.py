@@ -151,6 +151,26 @@ class LocalDiskStorage:
             checksum=digest.hexdigest(),
         )
 
+    def read_bytes(self, storage_path: str) -> bytes:
+        """Read bytes directly from local storage disk."""
+        clean_path = storage_path.lstrip("/").replace("uploads/", "", 1)
+        abs_path = os.path.join(self.root, clean_path) if not os.path.isabs(clean_path) else clean_path
+        if not os.path.isfile(abs_path):
+            raise FileNotFoundError("File not found on disk: {0}".format(storage_path))
+        with open(abs_path, "rb") as f:
+            return f.read()
+
+    def get_presigned_url(
+        self,
+        storage_path: str,
+        expires_in: int = 900,
+        filename: str = None,
+        inline: bool = True,
+    ) -> str:
+        """Local disk storage fallback for URL generation."""
+        clean = storage_path.lstrip("/").replace("uploads/", "", 1)
+        return "{0}/{1}".format(self.public_prefix, clean)
+
     def delete(self, storage_path: str) -> None:
         try:
             if storage_path and os.path.isfile(storage_path):
@@ -198,9 +218,6 @@ class S3Storage:
         stored_name = "{0}{1}".format(uuid.uuid4().hex, ext)
         object_key = f"{safe_subdir}/{stored_name}"
 
-        # Read into memory since we need size limit checking and hashing before upload.
-        # Alternatively, we could stream it and fail if it exceeds limit.
-        # But this is safe since limit is small (10MB).
         file_data = b""
         first_chunk = True
 
@@ -231,12 +248,16 @@ class S3Storage:
         if size == 0:
             raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
-        self.s3_client.put_object(
-            Bucket=self.bucket,
-            Key=object_key,
-            Body=file_data,
-            ContentType=content_type,
-        )
+        put_kwargs = {
+            "Bucket": self.bucket,
+            "Key": object_key,
+            "Body": file_data,
+            "ContentType": content_type,
+        }
+        if not settings.AWS_S3_ENDPOINT_URL:
+            put_kwargs["ServerSideEncryption"] = "AES256"
+
+        self.s3_client.put_object(**put_kwargs)
 
         url = f"{self.custom_domain}/{object_key}" if self.custom_domain else f"{self.s3_client.meta.endpoint_url}/{self.bucket}/{object_key}"
 
@@ -249,10 +270,39 @@ class S3Storage:
             checksum=digest.hexdigest(),
         )
 
+    def read_bytes(self, storage_path: str) -> bytes:
+        """Stream bytes directly from S3 bucket."""
+        clean_key = storage_path.lstrip("/").replace("uploads/", "", 1)
+        response = self.s3_client.get_object(Bucket=self.bucket, Key=clean_key)
+        return response["Body"].read()
+
+    def get_presigned_url(
+        self,
+        storage_path: str,
+        expires_in: int = None,
+        filename: str = None,
+        inline: bool = True,
+    ) -> str:
+        """Generate secure time-limited presigned URL for private S3/R2 objects."""
+        clean_key = storage_path.lstrip("/").replace("uploads/", "", 1)
+        disposition_type = "inline" if inline else "attachment"
+        params = {
+            "Bucket": self.bucket,
+            "Key": clean_key,
+            "ResponseContentDisposition": f'{disposition_type}; filename="{filename}"' if filename else disposition_type,
+        }
+        expiry = expires_in or getattr(settings, "AWS_S3_PRESIGNED_EXPIRY_SECONDS", 900)
+        return self.s3_client.generate_presigned_url(
+            ClientMethod="get_object",
+            Params=params,
+            ExpiresIn=expiry,
+        )
+
     def delete(self, storage_path: str) -> None:
         if storage_path:
             try:
-                self.s3_client.delete_object(Bucket=self.bucket, Key=storage_path)
+                clean_key = storage_path.lstrip("/").replace("uploads/", "", 1)
+                self.s3_client.delete_object(Bucket=self.bucket, Key=clean_key)
             except Exception:
                 pass
 
@@ -260,7 +310,7 @@ class S3Storage:
 _local_storage = LocalDiskStorage(settings.UPLOAD_DIR)
 _s3_storage = None
 
-def get_storage() -> Storage:
+def get_storage():
     global _s3_storage
     if settings.STORAGE_PROVIDER.lower() == "s3":
         if _s3_storage is None:

@@ -188,6 +188,7 @@ class Settings(BaseSettings):
     AWS_BUCKET_NAME: Optional[str] = None
     AWS_S3_ENDPOINT_URL: Optional[str] = None
     AWS_S3_CUSTOM_DOMAIN: Optional[str] = None
+    AWS_S3_PRESIGNED_EXPIRY_SECONDS: int = 900  # 15 minutes default for presigned URLs
 
     # --- AWS Textract (rate-card import) ---
     AWS_TEXTRACT_S3_PREFIX: str = "rate-card-imports/"

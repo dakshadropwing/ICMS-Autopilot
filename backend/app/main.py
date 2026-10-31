@@ -221,9 +221,8 @@ app.include_router(api_router, prefix="/api")
 # secret header, not user auth. See app/api/internal.py.
 app.include_router(internal_router_module.router)
 
-# Serve uploaded KYC / compliance documents. Previously there was no upload
-# storage at all and therefore nothing to serve.
-if settings.SERVE_UPLOADS:
+# Serve uploaded files only when explicitly enabled and not using S3 object storage
+if settings.SERVE_UPLOADS and settings.STORAGE_PROVIDER.lower() != "s3":
     os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
     app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
     app.mount("/api/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="api_uploads")

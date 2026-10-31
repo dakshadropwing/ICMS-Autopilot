@@ -17,7 +17,7 @@ import mimetypes
 from fastapi import (
     APIRouter, Depends, File, Form, HTTPException, Query, UploadFile,
 )
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -640,6 +640,19 @@ def view_kyc_document(
         raise HTTPException(status_code=404, detail="KYC document not found")
     _authorize_kyc_doc(doc, current_user)
 
+    # S3 / Cloudflare R2 Presigned URL redirect for private storage
+    if settings.STORAGE_PROVIDER.lower() == "s3":
+        storage = get_storage()
+        key = doc.storage_path or (doc.file_url or "").lstrip("/").replace("uploads/", "", 1)
+        if key:
+            presigned_url = storage.get_presigned_url(
+                key,
+                expires_in=getattr(settings, "AWS_S3_PRESIGNED_EXPIRY_SECONDS", 900),
+                filename=doc.file_name or f"KYC_{doc.doc_type}_{doc.id}.pdf",
+                inline=True,
+            )
+            return RedirectResponse(url=presigned_url, status_code=307)
+
     # If data URL
     if doc.file_url and doc.file_url.startswith("data:"):
         try:
@@ -715,6 +728,19 @@ def download_kyc_document(
         raise HTTPException(status_code=404, detail="KYC document not found")
     _authorize_kyc_doc(doc, current_user)
 
+    # S3 / Cloudflare R2 Presigned URL redirect for private storage
+    if settings.STORAGE_PROVIDER.lower() == "s3":
+        storage = get_storage()
+        key = doc.storage_path or (doc.file_url or "").lstrip("/").replace("uploads/", "", 1)
+        if key:
+            presigned_url = storage.get_presigned_url(
+                key,
+                expires_in=getattr(settings, "AWS_S3_PRESIGNED_EXPIRY_SECONDS", 900),
+                filename=doc.file_name or f"KYC_{doc.doc_type}_{doc.id}.pdf",
+                inline=False,
+            )
+            return RedirectResponse(url=presigned_url, status_code=307)
+
     # If data URL
     if doc.file_url and doc.file_url.startswith("data:"):
         try:
@@ -764,11 +790,36 @@ def download_kyc_document(
 @router.get("/file/{file_path:path}")
 def view_kyc_file_by_path(
     file_path: str,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ):
-    """Serve an uploaded KYC file by relative path with inline headers."""
+    """Serve an uploaded KYC file by relative path with inline headers. Authenticated & scoped."""
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Authentication required to view KYC documents")
+
     clean_path = file_path.lstrip("/").replace("\\", "/")
     if clean_path.startswith("uploads/"):
         clean_path = clean_path[len("uploads/"):]
+
+    # Enforce ownership/role authorization
+    if current_user.role not in ("superadmin", "admin", "operations"):
+        owned_doc = db.query(KYCDocument).filter(
+            KYCDocument.user_id == current_user.id,
+            (KYCDocument.storage_path.like(f"%{clean_path}%")) | (KYCDocument.file_url.like(f"%{clean_path}%"))
+        ).first()
+        if not owned_doc:
+            raise HTTPException(status_code=403, detail="Not authorised to access this KYC document")
+
+    # If S3, redirect to presigned URL
+    if settings.STORAGE_PROVIDER.lower() == "s3":
+        storage = get_storage()
+        if hasattr(storage, "get_presigned_url"):
+            presigned_url = storage.get_presigned_url(
+                clean_path,
+                expires_in=getattr(settings, "AWS_S3_PRESIGNED_EXPIRY_SECONDS", 900),
+                inline=True,
+            )
+            return RedirectResponse(url=presigned_url, status_code=307)
 
     # Prevent path traversal
     normalized = os.path.normpath(os.path.join(settings.UPLOAD_DIR, clean_path))

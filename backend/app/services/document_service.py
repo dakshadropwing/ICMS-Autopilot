@@ -1476,6 +1476,19 @@ def get_shipment_kyc_bytes(shipment: Shipment, db) -> Optional[tuple]:
     mime = getattr(doc_record, "mime_type", None) or "application/pdf"
     name = getattr(doc_record, "file_name", None) or f"KYC_{shipment.booking_number}.pdf"
 
+    # S3 / Cloudflare R2 object storage lookup
+    if settings.STORAGE_PROVIDER.lower() == "s3":
+        try:
+            from app.core.storage import get_storage
+            storage = get_storage()
+            key = storage_path or (file_url or "").lstrip("/").replace("uploads/", "", 1)
+            if key and hasattr(storage, "read_bytes"):
+                data = storage.read_bytes(key)
+                if data:
+                    return (data, mime, name)
+        except Exception:
+            pass
+
     possible_paths = []
     if storage_path:
         possible_paths.append(storage_path)
