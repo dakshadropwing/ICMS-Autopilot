@@ -1,0 +1,288 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- Core Packages ---
+\usepackage[utf8]{inputenc}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{booktabs, tabularx, multirow, array}
+\usepackage{xcolor, colortbl}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, calc, fit}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins, breakable}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{titlesec}
+\usepackage[colorlinks=true, linkcolor=brandblue, urlcolor=brandblue, citecolor=brandgreen]{hyperref}
+
+% --- Custom Colors ---
+\definecolor{brandblue}{RGB}{18, 52, 102}
+\definecolor{brandgreen}{RGB}{20, 95, 45}
+\definecolor{brandred}{RGB}{180, 30, 30}
+\definecolor{brandamber}{RGB}{190, 110, 0}
+\definecolor{branddark}{RGB}{15, 23, 42}
+\definecolor{accentgray}{RGB}{241, 245, 249}
+\definecolor{bordergray}{RGB}{203, 213, 225}
+\definecolor{darkslate}{RGB}{51, 65, 85}
+\definecolor{codebg}{RGB}{248, 250, 252}
+
+% --- Typography & Section Styling ---
+\titleformat{\section}{\Large\bfseries\color{brandblue}}{\thesection}{1em}{}[\titlerule]
+\titleformat{\subsection}{\large\bfseries\color{darkslate}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{brandgreen}}{\thesubsubsection}{1em}{}
+
+% --- Header and Footer ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textbf{\color{darkslate}UniEx Platform --- SaaS Architectural Review \& Production Readiness}}
+\fancyhead[R]{\small\color{gray}Target: Commercial SaaS Release}
+\fancyfoot[L]{\small\color{gray}Confidential \& Proprietary --- Dropwing Technologies}
+\fancyfoot[C]{\thepage}
+\fancyfoot[R]{\small\color{gray}November 2026}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% --- Code Snippet Styling ---
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\scriptsize\color{branddark},
+    breaklines=true,
+    captionpos=b,
+    commentstyle=\color{gray},
+    keywordstyle=\bfseries\color{brandblue},
+    stringstyle=\color{brandgreen},
+    frame=single,
+    rulecolor=\color{bordergray},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    numbersep=5pt,
+    tabsize=2,
+    showstringspaces=false
+}
+
+\begin{document}
+
+% --- Cover / Header Banner ---
+\begin{tcolorbox}[
+    enhanced,
+    colback=brandblue,
+    colframe=brandblue,
+    arc=3mm,
+    boxrule=0mm,
+    top=10mm,
+    bottom=10mm,
+    left=8mm,
+    right=8mm
+]
+    \color{white}
+    {\Huge \textbf{UniEx Platform Architecture Review}}\\[2mm]
+    {\Large \textbf{SaaS Production Readiness Assessment \& Engineering Roadmap}}\\[4mm]
+    {\normalsize \textbf{Author:} Principal Systems \& Cloud Architect \quad$|$\quad \textbf{Owner:} Ashwin Kumaran}\\[1mm]
+    {\small \textbf{Repository:} \texttt{ashwindropwing-cyber/Uniex} \quad$|$\quad \textbf{Target Commit:} \texttt{dd21a878} \quad$|$\quad \textbf{Date:} November 1, 2026}
+\end{tcolorbox}
+
+\vspace{5mm}
+
+% --- Section 1: Executive Summary ---
+\section{Executive Summary \& Production Readiness Scorecard}
+
+UniEx is architected as an international multi-tenant logistics and express courier Software-as-a-Service (SaaS) platform. It provides white-label tenant operations, an authoritative multi-carrier rating engine (DHL, FedEx, UPS, Aramex, Atlantic, BlueDart, DTDC), linehaul manifest consolidation, hub management, digital wallet billing, and a dedicated platform Super-Admin control plane.
+
+While the core operational and business logistics capabilities are mature, production deployment as a commercial enterprise SaaS introduces stringent requirements around multi-tenant data isolation, zero-loss asynchronous queues, encrypted object storage for sensitive KYC records, high-availability database clustering, and automated recurring billing.
+
+\vspace{3mm}
+
+\begin{table}[h!]
+\centering
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{p{4.2cm} c c X}
+\toprule
+\rowcolor{accentgray}
+\textbf{Architectural Domain} & \textbf{Score} & \textbf{Status} & \textbf{Production Readiness Evaluation} \\
+\midrule
+\textbf{Core Logistics Engine} & \textbf{9.2 / 10} & \cellcolor{brandgreen!20}\color{brandgreen}\textbf{Ready} & Authoritative 5-step billing formula, volumetric cargo engine, carrier failover, and manifests fully verified. \\
+\textbf{SuperAdmin Control Plane} & \textbf{8.5 / 10} & \cellcolor{brandgreen!20}\color{brandgreen}\textbf{Ready} & Isolated \texttt{superadmin-backend} service and dedicated PostgreSQL database; feature flags operational. \\
+\textbf{Multi-Tenant Isolation} & \textbf{6.5 / 10} & \cellcolor{brandamber!20}\color{brandamber}\textbf{Warning} & Application-level query filtering without database Row-Level Security (RLS); anonymous document download risks. \\
+\textbf{Async Task Infrastructure} & \textbf{4.0 / 10} & \cellcolor{brandred!20}\color{brandred}\textbf{Blocker} & Celery worker container is omitted in production Compose; tasks sit unconsumed in Redis broker. \\
+\textbf{Document \& KYC Storage} & \textbf{4.5 / 10} & \cellcolor{brandred!20}\color{brandred}\textbf{Blocker} & Files written to local Docker volumes and served via public \texttt{StaticFiles}; lacks S3 presigned URLs. \\
+\textbf{Infrastructure Availability} & \textbf{3.5 / 10} & \cellcolor{brandred!20}\color{brandred}\textbf{Redesign} & Single EC2 instance with local Docker volumes represents a Single Point of Failure (SPOF); no automated PITR. \\
+\textbf{SaaS Metering \& Billing} & \textbf{5.5 / 10} & \cellcolor{brandamber!20}\color{brandamber}\textbf{Warning} & Passive expiration checks; lacks automated recurring card charging and active monthly quota hard-stops. \\
+\bottomrule
+\end{tabularx}
+\caption{Production Readiness Scorecard across Architectural Dimensions}
+\end{table}
+
+\vspace{3mm}
+
+% --- Section 2: Current System Topology ---
+\section{Current System Topology \& Component Boundaries}
+
+The production environment currently operates as a self-contained multi-container Docker Compose stack hosted on an AWS EC2 instance (\texttt{44.211.160.191}) fronted by Cloudflare CDN/DNS.
+
+\begin{tcolorbox}[colback=accentgray,colframe=bordergray,arc=2mm,title=\textbf{Production Service Topology (Current Stack)}]
+\small
+\begin{itemize}[leftmargin=5mm]
+    \item \textbf{Frontend Presentation Tier (Next.js 14 / Node.js 20):}
+    \begin{itemize}
+        \item \texttt{uniex\_portal} (Port 3000): Customer-facing portal, rate calculation, booking flow, and tracking.
+        \item \texttt{uniex\_admin} (Port 3001): Tenant administration console (pricing, users, hub operations, dispatch).
+        \item \texttt{uniex\_superadmin} (Port 3002): Platform-wide SaaS control panel (tenant provisioning, billing, plans).
+    \end{itemize}
+    \item \textbf{API \& Business Logic Tier (FastAPI / Python 3.12+):}
+    \begin{itemize}
+        \item \texttt{uniex\_backend} (Port 8000): Operational monolith handling shipments, rates, tracking, payments, KYC, and wallet.
+        \item \texttt{uniex\_superadmin\_backend} (Port 8100): Control plane for tenant lifecycle, billing, and platform feature toggles.
+    \end{itemize}
+    \item \textbf{State \& Persistence Tier:}
+    \begin{itemize}
+        \item \texttt{uniex\_postgres}: Operational database (\texttt{uniex} schema) storing shipments, users, invoices, and rates.
+        \item \texttt{uniex\_postgres\_superadmin}: Dedicated platform database (\texttt{uniex\_superadmin} schema) storing tenants and subscriptions.
+        \item \texttt{uniex\_redis}: Redis 7 container serving as read cache and Celery broker.
+        \item \texttt{uniex\_docker\_log\_proxy}: Read-only container inspection socket sidecar.
+    \end{itemize}
+\end{itemize}
+\end{tcolorbox}
+
+\vspace{3mm}
+
+% --- Section 3: Deep-Dive Architectural Assessment ---
+\section{Multi-Tenancy \& Data Isolation Deep Dive}
+
+\subsection{Tenancy Architecture: Row-Level Discrimination vs. Database Separation}
+UniEx adopts a \textbf{hybrid multi-tenancy model}:
+\begin{enumerate}[leftmargin=6mm]
+    \item \textbf{Control Plane Separation:} The platform management layer is physically isolated in a distinct database (\texttt{uniex\_superadmin}) and microservice (\texttt{superadmin-backend}). This prevents SaaS operator queries from contending with tenant transactional workloads.
+    \item \textbf{Operational Data Sharing:} Within the primary operational database (\texttt{uniex}), all tenants share identical database tables discriminated by a \texttt{tenant\_id} foreign key column.
+\end{enumerate}
+
+\subsection{Tenant Resolution Mechanism}
+Inbound requests resolve tenant context via three priority vectors:
+\begin{enumerate}[leftmargin=6mm]
+    \item \textbf{Custom Domain / Host Header:} \texttt{resolve\_tenant\_from\_request()} extracts the incoming \texttt{Host} header and queries \texttt{tenant\_domains} to resolve verified custom white-label hostnames (e.g., \texttt{express.acmecourier.com}).
+    \item \textbf{Subdomain Extraction:} Standard tenant URLs (\texttt{\{slug\}.uniex.santhoshv.xyz}) resolve the tenant organization from the registered slug.
+    \item \textbf{JWT Identity Binding:} Authenticated endpoints strictly enforce that the user's token claims match the target tenant. Non-superadmin users attempting to supply mismatched \texttt{X-Tenant-ID} headers receive an immediate HTTP 403 Forbidden.
+\end{enumerate}
+
+\subsection{Tenant Lifecycle \& Gate Middleware}
+The \texttt{tenant\_gate} and \texttt{get\_current\_tenant} interceptors validate tenant subscription status in real time. Organizations transitioning into \texttt{suspended}, \texttt{expired}, or \texttt{cancelled} states are blocked from non-essential API endpoints, ensuring expired tenants cannot generate billable carrier bookings.
+
+\vspace{4mm}
+
+% --- Section 4: Critical Vulnerabilities & Architectural Gaps ---
+\section{Critical Vulnerabilities \& Architectural Gaps}
+
+\subsection{Gap 1: Absence of Database-Level Row-Level Security (RLS)}
+\textbf{Severity: High $|$ Category: Data Isolation \& Compliance}\\[1mm]
+Currently, tenant isolation relies entirely on application-level filtering (\texttt{.filter(Model.tenant\_id == tenant\_id)}). If a developer introduces an API endpoint or internal report without an explicit tenant constraint, data leaks across tenants without warning.
+\begin{itemize}[leftmargin=5mm]
+    \item \textbf{Remediation:} Enable PostgreSQL Row-Level Security (RLS) on all operational tables. Enforce \texttt{tenant\_id = current\_setting('app.current\_tenant\_id')::integer} on the database engine itself, using session context variables on connection checkout.
+\end{itemize}
+
+\subsection{Gap 2: Background Task Worker Disconnected in Production}
+\textbf{Severity: Critical $|$ Category: Async Workflows \& Queue Integrity}\\[1mm]
+On the live EC2 host, \texttt{uniex\_redis} is operational, but \textbf{no Celery worker container is running}. In \texttt{notification\_service.py}, asynchronous notifications dispatch via \texttt{task.delay(*args)}. Because the Redis broker is online, tasks successfully append to the queue, but \textbf{remain unconsumed indefinitely}.
+\begin{itemize}[leftmargin=5mm]
+    \item \textbf{Remediation:} Merge the worker definition from \texttt{docker-compose-celery.yml} into the primary \texttt{docker-compose.yml} stack and configure auto-restart, concurrency limits, and a Dead Letter Queue (DLQ).
+\end{itemize}
+
+\subsection{Gap 3: Local Storage \& Public Exposure of Sensitive KYC Files}
+\textbf{Severity: Critical $|$ Category: Information Security \& Regulatory Compliance}\\[1mm]
+Uploaded KYC documents (passports, national ID cards, PAN numbers) and commercial invoices are currently saved to the local host filesystem (\texttt{uniex\_uploads} volume) and served publicly via FastAPI \texttt{StaticFiles} mounted at \texttt{/uploads}.
+\begin{itemize}[leftmargin=5mm]
+    \item \textbf{Scalability Impact:} Prevents running multiple backend API replicas behind a load balancer.
+    \item \textbf{Privacy Impact:} Anyone who enumerates or acquires a document filename can view sensitive PII without authentication.
+    \item \textbf{Remediation:} Switch backend configuration to AWS S3 / Cloudflare R2, disable public \texttt{StaticFiles}, and mandate authenticated 15-minute expiring presigned URLs for all document access.
+\end{itemize}
+
+\subsection{Gap 4: Single Point of Failure (SPOF) on Single EC2 Host}
+\textbf{Severity: High $|$ Category: Infrastructure Reliability \& Disaster Recovery}\\[1mm]
+Both production PostgreSQL databases, Redis, two FastAPI services, and three Next.js frontends reside on a single virtual machine. An OS freeze, EBS failure, or AWS zone disruption causes total platform downtime with no automated failover.
+\begin{itemize}[leftmargin=5mm]
+    \item \textbf{Remediation:} Migrate databases to an AWS RDS PostgreSQL 16 Multi-AZ instance with automated daily snapshots and 7-day Point-In-Time Recovery (PITR).
+\end{itemize}
+
+\vspace{4mm}
+
+% --- Section 5: Target Cloud-Native Architecture ---
+\section{Target Cloud-Native SaaS Production Blueprint}
+
+To support commercial scale, high availability (99.9\% SLA), and multi-tenant security, the platform should transition from single-node Docker Compose to the following cloud-native topology:
+
+\begin{tcolorbox}[colback=codebg,colframe=brandblue,arc=2mm,title=\textbf{Recommended Production Infrastructure Architecture}]
+\small
+\begin{enumerate}[leftmargin=5mm]
+    \item \textbf{Edge Layer:} Cloudflare Enterprise / SaaS SSL with automated custom domain CNAME routing and Web Application Firewall (WAF).
+    \item \textbf{Compute Tier:} AWS Application Load Balancer (ALB) routing traffic to auto-scaled container instances (AWS ECS Fargate or Multi-AZ EC2 Docker Cluster).
+    \begin{itemize}
+        \item Web APIs: 2+ active replicas of \texttt{backend} and \texttt{superadmin-backend}.
+        \item Asynchronous Workers: Dedicated auto-scaling Celery worker pool processing queues from ElastiCache.
+    \end{itemize}
+    \item \textbf{Managed Database Tier:}
+    \begin{itemize}
+        \item AWS RDS PostgreSQL 16 (Multi-AZ) with Primary and Standby instances across two availability zones.
+        \item AWS ElastiCache for Redis (Cluster mode with automated failover).
+    \end{itemize}
+    \item \textbf{Secure Document Storage:}
+    \begin{itemize}
+        \item Private Amazon S3 Bucket with Server-Side Encryption (AWS KMS).
+        \item Pre-signed URL generation service with strict role-based access control (RBAC).
+    \end{itemize}
+    \item \textbf{Observability \& APM:}
+    \begin{itemize}
+        \item Sentry integration across all 5 applications with tenant context tagging.
+        \item AWS CloudWatch Container Insights + Prometheus metrics and Slack alarm channels.
+    \end{itemize}
+\end{enumerate}
+\end{tcolorbox}
+
+\vspace{4mm}
+
+% --- Section 6: Actionable Jira Implementation Tasks ---
+\section{Actionable Jira Implementation Tasks}
+
+The identified production readiness requirements have been decomposed into 7 tracked engineering tickets in the \textbf{UX Project} on Jira and assigned to \textbf{Ashwin Kumaran}:
+
+\begin{table}[h!]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l c l X}
+\toprule
+\rowcolor{accentgray}
+\textbf{Issue Key} & \textbf{Priority} & \textbf{Category} & \textbf{Summary \& Action Plan} \\
+\midrule
+\textbf{UX-147} & \color{brandred}\textbf{Highest} & Infrastructure & \textbf{[SaaS-P0] Connect and run Celery background worker container in production Docker stack} \\
+& & & Merge \texttt{worker} into \texttt{docker-compose.yml}, configure auto-restart and DLQ handling, and verify unconsumed task clearance from Redis. \\
+\midrule
+\textbf{UX-148} & \color{brandred}\textbf{Highest} & Security / KYC & \textbf{[SaaS-P0] Migrate local file uploads and KYC documents to S3 with expiring presigned URLs} \\
+& & & Switch to \texttt{STORAGE\_PROVIDER="s3"}, disable public \texttt{StaticFiles}, enforce 15-min presigned URLs for KYC and AWB downloads. \\
+\midrule
+\textbf{UX-149} & \color{brandred}\textbf{Highest} & Database / HA & \textbf{[SaaS-P0] Migrate operational and superadmin PostgreSQL databases from single Docker to AWS RDS Multi-AZ} \\
+& & & Provision AWS RDS Multi-AZ instance, migrate schemas without data loss, configure automated snapshots and 7-day PITR. \\
+\midrule
+\textbf{UX-150} & \color{brandblue}\textbf{High} & Multi-Tenancy & \textbf{[SaaS-P1] Implement PostgreSQL Row-Level Security (RLS) policies for multi-tenant data isolation} \\
+& & & Configure engine-level RLS on shipments, invoices, users, and KYC documents; set session tenant ID on connection checkout. \\
+\midrule
+\textbf{UX-151} & \color{brandblue}\textbf{High} & SaaS Billing & \textbf{[SaaS-P1] Automate recurring SaaS subscription billing and hard quota limiters} \\
+& & & Integrate Razorpay Subscriptions / Stripe Billing webhooks; enforce \texttt{max\_shipments\_per\_month} hard quota stops with alerts. \\
+\midrule
+\textbf{UX-152} & \color{brandblue}\textbf{High} & White-Label & \textbf{[SaaS-P1] Deploy automated SSL certificate issuance for white-label custom domains} \\
+& & & Integrate Cloudflare for SaaS custom hostnames or Caddy on-demand TLS to automatically issue certs for custom tenant domains. \\
+\midrule
+\textbf{UX-153} & \color{darkslate}\textbf{Medium} & Observability & \textbf{[SaaS-P2] Integrate Sentry APM and centralized logging across APIs and Next.js apps} \\
+& & & Set up Sentry SDK on FastAPI and Next.js runtimes with tenant tagging; configure CloudWatch alerts for 5xx error spikes. \\
+\bottomrule
+\end{tabularx}
+\caption{Production Readiness Engineering Tasks Logged in Jira}
+\end{table}
+
+\vspace{5mm}
+
+\begin{center}
+\small\color{gray}
+--- End of Master Architectural Specification ---
+\end{center}
+
+\end{document}
