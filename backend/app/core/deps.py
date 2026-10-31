@@ -93,6 +93,12 @@ def get_current_user(
     tenant_gate.enforce(db, user, session_service.request_path.get())
     from app.services import settings_store
     settings_store.enforce_ip_allowlist(db, user)
+    from app.core import tenant_context
+    tenant_context.set_db_tenant_context(
+        db,
+        tenant_id=user.tenant_id,
+        is_superadmin=(user.role == "superadmin"),
+    )
     return user
 
 
