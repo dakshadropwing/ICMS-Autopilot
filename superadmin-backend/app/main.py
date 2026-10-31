@@ -65,6 +65,27 @@ def _seed_feature_catalog_in_background() -> None:
     threading.Thread(target=run, daemon=True, name="seed-feature-catalog").start()
 
 
+# Sentry APM & Error Monitoring
+if getattr(settings, "SENTRY_DSN", None):
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.fastapi import FastApiIntegration
+        from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
+        sentry_sdk.init(
+            dsn=settings.SENTRY_DSN,
+            environment=getattr(settings, "SENTRY_ENVIRONMENT", "production"),
+            traces_sample_rate=getattr(settings, "SENTRY_TRACES_SAMPLE_RATE", 0.1),
+            integrations=[
+                FastApiIntegration(),
+                SqlalchemyIntegration(),
+            ],
+            send_default_pii=False,
+        )
+        logging.getLogger("superadmin").info("Sentry APM initialized for superadmin-backend")
+    except Exception as exc:
+        logging.getLogger("superadmin").warning("Failed to initialize Sentry: %s", exc)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     from app.core.scheduler import start_scheduler, stop_scheduler
@@ -110,6 +131,13 @@ async def custom_http_exception_handler(request: Request, exc: HTTPException):
 async def unhandled_exception_handler(request: Request, exc: Exception):
     headers = _allowed_cors_headers(request)
     logging.getLogger("superadmin").error("Unhandled exception: %s", exc, exc_info=True)
+
+    try:
+        import sentry_sdk
+        sentry_sdk.capture_exception(exc)
+    except Exception:
+        pass
+
     return JSONResponse(
         status_code=500,
         content={"detail": "Internal server error"},

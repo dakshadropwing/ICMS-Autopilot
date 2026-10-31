@@ -1,4 +1,5 @@
 import logging
+import datetime
 from app.core.celery_app import celery_app
 
 logger = logging.getLogger("icms.tasks")
@@ -113,3 +114,21 @@ def task_check_all_pending_ssl(self):
         logger.error("Error in task_check_all_pending_ssl: %s", exc)
     finally:
         db.close()
+
+
+@celery_app.task(name="monitoring.send_ops_alert", bind=True, max_retries=2, default_retry_delay=10)
+def task_send_ops_alert(self, endpoint: str, error_message: str):
+    """Dispatches real-time P0 crash alert to Slack / Discord / Ops webhook."""
+    import requests
+    from app.core.config import settings
+    webhook_url = getattr(settings, "ALERT_WEBHOOK_URL", None)
+    if not webhook_url:
+        return
+
+    payload = {
+        "text": f"🚨 *[P0 CRITICAL ALERT] UniEx Production Failure*\n*Endpoint:* `{endpoint}`\n*Error:* ```{error_message}```\n*Time:* {datetime.datetime.utcnow().isoformat()}Z"
+    }
+    try:
+        requests.post(webhook_url, json=payload, timeout=5)
+    except Exception as exc:
+        logger.error("Failed to post ops alert webhook: %s", exc)

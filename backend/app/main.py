@@ -112,6 +112,29 @@ logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
 # NOTE: Schema is managed by Alembic migrations — do NOT call create_all() here.
 
 
+# Sentry APM & Error Monitoring
+if getattr(settings, "SENTRY_DSN", None):
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.fastapi import FastApiIntegration
+        from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
+        from sentry_sdk.integrations.celery import CeleryIntegration
+        sentry_sdk.init(
+            dsn=settings.SENTRY_DSN,
+            environment=getattr(settings, "SENTRY_ENVIRONMENT", "production"),
+            traces_sample_rate=getattr(settings, "SENTRY_TRACES_SAMPLE_RATE", 0.1),
+            profiles_sample_rate=getattr(settings, "SENTRY_PROFILES_SAMPLE_RATE", 0.05),
+            integrations=[
+                FastApiIntegration(),
+                SqlalchemyIntegration(),
+                CeleryIntegration(),
+            ],
+            send_default_pii=False,
+        )
+        logging.getLogger("icms").info("Sentry APM successfully initialized")
+    except Exception as exc:
+        logging.getLogger("icms").warning("Failed to initialize Sentry: %s", exc)
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     from app.core.scheduler import start_scheduler, stop_scheduler
@@ -167,6 +190,23 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
         headers["Access-Control-Allow-Origin"] = origin
         headers["Access-Control-Allow-Credentials"] = "true"
     logging.getLogger("icms").error("Unhandled exception: %s", exc, exc_info=True)
+
+    # 1. Capture exception in Sentry APM
+    try:
+        import sentry_sdk
+        sentry_sdk.capture_exception(exc)
+    except Exception:
+        pass
+
+    # 2. Dispatch P0 Ops Alert Webhook (Slack / Discord / Teams)
+    alert_url = getattr(settings, "ALERT_WEBHOOK_URL", None)
+    if alert_url:
+        try:
+            from app.tasks import task_send_ops_alert
+            task_send_ops_alert.delay(f"{request.method} {request.url.path}", str(exc))
+        except Exception:
+            pass
+
     return JSONResponse(
         status_code=500,
         content={"detail": "Internal server error"},

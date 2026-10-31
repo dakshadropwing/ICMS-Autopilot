@@ -1,0 +1,51 @@
+groups:
+  - name: uniex_saas_alerts
+    rules:
+      # 1. Container Memory Saturation Alert (> 85% Warning, > 95% Critical)
+      - alert: ContainerMemoryUsageHigh
+        expr: (container_memory_usage_bytes{name=~"uniex.*"} / container_spec_memory_limit_bytes{name=~"uniex.*"}) * 100 > 85
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container Memory Saturation Warning: {{ $labels.name }}"
+          description: "Memory consumption for container {{ $labels.name }} is above 85% (current: {{ $value }}%)."
+
+      - alert: ContainerMemoryExhaustionCritical
+        expr: (container_memory_usage_bytes{name=~"uniex.*"} / container_spec_memory_limit_bytes{name=~"uniex.*"}) * 100 > 95
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "🚨 P0 CRITICAL: Container {{ $labels.name }} near OOM kill"
+          description: "Memory utilization is above 95%. Risk of container termination."
+
+      # 2. Elevated HTTP 5xx Server Error Rate (> 2% over 5 minutes)
+      - alert: Elevated5xxErrorRate
+        expr: (sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m]))) * 100 > 2
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "🚨 P0 CRITICAL: Elevated 5xx API Error Spike"
+          description: "HTTP 5xx error rate has exceeded 2% of total traffic over the past 5 minutes."
+
+      # 3. CPU Core Saturation Alert (> 90% for 5 minutes)
+      - alert: HostCpuSaturation
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "EC2 Host CPU Saturation"
+          description: "CPU load on production host is sustained above 90%."
+
+      # 4. Container Crash Loop Detection
+      - alert: ContainerRestartSpike
+        expr: changes(container_start_time_seconds{name=~"uniex.*"}[10m]) > 2
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "🚨 P0 CRITICAL: Crashloop Detected on {{ $labels.name }}"
+          description: "Container {{ $labels.name }} has restarted more than 2 times in the last 10 minutes."

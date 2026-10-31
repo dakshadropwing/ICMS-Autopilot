@@ -214,6 +214,13 @@ class Settings(BaseSettings):
     CLOUDFLARE_ZONE_ID: str = ""
     CUSTOM_DOMAIN_CNAME_TARGET: str = "edge.santhoshv.xyz"
 
+    # --- Sentry APM & Centralized Alerting (UX-153) ---
+    SENTRY_DSN: str = ""
+    SENTRY_ENVIRONMENT: str = "production"
+    SENTRY_TRACES_SAMPLE_RATE: float = 0.1
+    SENTRY_PROFILES_SAMPLE_RATE: float = 0.05
+    ALERT_WEBHOOK_URL: str = ""  # Slack / Discord webhook for instant P0 alerts
+
     # --- Shiprocket ---
     SHIPROCKET_EMAIL: str = ""
     SHIPROCKET_PASSWORD: str = ""

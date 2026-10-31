@@ -135,6 +135,12 @@ class Settings(BaseSettings):
     # encryption (plaintext JSON fallback — only acceptable for local dev).
     ENCRYPTION_KEY: str = ""
 
+    # --- Sentry APM & Observability (UX-153) ---
+    SENTRY_DSN: str = ""
+    SENTRY_ENVIRONMENT: str = "production"
+    SENTRY_TRACES_SAMPLE_RATE: float = 0.1
+    ALERT_WEBHOOK_URL: str = ""
+
     # --- Email (MSG91 or SMTP fallback) ---
     MSG91_AUTH_KEY: str = ""
     MSG91_TEMPLATE_ID_INVITE: str = ""

@@ -25,6 +25,16 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
         request_id = uuid.uuid4().hex[:12]
         request.state.request_id = request_id
 
+        # Tag request context in Sentry APM
+        try:
+            import sentry_sdk
+            sentry_sdk.set_tag("request_id", request_id)
+            sentry_sdk.set_tag("path", request.url.path)
+            if request.headers.get("host"):
+                sentry_sdk.set_tag("host", request.headers.get("host"))
+        except Exception:
+            pass
+
         start = time.perf_counter()
         response: Response = await call_next(request)
         duration_ms = round((time.perf_counter() - start) * 1000)
