@@ -86,3 +86,30 @@ def task_send_quota_warning(self, tenant_id: int, threshold_pct: int, current_co
     except Exception as exc:
         logger.error("Error executing task_send_quota_warning for tenant %s: %s", tenant_id, exc)
         raise self.retry(exc=exc)
+
+
+@celery_app.task(name="domains.check_pending_ssl", bind=True, max_retries=2, default_retry_delay=30)
+def task_check_all_pending_ssl(self):
+    """Periodic task: probes TLS status for verified custom domains in provisioning/pending status."""
+    logger.info("Celery executing task_check_all_pending_ssl")
+    from app.database import SessionLocal
+    from app.models.tenant import TenantDomain
+    from app.services.custom_domain_service import probe_tls_certificate
+
+    db = SessionLocal()
+    try:
+        pending_domains = db.query(TenantDomain).filter(
+            TenantDomain.is_verified == True,
+            TenantDomain.ssl_status.in_(["pending", "provisioning"]),
+        ).all()
+
+        for d in pending_domains:
+            res = probe_tls_certificate(d.domain)
+            if res.get("valid"):
+                logger.info("Custom domain %s SSL certificate active!", d.domain)
+                d.ssl_status = "active"
+                db.commit()
+    except Exception as exc:
+        logger.error("Error in task_check_all_pending_ssl: %s", exc)
+    finally:
+        db.close()

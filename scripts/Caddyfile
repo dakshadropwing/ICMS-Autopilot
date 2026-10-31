@@ -1,0 +1,52 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# UniEx SaaS — Automated On-Demand TLS Edge Reverse Proxy (Caddy)
+#
+# Automatically provisions free Let's Encrypt / ZeroSSL TLS certificates
+# on the fly whenever a verified custom domain connects.
+#
+# The `ask` directive queries the backend to ensure only verified tenant domains
+# can obtain certificates, preventing SSL denial-of-service / exhaustion attacks.
+# ─────────────────────────────────────────────────────────────────────────────
+
+{
+    # Global on-demand TLS policy
+    on_demand_tls {
+        ask http://127.0.0.1:8000/api/public/tenant/caddy-check-domain
+        interval 2m
+        burst 5
+    }
+}
+
+:443 {
+    tls {
+        on_demand
+    }
+
+    # Enterprise Security Headers with HSTS Preload
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+
+    # Backend API routing
+    handle /api/* {
+        reverse_proxy http://127.0.0.1:8000 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto https
+        }
+    }
+
+    # Next.js Frontend routing
+    handle {
+        reverse_proxy http://127.0.0.1:3000 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto https
+        }
+    }
+}

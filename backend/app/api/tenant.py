@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request, Response
 from sqlalchemy.orm import Session
 from typing import List
 
@@ -129,6 +129,97 @@ def delete_domain(
         raise HTTPException(status_code=404, detail="Domain not found.")
     db.delete(domain)
     db.commit()
+
+
+@router.get("/domains/{domain_id}/challenge")
+def get_domain_challenge(
+    domain_id: int,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("admin", "superadmin")),
+):
+    """Returns DNS challenge token and CNAME instructions for custom domain ownership verification."""
+    from app.services import custom_domain_service
+    domain = db.query(TenantDomain).filter(TenantDomain.id == domain_id, TenantDomain.tenant_id == tenant_id).first()
+    if not domain:
+        raise HTTPException(status_code=404, detail="Domain not found.")
+
+    token = custom_domain_service.generate_domain_challenge_token(tenant_id, domain.domain)
+    return {
+        "domain": domain.domain,
+        "is_verified": domain.is_verified,
+        "ssl_status": domain.ssl_status,
+        "txt_record_name": f"_uniex-verify.{domain.domain}",
+        "txt_record_value": token,
+        "cname_target": settings.CUSTOM_DOMAIN_CNAME_TARGET,
+        "instructions": (
+            f"Add a DNS TXT record at '_uniex-verify.{domain.domain}' with value '{token}', "
+            f"and a CNAME record pointing '{domain.domain}' to '{settings.CUSTOM_DOMAIN_CNAME_TARGET}'."
+        ),
+    }
+
+
+@router.post("/domains/{domain_id}/verify")
+def verify_custom_domain(
+    domain_id: int,
+    skip_dns: bool = False,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("admin", "superadmin")),
+):
+    """Verifies DNS ownership and initiates automated SSL provisioning."""
+    from app.services import custom_domain_service
+    domain = db.query(TenantDomain).filter(TenantDomain.id == domain_id, TenantDomain.tenant_id == tenant_id).first()
+    if not domain:
+        raise HTTPException(status_code=404, detail="Domain not found.")
+
+    res = custom_domain_service.verify_and_provision_domain(db, domain, skip_dns=skip_dns)
+    return res
+
+
+@router.post("/domains/{domain_id}/check-ssl")
+def check_custom_domain_ssl(
+    domain_id: int,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("admin", "superadmin")),
+):
+    """Actively probes TLS certificate validity on port 443 and updates ssl_status."""
+    from app.services import custom_domain_service
+    domain = db.query(TenantDomain).filter(TenantDomain.id == domain_id, TenantDomain.tenant_id == tenant_id).first()
+    if not domain:
+        raise HTTPException(status_code=404, detail="Domain not found.")
+
+    probe = custom_domain_service.probe_tls_certificate(domain.domain)
+    if probe.get("valid"):
+        domain.ssl_status = "active"
+        db.commit()
+    elif domain.ssl_status == "provisioning" and probe.get("error"):
+        # Keep provisioning unless explicit failure
+        pass
+
+    return {
+        "domain": domain.domain,
+        "ssl_status": domain.ssl_status,
+        "tls_probe": probe,
+    }
+
+
+@public_router.get("/caddy-check-domain")
+def caddy_on_demand_tls_ask(domain: str, db: Session = Depends(get_db)):
+    """
+    On-Demand TLS authorization endpoint for Caddy reverse proxy.
+    Caddy queries: GET /api/public/tenant/caddy-check-domain?domain={host}
+    Returns 200 OK if the domain is verified, allowing automated Let's Encrypt certificate issuance.
+    """
+    clean = domain.strip().lower().split(":")[0]
+    matched = db.query(TenantDomain).filter(
+        TenantDomain.domain == clean,
+        TenantDomain.is_verified == True,
+    ).first()
+    if not matched:
+        raise HTTPException(status_code=404, detail="Domain not authorized for on-demand TLS")
+    return Response(content="Domain authorized", status_code=200, media_type="text/plain")
 
 @router.get("/branding", response_model=TenantBrandingOut)
 def get_branding(

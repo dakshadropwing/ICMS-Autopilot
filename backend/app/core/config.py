@@ -209,6 +209,11 @@ class Settings(BaseSettings):
     STRIPE_API_KEY: str = ""
     STRIPE_WEBHOOK_SECRET: str = ""
 
+    # --- Custom Domains & Automated SSL (Cloudflare for SaaS / Caddy) ---
+    CLOUDFLARE_API_TOKEN: str = ""
+    CLOUDFLARE_ZONE_ID: str = ""
+    CUSTOM_DOMAIN_CNAME_TARGET: str = "edge.santhoshv.xyz"
+
     # --- Shiprocket ---
     SHIPROCKET_EMAIL: str = ""
     SHIPROCKET_PASSWORD: str = ""
