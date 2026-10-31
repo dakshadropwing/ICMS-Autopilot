@@ -21,6 +21,7 @@ import RatesAndZonesPanel from './pricing/RatesAndZonesPanel';
 import PricingRulesPanel, { PricingRulesChip } from './pricing/PricingRulesPanel';
 import ImportPanel from './pricing/ImportPanel';
 import LiveRateTestBench from './pricing/LiveRateTestBench';
+import CourierLogo from '@/components/CourierLogo';
 import {
   PricingKpiStrip,
   CarrierPortfolioPanel,
@@ -509,6 +510,7 @@ export default function VendorPricingMasterSection({
                         p.is_active ? (isSelected ? 'bg-emerald-500 animate-pulse' : 'bg-emerald-500') : 'bg-rose-500'
                       )}
                     />
+                    <CourierLogo name={p.code} size={16} />
                     <span className={cn('px-1.5 py-0.2 rounded text-[10px] font-mono shrink-0', brand.badge)}>
                       {p.code}
                     </span>

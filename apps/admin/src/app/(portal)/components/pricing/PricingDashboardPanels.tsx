@@ -46,6 +46,7 @@ import {
 } from 'lucide-react';
 import { Button, cn } from '@uniex/shared-ui';
 import SearchableCountrySelect from '../SearchableCountrySelect';
+import CourierLogo from '@/components/CourierLogo';
 
 /* ── Formatting ─────────────────────────────────────────────────────────── */
 
@@ -603,9 +604,10 @@ export function CarrierPortfolioPanel({
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <div className="flex items-center gap-2 min-w-0">
+                      <CourierLogo name={p.code} size={22} className="shrink-0" />
                       <span
                         className={cn(
-                          'px-2 py-0.5 rounded text-xs font-mono uppercase tracking-wider shrink-0',
+                          'px-1.5 py-0.5 rounded text-[11px] font-mono uppercase tracking-wider shrink-0',
                           brand.badge
                         )}
                       >
