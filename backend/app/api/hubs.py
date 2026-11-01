@@ -4,7 +4,8 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 import datetime
 
-from app.core.deps import get_db, get_tenant_id
+from app.core.deps import get_db, get_tenant_id, require_role
+from app.core.tenant import require_tenant_feature
 from app.core.rbac import require_permission, require_hub_access, can_grant_role, can_manage_user
 from app.core.security import get_password_hash, validate_password_strength, PasswordStrengthError
 from app.core.timeutils import ist_today_start_utc
@@ -1033,4 +1034,104 @@ def dispatch_hub_shipments(
         message=f"Successfully dispatched {len(dispatched_shipments)} shipment(s) from {hub.name}.",
         shipments=[_shipment_to_admin_out(s) for s in dispatched_shipments],
     )
+
+
+# ── MOD-HUB: Advanced Hub Sortation & Bagging Engine (Zero-AI) ───────────
+
+from pydantic import BaseModel
+
+class HubBagCreateIn(BaseModel):
+    bag_tag: str
+    destination_hub_code: str
+    awb_numbers: List[str]
+    scale_weight_kg: float
+    cage_id: Optional[str] = None
+    seal_number: Optional[str] = None
+
+
+class HubBagOut(BaseModel):
+    success: bool
+    bag_tag: str
+    destination_hub_code: str
+    cage_id: Optional[str] = None
+    seal_number: Optional[str] = None
+    total_shipments: int
+    scale_weight_kg: float
+    expected_weight_kg: float
+    discrepancy_pct: float
+    weight_discrepancy_flag: bool
+    status: str
+    message: str
+
+
+@router.post("/{hub_id}/bags", response_model=HubBagOut, dependencies=[Depends(require_tenant_feature("hub_sortation"))])
+def create_master_sortation_bag(
+    hub_id: int,
+    payload: HubBagCreateIn,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("admin", "superadmin", "operations", "hub_manager")),
+):
+    """MOD-HUB: Barcode-based Master AWB (MAWB) bagging, cage tracking, and weight discrepancy verification (>1.5%).
+    Enforces deterministic pure-software logistics operations.
+    """
+    hub = _get_hub_or_404(db, hub_id, tenant_id)
+    if not payload.awb_numbers:
+        raise HTTPException(status_code=400, detail="Cannot seal empty bag: at least one AWB barcode is required")
+
+    shipments = db.query(Shipment).filter(
+        Shipment.tenant_id == tenant_id,
+        or_(
+            Shipment.awb_number.in_(payload.awb_numbers),
+            Shipment.booking_number.in_(payload.awb_numbers),
+            Shipment.carrier_awb.in_(payload.awb_numbers),
+        )
+    ).all()
+
+    if not shipments:
+        raise HTTPException(status_code=404, detail="None of the scanned AWBs were found in this tenant organization")
+
+    expected_weight = sum(float(s.chargeable_weight or s.weight or 0.5) for s in shipments)
+    scale_weight = float(payload.scale_weight_kg)
+
+    discrepancy_pct = 0.0
+    if expected_weight > 0:
+        discrepancy_pct = abs(scale_weight - expected_weight) / expected_weight * 100.0
+
+    has_discrepancy = discrepancy_pct > 1.5
+
+    now = datetime.datetime.utcnow()
+    for s in shipments:
+        event = TrackingEvent(
+            shipment_id=s.id,
+            status="bagged",
+            location=f"{hub.name} ({hub.code or 'HUB'})",
+            description=f"Sealed in Master Bag {payload.bag_tag} -> Dest: {payload.destination_hub_code}" +
+                        (f" (Cage {payload.cage_id})" if payload.cage_id else "") +
+                        (" [⚠️ Weight Discrepancy > 1.5% Logged]" if has_discrepancy else ""),
+            timestamp=now,
+        )
+        db.add(event)
+
+    db.commit()
+
+    status_msg = "Bag sealed and ready for linehaul."
+    if has_discrepancy:
+        status_msg = f"⚠️ Warning: Scale weight discrepancy of {discrepancy_pct:.2f}% exceeds 1.5% threshold. Audit trail recorded."
+
+    return HubBagOut(
+        success=True,
+        bag_tag=payload.bag_tag,
+        destination_hub_code=payload.destination_hub_code,
+        cage_id=payload.cage_id,
+        seal_number=payload.seal_number,
+        total_shipments=len(shipments),
+        scale_weight_kg=round(scale_weight, 2),
+        expected_weight_kg=round(expected_weight, 2),
+        discrepancy_pct=round(discrepancy_pct, 2),
+        weight_discrepancy_flag=has_discrepancy,
+        status="sealed",
+        message=status_msg,
+    )
+
 

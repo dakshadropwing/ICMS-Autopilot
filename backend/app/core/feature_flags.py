@@ -41,16 +41,22 @@ PARENTS: Dict[str, Optional[str]] = {
     "sup_helpdesk": "support",
     "sup_live_chat": "support",
     "custom_branding": None,
-    "ai_agent": None,
     "whatsapp_api": None,
     "developer_webhooks": None,
+    "hub_sortation": None,
+    "direct_thermal": None,
+    "branch_cod_reconciliation": None,
     "bulk_export": None,
+    "ai_agent": None,
 }
 
 DEFAULT_OFF = frozenset({
     "ai_agent",
     "whatsapp_api",
     "developer_webhooks",
+    "hub_sortation",
+    "direct_thermal",
+    "branch_cod_reconciliation",
     "bulk_export",
 })
 

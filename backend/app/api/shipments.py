@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from typing import List, Optional, Dict, Any
 from app.core.config import settings
 from app.core.deps import get_db, get_current_user, get_current_user_optional, require_role, get_tenant_id
+from app.core.tenant import require_tenant_feature
 from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
 from app.middleware import limiter
 from app.models.shipment import Shipment
@@ -513,7 +514,54 @@ async def bulk_import_shipments(
     )
 
 
-@router.post("/batch-labels")
+@router.get("/{id}/thermal-zpl", dependencies=[Depends(require_tenant_feature("direct_thermal"))])
+def get_shipment_thermal_zpl(
+    id: int,
+    db: Session = Depends(get_db),
+    tenant_id: Optional[int] = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("admin", "superadmin", "operations", "hub_manager")),
+):
+    """MOD-PRINT: Generate industrial 203 DPI Zebra Programming Language (ZPL II) code for 4x6 direct thermal label printers.
+    Gated by MOD-PRINT (direct_thermal) plugin entitlement.
+    """
+    q = db.query(Shipment).filter(Shipment.id == id)
+    if tenant_id is not None:
+        q = q.filter(Shipment.tenant_id == tenant_id)
+    shipment = q.first()
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    awb = shipment.awb_number or shipment.carrier_awb or f"UNIEX-{shipment.id}"
+    sender = shipment.sender_name or "Sender"
+    receiver = shipment.receiver_name or "Consignee"
+    dest = f"{shipment.receiver_city or ''}, {shipment.receiver_country or 'IN'}"
+    weight = f"{float(shipment.chargeable_weight or shipment.actual_weight or 0.5):.2f} KG"
+    svc = shipment.courier_name or "EXPRESS"
+
+    zpl = (
+        "^XA\n"
+        "^PW812\n"
+        "^LL1218\n"
+        "^LH0,0\n"
+        "^FO50,50^A0N,40,40^FDUNIEX EXPRESS - ICMS STANDARD^FS\n"
+        "^FO50,100^GB712,3,3^FS\n"
+        f"^FO50,120^A0N,30,30^FDAWB: {awb}^FS\n"
+        f"^FO50,170^BY3,3,100^BCN,100,Y,N,N^FD{awb}^FS\n"
+        "^FO50,300^GB712,2,2^FS\n"
+        f"^FO50,320^A0N,28,28^FDTO: {receiver}^FS\n"
+        f"^FO50,360^A0N,24,24^FDDEST: {dest}^FS\n"
+        f"^FO50,400^A0N,24,24^FDPIN: {shipment.receiver_pincode or ''}^FS\n"
+        "^FO50,440^GB712,2,2^FS\n"
+        f"^FO50,460^A0N,24,24^FDFROM: {sender} ({shipment.sender_city or 'IN'})^FS\n"
+        f"^FO50,500^A0N,28,28^FDWEIGHT: {weight} | SERVICE: {svc}^FS\n"
+        "^FO50,550^GB712,3,3^FS\n"
+        "^FO50,580^A0N,22,22^FDDIRECT THERMAL 4X6 PRINT ENGINE (MOD-PRINT)^FS\n"
+        "^XZ\n"
+    )
+    return Response(content=zpl, media_type="text/plain")
+
+
+@router.post("/batch-labels", dependencies=[Depends(require_tenant_feature("direct_thermal"))])
 def generate_batch_labels_pdf(
     body: BatchLabelsIn,
     db: Session = Depends(get_db),

@@ -6,6 +6,16 @@ export const tenantApi = {
         method: 'POST',
         body: JSON.stringify(payload),
     }),
+    getPlugins: () => request('/api/tenant/plugins'),
+    getPlugin: (pluginKey) => request(`/api/tenant/plugins/${pluginKey}`),
+    togglePlugin: (pluginKey, enabled, config) => request(`/api/tenant/plugins/${pluginKey}/toggle`, {
+        method: 'POST',
+        body: JSON.stringify({ enabled, config }),
+    }),
+    updatePluginConfig: (pluginKey, config) => request(`/api/tenant/plugins/${pluginKey}/config`, {
+        method: 'PATCH',
+        body: JSON.stringify({ config }),
+    }),
     getBranding: () => request('/api/tenant/branding'),
     updateBranding: (data) => request('/api/tenant/branding', {
         method: 'PATCH',

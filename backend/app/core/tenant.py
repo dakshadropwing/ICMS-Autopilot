@@ -91,16 +91,49 @@ def require_tenant_feature(feature_key: str):
         tenant: Tenant = Depends(get_current_tenant),
         db: Session = Depends(get_db),
     ) -> Tenant:
+        import json
+        from app.core.feature_flags import DEFAULT_OFF
+
         feat = db.query(TenantFeature).filter(
             TenantFeature.tenant_id == tenant.id,
             TenantFeature.feature_key == feature_key,
         ).first()
-        # Default enabled if feature row doesn't explicitly disable it
-        if feat and not feat.is_enabled:
+
+        # 1. Explicit tenant override takes precedence
+        if feat is not None:
+            if not feat.is_enabled:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"Module '{feature_key}' is not enabled for your organization.",
+                )
+            return tenant
+
+        # 2. Check tenant base plan features
+        plan_features = {}
+        if tenant.plan and tenant.plan.features:
+            try:
+                plan_features = json.loads(tenant.plan.features) if isinstance(tenant.plan.features, str) else tenant.plan.features
+            except Exception:
+                plan_features = {}
+        elif tenant.plan_id:
+            from app.models.tenant import Plan
+            p = db.query(Plan).filter(Plan.id == tenant.plan_id).first()
+            if p and p.features:
+                try:
+                    plan_features = json.loads(p.features) if isinstance(p.features, str) else p.features
+                except Exception:
+                    plan_features = {}
+
+        if plan_features.get(feature_key) is True:
+            return tenant
+
+        # 3. If in DEFAULT_OFF and not enabled by plan, deny access
+        if feature_key in DEFAULT_OFF:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Module '{feature_key}' is not enabled for your organization plan.",
+                detail=f"Module '{feature_key}' is an optional software add-on not active for your organization. Please enable it in Settings -> Plugins & Add-ons.",
             )
+
         return tenant
     return checker
 

@@ -87,11 +87,44 @@ export interface SubscriptionPlanItem {
     features: Record<string, any>;
     is_active: boolean;
 }
+export interface PluginItem {
+    code: string;
+    key: string;
+    name: string;
+    description: string;
+    category: string;
+    price_monthly: number;
+    currency: string;
+    icon: string;
+    features: string[];
+    default_config: Record<string, any>;
+    config: Record<string, any>;
+    is_enabled: boolean;
+    included_in_plan: boolean;
+    is_addon: boolean;
+    requires_setup: boolean;
+    setup_route?: string | null;
+}
 export declare const tenantApi: {
     getSubscription: () => Promise<TenantSubscriptionOverview>;
     getPlans: () => Promise<SubscriptionPlanItem[]>;
     requestUpgrade: (payload: UpgradeRequestPayload) => Promise<{
         success: boolean;
+        message: string;
+    }>;
+    getPlugins: () => Promise<PluginItem[]>;
+    getPlugin: (pluginKey: string) => Promise<PluginItem>;
+    togglePlugin: (pluginKey: string, enabled: boolean, config?: Record<string, any>) => Promise<{
+        success: boolean;
+        key: string;
+        name: string;
+        is_enabled: boolean;
+        message: string;
+    }>;
+    updatePluginConfig: (pluginKey: string, config: Record<string, any>) => Promise<{
+        success: boolean;
+        key: string;
+        config: Record<string, any>;
         message: string;
     }>;
     getBranding: () => Promise<TenantBranding>;

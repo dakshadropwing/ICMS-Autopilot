@@ -98,6 +98,25 @@ export interface SubscriptionPlanItem {
   is_active: boolean;
 }
 
+export interface PluginItem {
+  code: string;
+  key: string;
+  name: string;
+  description: string;
+  category: string;
+  price_monthly: number;
+  currency: string;
+  icon: string;
+  features: string[];
+  default_config: Record<string, any>;
+  config: Record<string, any>;
+  is_enabled: boolean;
+  included_in_plan: boolean;
+  is_addon: boolean;
+  requires_setup: boolean;
+  setup_route?: string | null;
+}
+
 export const tenantApi = {
   getSubscription: () =>
     request<TenantSubscriptionOverview>('/api/tenant/subscription'),
@@ -110,6 +129,30 @@ export const tenantApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  getPlugins: () =>
+    request<PluginItem[]>('/api/tenant/plugins'),
+
+  getPlugin: (pluginKey: string) =>
+    request<PluginItem>(`/api/tenant/plugins/${pluginKey}`),
+
+  togglePlugin: (pluginKey: string, enabled: boolean, config?: Record<string, any>) =>
+    request<{ success: boolean; key: string; name: string; is_enabled: boolean; message: string }>(
+      `/api/tenant/plugins/${pluginKey}/toggle`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ enabled, config }),
+      }
+    ),
+
+  updatePluginConfig: (pluginKey: string, config: Record<string, any>) =>
+    request<{ success: boolean; key: string; config: Record<string, any>; message: string }>(
+      `/api/tenant/plugins/${pluginKey}/config`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ config }),
+      }
+    ),
 
   getBranding: () =>
     request<TenantBranding>('/api/tenant/branding'),
@@ -163,3 +206,4 @@ export const tenantApi = {
       method: 'POST',
     }),
 };
+

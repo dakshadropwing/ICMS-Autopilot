@@ -56,12 +56,15 @@ _ROWS = [
     ("support", "Support", "Customer support workspace.", "support", None, True, None),
     ("sup_helpdesk", "Support Helpdesk", "Ticket helpdesk.", "support", "support", True, None),
     ("sup_live_chat", "Live Support Chat", "Real-time chat with customers.", "support", "support", True, None),
-    # ── Platform add-ons ──
+    # ── Platform add-ons (ICMS Standard Software Plugins) ──
     ("custom_branding", "White-label Branding", "Tenant logo, colours and portal name.", "addons", None, True, "Add-on"),
-    ("ai_agent", "AI Agent", "AI assistant for staff.", "addons", None, False, "Add-on"),
     ("whatsapp_api", "WhatsApp Notifications", "WhatsApp messaging via the platform.", "addons", None, False, "Add-on"),
     ("developer_webhooks", "Developer API & Webhooks", "API keys and webhooks for the tenant's own systems.", "addons", None, False, "Add-on"),
+    ("hub_sortation", "Advanced Hub Sortation", "Master AWB bagging, cage tracking, and linehaul sorting.", "addons", None, False, "Add-on"),
+    ("direct_thermal", "Direct Thermal 4x6 AWB", "Industrial ZPL/EPL vector printing for thermal label printers.", "addons", None, False, "Add-on"),
+    ("branch_cod_reconciliation", "Branch COD Reconciliation", "Multi-branch cash registers and bank deposit reconciliation.", "addons", None, False, "Add-on"),
     ("bulk_export", "Bulk Export", "Export data in bulk as CSV.", "addons", None, False, "Add-on"),
+    ("ai_agent", "AI Agent (Deprecated)", "AI assistant (Disabled in ICMS Standard).", "addons", None, False, "Add-on"),
 ]
 
 FEATURES: List[dict] = [

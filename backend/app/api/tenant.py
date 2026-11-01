@@ -12,6 +12,7 @@ from app.schemas.tenant import (
     TenantSubscriptionOverviewOut, UpgradeRequestIn, PlanItemOut,
     SmtpConfigIn, SmtpConfigOut, SmtpTestIn,
     RazorpayConfigIn, RazorpayConfigOut,
+    PluginItemOut, PluginToggleIn, PluginConfigUpdateIn,
 )
 from app.core.storage import get_storage
 from app.core.config import settings
@@ -800,4 +801,152 @@ def test_tenant_razorpay_config(
         "success": True,
         "message": message,
     }
+
+
+# ── Modular Software Plugins & Add-Ons (Zero-AI) ──────────────────────────
+
+@router.get("/plugins", response_model=List[PluginItemOut])
+def list_modular_plugins(
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("admin", "superadmin")),
+):
+    """List all 7 canonical pure-software plugins with enablement state, pricing, and active configuration."""
+    from app.core.plugins import get_plugin_status_for_tenant
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant organization not found")
+    return get_plugin_status_for_tenant(tenant, db)
+
+
+@router.get("/plugins/{plugin_key}", response_model=PluginItemOut)
+def get_modular_plugin(
+    plugin_key: str,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("admin", "superadmin")),
+):
+    """Retrieve details and enablement status for a specific plugin."""
+    from app.core.plugins import get_plugin_status_for_tenant, PLUGINS_BY_KEY
+    if plugin_key not in PLUGINS_BY_KEY:
+        raise HTTPException(status_code=404, detail=f"Plugin '{plugin_key}' not recognized in canonical registry")
+
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant organization not found")
+
+    plugins = get_plugin_status_for_tenant(tenant, db)
+    for p in plugins:
+        if p["key"] == plugin_key:
+            return p
+    raise HTTPException(status_code=404, detail=f"Plugin '{plugin_key}' not found")
+
+
+@router.post("/plugins/{plugin_key}/toggle")
+def toggle_modular_plugin(
+    plugin_key: str,
+    payload: PluginToggleIn,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("admin", "superadmin")),
+):
+    """Activate or deactivate a modular pure-software plugin for the tenant organization."""
+    import json
+    from app.core.plugins import PLUGINS_BY_KEY
+    from app.models.tenant import TenantFeature
+    from app.models.audit_log import AuditLog
+
+    if plugin_key not in PLUGINS_BY_KEY:
+        raise HTTPException(status_code=404, detail=f"Plugin '{plugin_key}' not recognized in canonical registry")
+
+    plugin = PLUGINS_BY_KEY[plugin_key]
+    feat = db.query(TenantFeature).filter(
+        TenantFeature.tenant_id == tenant_id,
+        TenantFeature.feature_key == plugin_key,
+    ).first()
+
+    old_state = feat.is_enabled if feat else False
+    new_state = payload.enabled
+
+    if not feat:
+        initial_cfg = json.dumps(payload.config or plugin.default_config)
+        feat = TenantFeature(
+            tenant_id=tenant_id,
+            feature_key=plugin_key,
+            is_enabled=new_state,
+            config=initial_cfg,
+        )
+        db.add(feat)
+    else:
+        feat.is_enabled = new_state
+        if payload.config is not None:
+            feat.config = json.dumps(payload.config)
+
+    db.add(AuditLog(
+        tenant_id=tenant_id,
+        actor_id=current_user.id,
+        actor_email=current_user.email,
+        actor_role=current_user.role,
+        action="PLUGIN_TOGGLED",
+        entity_type="TenantFeature",
+        entity_id=str(tenant_id),
+        old_value=json.dumps({"plugin": plugin_key, "enabled": old_state}),
+        new_value=json.dumps({"plugin": plugin_key, "enabled": new_state}),
+    ))
+    db.commit()
+
+    return {
+        "success": True,
+        "key": plugin_key,
+        "name": plugin.name,
+        "is_enabled": new_state,
+        "message": f"Plugin '{plugin.name}' has been {'activated' if new_state else 'deactivated'} successfully.",
+    }
+
+
+@router.patch("/plugins/{plugin_key}/config")
+def update_modular_plugin_config(
+    plugin_key: str,
+    payload: PluginConfigUpdateIn,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("admin", "superadmin")),
+):
+    """Update configuration parameters for an active modular plugin."""
+    import json
+    from app.core.plugins import PLUGINS_BY_KEY
+    from app.models.tenant import TenantFeature
+
+    if plugin_key not in PLUGINS_BY_KEY:
+        raise HTTPException(status_code=404, detail=f"Plugin '{plugin_key}' not recognized in canonical registry")
+
+    feat = db.query(TenantFeature).filter(
+        TenantFeature.tenant_id == tenant_id,
+        TenantFeature.feature_key == plugin_key,
+    ).first()
+
+    if not feat:
+        feat = TenantFeature(
+            tenant_id=tenant_id,
+            feature_key=plugin_key,
+            is_enabled=True,
+            config=json.dumps(payload.config),
+        )
+        db.add(feat)
+    else:
+        try:
+            curr = json.loads(feat.config) if feat.config else {}
+        except Exception:
+            curr = {}
+        curr.update(payload.config)
+        feat.config = json.dumps(curr)
+
+    db.commit()
+    return {
+        "success": True,
+        "key": plugin_key,
+        "config": json.loads(feat.config),
+        "message": "Plugin configuration updated successfully.",
+    }
+
 

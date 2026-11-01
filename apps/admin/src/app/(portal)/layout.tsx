@@ -23,6 +23,7 @@ import {
   Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck, Building2,
   Search, Menu, X, LogOut, ChevronRight, Sun, Moon, Award, Wallet, Banknote,
   BadgeCheck, PanelLeftClose, PanelLeftOpen, ChevronDown, AlertCircle, AlertTriangle, Info, ExternalLink, Megaphone,
+  Boxes,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -60,7 +61,7 @@ const railText = (collapsed: boolean) =>
   }`;
 
 /** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
-const DARK_READY_ROUTES = ['/', '/settings', '/subscription', '/claims', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/wallet', '/blog', '/cms', '/coupons', '/pickup-executives', '/my-wallet', '/my-incentives'];
+const DARK_READY_ROUTES = ['/', '/settings', '/subscription', '/plugins', '/claims', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/wallet', '/blog', '/cms', '/coupons', '/pickup-executives', '/my-wallet', '/my-incentives'];
 
 // Per-item RBAC gating for the sidebar:
 // - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)
@@ -149,6 +150,7 @@ const NAV_CATEGORIES = [
       { href: '/live-support', label: 'Live Support Chat', icon: MessageCircle, feature: 'sup_live_chat', roles: ['operations', 'crm', 'marketing'] },
       { href: '/settings',     label: 'Settings',          icon: Settings,      roles: [] },
       { href: '/subscription', label: 'Plan & Billing',    icon: CreditCard,    roles: ['admin', 'superadmin'] },
+      { href: '/plugins',      label: 'Plugins & Add-ons', icon: Boxes,         roles: ['admin', 'superadmin'] },
     ],
   },
 ];

@@ -118,5 +118,29 @@ class RazorpayConfigOut(BaseModel):
     last_tested_at: Optional[str] = None
     last_test_success: Optional[bool] = None
 
+class PluginItemOut(BaseModel):
+    code: str
+    key: str
+    name: str
+    description: str
+    category: str
+    price_monthly: float
+    currency: str = "INR"
+    icon: str
+    features: List[str]
+    default_config: dict = {}
+    config: dict = {}
+    is_enabled: bool
+    included_in_plan: bool
+    is_addon: bool
+    requires_setup: bool = False
+    setup_route: Optional[str] = None
 
 
+class PluginToggleIn(BaseModel):
+    enabled: bool
+    config: Optional[dict] = None
+
+
+class PluginConfigUpdateIn(BaseModel):
+    config: dict
