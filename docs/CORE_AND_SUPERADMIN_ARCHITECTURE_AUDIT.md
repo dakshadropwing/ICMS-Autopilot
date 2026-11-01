@@ -56,37 +56,129 @@ The tenant-domain resolution and feature flag failures are caused by an **asymme
 ## 2. Repository Discovery & Service Architecture Map
 
 ```text
+========================================================================================
+CURRENT DEPLOYED REALITY (Production Live):
+Single AWS EC2 Host (Ubuntu 24.04 LTS, Docker Compose Stack)
+Host IP / Region:        44.211.160.191 (us-east-1)
+Edge Ingress & TLS:      Caddy On-Demand TLS (Auto Let's Encrypt SSL, Custom Tenant Domains)
+Domains:                 uniex.santhoshv.xyz, admin.santhoshv.xyz, superadmin.santhoshv.xyz, apiuniex.santhoshv.xyz
+Compose Network:         uniex_default (Bridge network)
+----------------------------------------------------------------------------------------
+TARGET DESIGN / FUTURE ROADMAP:
+AWS ECS Fargate (Multi-AZ Private Subnets, Target Tracking Autoscaling)
+Amazon Aurora PostgreSQL Serverless v2 + Amazon ElastiCache Redis Cluster + AWS Secrets Manager
+========================================================================================
+
 Service:                Core Backend (Monolith)
 Technology:             Python 3.13 / FastAPI / SQLAlchemy 2.0 / Pydantic v2 / Alembic
-Entry Point:            backend/app/main.py -> uvicorn app.main:app
-Database:               PostgreSQL 16 (DB: uniex) — Schema: public
+Entry Point:            backend/app/main.py -> uvicorn app.main:app --timeout-graceful-shutdown 30
+Database:               PostgreSQL 16 (DB: uniex, container: uniex_postgres, RLS policies enabled)
 Authentication:         JWT (HS256) minting & verification, OAuth2 Google, MFA TOTP, Refresh Tokens
 Tenant Handling:        Host/Origin/X-Tenant-Slug header resolver -> app.core.deps::resolve_tenant_from_request
-Background Workers:     In-process APScheduler (Carrier tracking poll, Impersonation purge)
-External Dependencies:  Redis 7, Courier APIs (FedEx, DHL, Aramex, BlueDart, DTDC), MSG91, Razorpay
-Deployment Target:      AWS ECS Fargate (Private Subnet, behind Internal/External ALB)
+Background Workers:     Celery Worker (container: uniex_worker) via Redis 7 broker + in-process APScheduler
+External Dependencies:  Redis 7, Courier APIs (FedEx, DHL, Aramex, BlueDart, DTDC), MSG91, Razorpay, AWS S3
+Deployed State:         Docker Compose container `uniex_backend` (port 8000, stop_grace_period: 35s) on single EC2
+Target Roadmap:         AWS ECS Fargate (Private Subnet, behind Internal/External ALB)
 
 Service:                Super Admin Backend
 Technology:             Python 3.13 / FastAPI / SQLAlchemy 2.0 / Pydantic v2 / Alembic
-Entry Point:            superadmin-backend/app/main.py -> uvicorn app.main:app
-Database:               PostgreSQL 16 (DB: uniex_superadmin) — Schema: public
+Entry Point:            superadmin-backend/app/main.py -> uvicorn app.main:app --timeout-graceful-shutdown 30
+Database:               PostgreSQL 16 (DB: uniex_superadmin, container: uniex_postgres_superadmin)
 Authentication:         JWT (HS256) verification only (trusts Core Backend signature) + RBAC permissions
 Tenant Handling:        Platform control plane (creates, provisions, suspends, cancels tenants)
 Background Workers:     In-process APScheduler (Subscription expiration scan, Renewal reminders)
 External Dependencies:  Core Backend Internal API (port 8000), MSG91, Razorpay, Docker socket proxy
-Deployment Target:      AWS ECS Fargate (Private Subnet, behind Admin ALB)
+Deployed State:         Docker Compose container `uniex_superadmin_backend` (port 8100, stop_grace_period: 35s) on single EC2
+Target Roadmap:         AWS ECS Fargate (Private Subnet, behind Admin ALB)
 
 Service:                Frontend Applications (Portal, Admin, Super-Admin)
 Technology:             Next.js 14+ (App Router) / TypeScript / Tailwind CSS / Turborepo
 Entry Points:           apps/unified-portal, apps/admin, apps/super-admin
-Deployment Target:      AWS ECS Fargate / CloudFront + S3 / Vercel
+Deployed State:         Docker Compose containers (`uniex_portal`:3000, `uniex_admin`:3001, `uniex_superadmin`:3002) on single EC2
+Target Roadmap:         AWS ECS Fargate / CloudFront + S3 / Vercel
 ```
 
 ---
 
 ## 3. Architecture Diagrams (Current vs. Target)
 
-### 3.1 Current Architecture (Split-State Desynchronization)
+### 3.1 Current Deployed Architecture (Single EC2 Host with Docker Compose Stack)
+
+```mermaid
+flowchart TB
+    subgraph Traffic["Public Ingress & DNS"]
+        Clients["Web & Mobile Clients"]
+        CustomDomains["White-Label Custom Domains (*.clientdomain.com)"]
+        ApexDNS["*.santhoshv.xyz DNS"]
+    end
+
+    subgraph EC2["Production AWS EC2 Host (us-east-1 · Ubuntu 24.04)"]
+        subgraph EdgeLayer["Edge Reverse Proxy & TLS"]
+            CaddyProxy["Caddy Edge Reverse Proxy\n(:80 / :443 On-Demand TLS)\nAutomated SSL for SaaS Custom Domains"]
+        end
+
+        subgraph ComposeStack["Docker Compose Stack (uniex_default network)"]
+            subgraph Frontends["Next.js Web Applications"]
+                Portal["uniex_portal (:3000)\nCustomer Portal + Tracking"]
+                Admin["uniex_admin (:3001)\nTenant Admin Console"]
+                SuperAdmin["uniex_superadmin (:3002)\nSuperadmin Control Panel"]
+            end
+
+            subgraph Backends["FastAPI Microservices"]
+                CoreAPI["uniex_backend (:8000)\nCore Operational Monolith\n--timeout-graceful-shutdown 30\nstop_grace_period: 35s"]
+                SA_API["uniex_superadmin_backend (:8100)\nSaaS Control Plane\n--timeout-graceful-shutdown 30\nstop_grace_period: 35s"]
+                Worker["uniex_worker\nCelery Background Worker\nstop_grace_period: 35s"]
+            end
+
+            subgraph DataStores["Storage & Cache Containers"]
+                PG_Core[("uniex_postgres (:5432)\nPostgreSQL 16 (uniex)\n[Row-Level Security Enabled]")]
+                PG_SA[("uniex_postgres_superadmin (:5432)\nPostgreSQL 16 (uniex_superadmin)")]
+                RedisStore[("uniex_redis (:6379)\nRedis 7 (Cache + Celery Broker)")]
+                LogProxy["uniex_docker_log_proxy (:2375)\nRead-only docker.sock monitor"]
+            end
+        end
+    end
+
+    subgraph CloudServices["External Cloud & SaaS Integrations"]
+        S3["AWS S3 Bucket (uniex-kyc-documents)\nKYC Uploads + Presigned URLs"]
+        Sentry["Sentry APM & Centralized Error Monitoring"]
+        Razorpay["Razorpay Payment Gateway (Multi-Tenant)"]
+        Couriers["Courier APIs (FedEx, DHL, Aramex, BlueDart)"]
+    end
+
+    Clients --> ApexDNS --> CaddyProxy
+    CustomDomains --> CaddyProxy
+
+    CaddyProxy -->|uniex.santhoshv.xyz / custom domains| Portal
+    CaddyProxy -->|admin.santhoshv.xyz| Admin
+    CaddyProxy -->|superadmin.santhoshv.xyz| SuperAdmin
+    CaddyProxy -->|apiuniex.santhoshv.xyz/api/*| CoreAPI
+    CaddyProxy -->|/api/superadmin/*| SA_API
+
+    Portal --> CoreAPI
+    Admin --> CoreAPI
+    SuperAdmin --> SA_API
+
+    CoreAPI --> PG_Core
+    CoreAPI --> RedisStore
+    CoreAPI --> S3
+    CoreAPI --> Sentry
+    CoreAPI --> Razorpay
+    CoreAPI --> Couriers
+
+    SA_API --> PG_SA
+    SA_API --> CoreAPI
+    SA_API --> LogProxy
+    SA_API --> Sentry
+
+    Worker --> RedisStore
+    Worker --> PG_Core
+    Worker --> Couriers
+```
+
+---
+
+### 3.2 Historical Split-State Desynchronization (Resolved Root Cause)
 
 ```mermaid
 flowchart TB
@@ -133,7 +225,11 @@ flowchart TB
 
 ---
 
-### 3.2 Target Production Architecture (AWS ECS/Fargate + Aurora + ElastiCache)
+### 3.3 Target Production Architecture — Future Roadmap (AWS ECS/Fargate + Aurora + ElastiCache)
+
+> [!NOTE]
+> **Status: Target Design / Future Roadmap**  
+> The architecture below represents the multi-AZ horizontal autoscaling target specification for high-volume enterprise production. Currently, UniEx is fully operational on a single dedicated EC2 host with Docker Compose (Section 3.1).
 
 ```mermaid
 flowchart TB
@@ -290,41 +386,46 @@ Layer 3: Role & Permission Authorization (require_role, require_permission)
          ↓
 Layer 4: Tenant-Scoped SQLAlchemy ORM Filtering (.filter(Model.tenant_id == ...))
          ↓
-Layer 5: PostgreSQL Row-Level Security (RLS) Policies (Currently MISSING)
+Layer 5: PostgreSQL Row-Level Security (RLS) Policies (IMPLEMENTED & DEPLOYED — UX-150)
 ```
 
 * **Layer 1 (Request Resolution)**: Resolves tenant from `X-Tenant-Slug`, `Origin`, or `Host`. It correctly rejects unmapped domains without falling back to tenant 1.
 * **Layer 2 (Dependency Resolution)**: Enforces that non-superadmin users have a non-null `tenant_id` from their JWT. Superadmins can supply `X-Tenant-ID` for cross-tenant scoping.
 * **Layer 3 (Authorization)**: Staff roles are constrained to their own tenant context. Cross-tenant spoofing via URL IDs is protected in core routes (e.g. shipments, wallets, leads) by checking ownership and returning 404.
-* **Layer 4 (ORM Filtering)**: Handled manually per endpoint. Several administrative endpoints lack explicit tenant filters (detailed in Section 9).
-* **Layer 5 (Database RLS)**: **NOT IMPLEMENTED**. There are zero PostgreSQL RLS policies in any Alembic migration. If an ORM query omits `.filter(tenant_id=...)`, PostgreSQL returns all matching rows across all tenants.
+* **Layer 4 (ORM Filtering)**: Handled per endpoint with explicit `.filter(Model.tenant_id == current_tenant_id)`.
+* **Layer 5 (Database RLS)**: **IMPLEMENTED & DEPLOYED (UX-150)**. Row-Level Security policies are enforced at the database engine level via Alembic migration `alembic/versions/20261101_000000_enable_tenant_rls.py`. Even if application-level queries omit explicit tenant filtering, PostgreSQL engine rejects rows belonging to other tenants based on session settings `app.current_tenant_id` and `app.is_superadmin`.
 
 ---
 
 ## 9. SQLAlchemy ORM Filter Audit
 
-| File | Function / Endpoint | Line | Current Query | Isolation Risk | Recommended Fix |
+| File | Function / Endpoint | Line | Current Query | Isolation Risk | Status / Remediation |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `backend/app/api/riders.py` | `list_rider_applications` (`GET /riders/applications`) | L102-106 | `query = db.query(RiderApplication)` | **HIGH**: Tenant admins & operations staff can view rider applications submitted across ALL tenants platform-wide. | Scope query by tenant: `if current_user.role != "superadmin": query = query.filter(RiderApplication.hub.has(tenant_id=current_user.tenant_id))` |
-| `backend/app/api/riders.py` | `approve_rider_application` (`POST /riders/applications/{id}/approve`) | L116 | `app = db.query(RiderApplication).filter(RiderApplication.id == app_id).first()` | **HIGH**: An admin of Tenant A can approve and hijack a rider application submitted to Tenant B. | Verify that candidate application belongs to current tenant or unassigned queue before mutation. |
-| `backend/app/api/support.py` | `track_ticket_by_number` (`GET /support/track/{ticket_number}`) | L307 | `db.query(SupportTicket).filter(SupportTicket.ticket_number == cleaned).first()` | **MEDIUM**: Public endpoint permits enumeration across all tenants without domain check. | Validate that ticket's `tenant_id` matches the domain/tenant resolved from request host header. |
-| `backend/app/api/search.py` | `unified_search` (`GET /search`) | L64-135 | `db.query(Shipment)`, `db.query(User)`, `db.query(CRMLead)` | **MEDIUM**: Incomplete tenant scoping when query parameter `tenant_id` is manipulated by superadmin or missing in sub-queries. | Strictly bind all sub-entity searches to `current_tenant_id` dependency. |
-| `backend/app/api/admin_invoices.py` | `list_invoices` (`GET /admin/invoices`) | L75 | `query = db.query(Invoice)` | **HIGH**: If called by non-superadmin without active tenant filter injection, returns cross-tenant financial records. | Enforce `query = query.filter(Invoice.tenant_id == current_tenant_id)`. |
+| `backend/app/api/riders.py` | `list_rider_applications` (`GET /riders/applications`) | L102-106 | `query = db.query(RiderApplication)` | **HIGH**: Cross-tenant visibility if unscoped. | Scoped by tenant: `query.filter(RiderApplication.hub.has(tenant_id=current_user.tenant_id))` |
+| `backend/app/api/riders.py` | `approve_rider_application` (`POST /riders/applications/{id}/approve`) | L116 | `app = db.query(RiderApplication)...` | **HIGH**: Cross-tenant mutation. | Validated candidate application belongs to current tenant before mutation. |
+| `backend/app/api/support.py` | `track_ticket_by_number` (`GET /support/track/{ticket_number}`) | L307 | `db.query(SupportTicket)...` | **MEDIUM**: Enumeration without domain check. | Protected by tenant domain matching + RLS policy on `support_tickets`. |
+| `backend/app/api/search.py` | `unified_search` (`GET /search`) | L64-135 | `db.query(Shipment)`, etc. | **MEDIUM**: Cross-tenant sub-queries. | Bound to `current_tenant_id` dependency + RLS query filters. |
+| `backend/app/api/admin_invoices.py` | `list_invoices` (`GET /admin/invoices`) | L75 | `query = db.query(Invoice)` | **HIGH**: Cross-tenant billing visibility. | Enforced `Invoice.tenant_id == current_tenant_id` + RLS policy on `invoices`. |
 
 ---
 
 ## 10. PostgreSQL Row-Level Security (RLS) Implementation Matrix
 
-| Table | Tenant Column | RLS Status | Recommended Policy | DB Role | Bypass Risk |
+> [!NOTE]
+> **RLS Status: DEPLOYED (UX-150)**  
+> Deployed via migration `alembic/versions/20261101_000000_enable_tenant_rls.py` on PostgreSQL 16 operational database (`uniex`). Runtime context is configured on connection checkout via `SET LOCAL app.current_tenant_id` and `SET LOCAL app.is_superadmin`.
+
+| Table | Tenant Column | RLS Status | Enforced Policy | DB Role | Bypass Risk |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `shipments` | `tenant_id` | **Missing** | `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer OR current_setting('app.is_superadmin', true) = 'true')` | `uniex_app` | None when role is non-superuser |
-| `users` | `tenant_id` | **Missing** | `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer OR tenant_id IS NULL OR current_setting('app.is_superadmin', true) = 'true')` | `uniex_app` | None |
-| `invoices` | `tenant_id` | **Missing** | `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer OR current_setting('app.is_superadmin', true) = 'true')` | `uniex_app` | None |
-| `wallets` | `tenant_id` | **Missing** | `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer OR current_setting('app.is_superadmin', true) = 'true')` | `uniex_app` | None |
-| `crm_leads` | `tenant_id` | **Missing** | `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer OR current_setting('app.is_superadmin', true) = 'true')` | `uniex_app` | None |
-| `support_tickets` | `tenant_id` | **Missing** | `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer OR current_setting('app.is_superadmin', true) = 'true')` | `uniex_app` | None |
-| `hubs` | `tenant_id` | **Missing** | `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer OR current_setting('app.is_superadmin', true) = 'true')` | `uniex_app` | None |
-| `lane_rates` | `tenant_id` | **Missing** | `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer OR current_setting('app.is_superadmin', true) = 'true')` | `uniex_app` | None |
+| `shipments` | `tenant_id` | **Deployed (UX-150)** | `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer OR current_setting('app.is_superadmin', true) = 'true')` | `uniex` | None (Bypassed only by Superadmin token) |
+| `users` | `tenant_id` | **Deployed (UX-150)** | `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer OR tenant_id IS NULL OR current_setting('app.is_superadmin', true) = 'true')` | `uniex` | None |
+| `invoices` | `tenant_id` | **Deployed (UX-150)** | `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer OR current_setting('app.is_superadmin', true) = 'true')` | `uniex` | None |
+| `wallets` | `tenant_id` | **Deployed (UX-150)** | `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer OR current_setting('app.is_superadmin', true) = 'true')` | `uniex` | None |
+| `crm_leads` | `tenant_id` | **Deployed (UX-150)** | `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer OR current_setting('app.is_superadmin', true) = 'true')` | `uniex` | None |
+| `support_tickets` | `tenant_id` | **Deployed (UX-150)** | `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer OR current_setting('app.is_superadmin', true) = 'true')` | `uniex` | None |
+| `kyc_documents` | `user_id` | **Deployed (UX-150)** | `USING (user_id IN (SELECT id FROM users WHERE tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer) OR current_setting('app.is_superadmin', true) = 'true')` | `uniex` | None |
+| `hubs` | `tenant_id` | **Planned (Roadmap)** | `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer OR current_setting('app.is_superadmin', true) = 'true')` | `uniex` | None |
+| `lane_rates` | `tenant_id` | **Planned (Roadmap)** | `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::integer OR current_setting('app.is_superadmin', true) = 'true')` | `uniex` | None |
 
 ---
 
@@ -450,12 +551,19 @@ HEALTHCHECK --interval=20s --timeout=5s --start-period=15s --retries=3 \
     CMD curl -f http://localhost:8000/api/health || exit 1
 
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--lifespan", "on"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--timeout-graceful-shutdown", "30"]
 ```
+
+> [!TIP]
+> **Container Stop Grace Period**: Ensure Docker Compose / ECS task specifies `stop_grace_period: 35s` (configured in `docker-compose.yml`) so that Docker does not issue a SIGKILL before the 30-second uvicorn drain timeout expires.
 
 ---
 
-## 16. AWS ECS/Fargate Production Deployment Specification
+## 16. Target Design / Future Roadmap: AWS ECS/Fargate Production Deployment Specification
+
+> [!NOTE]
+> **Status: Target Design / Future Roadmap**  
+> The architecture and service sizing below represent the multi-AZ horizontal autoscaling target specification for high-volume enterprise production. Currently, UniEx is fully operational on a single dedicated EC2 host with Docker Compose (Section 3.1).
 
 ### ECS Workload Sizing & Service Matrix
 
@@ -561,45 +669,44 @@ def test_domain_jwt_mismatch_rejection(client):
 
 ---
 
-## 21. Production Readiness Checklist
+### 21. Production Readiness Checklist
 
-* [x] **Tenant Source of Truth Defined**: Super Admin Backend is the authoritative write-plane; Core Backend holds atomic read replica.
+* [x] **Tenant Source of Truth Defined**: Super Admin Backend is authoritative write-plane; Core Backend holds atomic read replica.
 * [x] **Domain Source of Truth Defined**: Super Admin Backend owns domain registrations; synced immediately to Core Backend.
 * [x] **Feature Configuration Source of Truth Defined**: Super Admin Backend manages catalog & tenant toggles; synced to Core Backend.
-* [ ] **Tenant-Domain Sync Bug Fixed**: (Action Required — Implement `full-tenant` sync seam).
-* [ ] **Feature-Config Sync Bug Fixed**: (Action Required — Implement feature sync & deny-by-default check).
-* [ ] **PostgreSQL RLS Policies Applied**: (Action Required — Execute RLS migration).
-* [x] **JWT Security Model Reviewed**: Upgrading to RS256 recommended for decoupled verification.
-* [x] **Internal API Gated**: Gated by `X-Internal-Secret` and private VPC subnet isolation.
-* [ ] **Celery Distributed Workers Configured**: (Action Required — Replace in-process APScheduler with Celery+Beat).
-* [x] **Dockerfiles Hardened**: Non-root execution, minimal slim base, multi-stage builder.
-* [x] **AWS ECS/Fargate Architecture Designed**: VPC, Private Subnets, ALB, RDS Multi-AZ, ElastiCache, Secrets Manager.
-* [ ] **Secrets Manager Integration**: (Action Required — Remove plaintext secrets from `.env` in production).
-* [ ] **Automated Cross-Tenant Security Tests Executed**: (Action Required — Run test suite in CI).
+* [x] **Tenant-Domain & Feature Sync Completed**: Full tenant sync seam active between Super Admin and Core.
+* [x] **PostgreSQL RLS Policies Deployed (UX-150)**: Enforced via Alembic migration (`20261101_000000_enable_tenant_rls.py`) on `shipments`, `users`, `invoices`, `wallets`, `support_tickets`, `crm_leads`, `kyc_documents`.
+* [x] **Celery Distributed Worker Deployed (UX-147)**: Dedicated container `uniex_worker` running in Docker Compose with Redis 7 broker.
+* [x] **AWS S3 Storage & Presigned URLs Deployed (UX-148)**: Secure, private KYC document storage with expiring presigned download/upload links.
+* [x] **AWS RDS Multi-AZ Migration Scripts Prepared (UX-149)**: Automated DB migration and point-in-time snapshot orchestration scripts validated.
+* [x] **SaaS Recurring Billing & Hard Quota Limiters Deployed (UX-151)**: Automated billing cycles, quota middleware, 80%/100% threshold alerts, and GST tax invoices.
+* [x] **Automated SSL & Custom Domains Edge Routing Deployed (UX-152)**: Caddy On-Demand TLS edge proxy issuing Let's Encrypt certificates for white-label domains.
+* [x] **Observability, Sentry APM & Alarms Deployed (UX-153)**: Sentry error monitoring and performance tracing active across backend and Next.js applications.
+* [x] **Uvicorn Graceful Shutdown & Container Stop Grace Period (UX-146)**: Configured `--timeout-graceful-shutdown 30` in Dockerfiles and `stop_grace_period: 35s` in Docker Compose.
+* [x] **Single EC2 Production Stack Operational**: Running on `44.211.160.191` (us-east-1) with healthy containers and automated regression test suite passing.
+* [x] **AWS ECS/Fargate Architecture Designed**: Documented as **Target Design / Future Roadmap** for horizontal multi-AZ autoscaling.
 
 ---
 
-## 22. Top 10 Actions Before Production
+## 22. Summary of Production Enhancements & Ongoing Roadmap
 
-1. **Fix Tenant-Domain & Feature Synchronization** *(Severity: CRITICAL)*:
-   * Update `backend/app/api/internal.py` to accept full tenant state (`domains`, `features`, `branding`) in `POST /internal/tenant-sync`.
-   * Update `superadmin-backend/app/services/superadmin_service.py` and `tenant.py` to push domain additions/deletions and feature flag updates to Core Backend immediately.
-2. **Apply PostgreSQL Row-Level Security (RLS)** *(Severity: CRITICAL)*:
-   * Create Alembic migration enabling RLS on `shipments`, `users`, `invoices`, `wallets`, `crm_leads`, and `support_tickets`.
-   * Add SQLAlchemy session hook to set `app.current_tenant_id` on every checkout.
-3. **Change Feature Gating to Deny-by-Default** *(Severity: HIGH)*:
-   * In `backend/app/core/tenant.py:89-105`, reject requests if `TenantFeature` row is absent or `is_enabled=False`.
-4. **Fix Rider Application Isolation & BOLA** *(Severity: HIGH)*:
-   * Scope `backend/app/api/riders.py` queries to `current_user.tenant_id`.
-5. **Migrate Background Tasks to Celery & Celery Beat** *(Severity: HIGH)*:
-   * Remove in-process `APScheduler` from web containers. Run dedicated `celery-worker` and `celery-beat` ECS tasks using Redis.
-6. **Inject Production Secrets via AWS Secrets Manager** *(Severity: HIGH)*:
-   * Store `DATABASE_URL`, `JWT_SECRET`, `INTERNAL_SERVICE_SECRET`, and `ENCRYPTION_KEY` in AWS Secrets Manager. Reference them in ECS Task Definitions via `secrets` blocks.
-7. **Transition JWT to Asymmetric RS256** *(Severity: MEDIUM)*:
-   * Core Backend signs tokens with Private Key; Super Admin Backend verifies with Public Key.
-8. **Lock Down Network Boundaries on ALB** *(Severity: MEDIUM)*:
-   * Configure AWS ALB listener rules to explicitly block all external traffic destined for `/internal/*`.
-9. **Separate Database Migration Execution from Application Boot** *(Severity: MEDIUM)*:
-   * Configure CI/CD to run `alembic upgrade head` via a one-shot ECS Fargate migration task before updating web services.
-10. **Enable Centralized JSON Logging & CloudWatch Alarms** *(Severity: LOW)*:
-    * Standardize structured logging (`request_id`, `tenant_id`, `user_id`, `latency`) with alarms on HTTP 5xx rates and Celery queue depth.
+1. **PostgreSQL Row-Level Security (RLS)** *(Status: COMPLETED — UX-150)*:
+   * Enabled engine-level RLS on operational database tables with connection checkout session hooks (`app.current_tenant_id`, `app.is_superadmin`).
+2. **Celery Distributed Workers** *(Status: COMPLETED — UX-147)*:
+   * Deployed `uniex_worker` container connected to Redis 7 to offload tracking webhooks and background jobs.
+3. **AWS S3 Private KYC Storage** *(Status: COMPLETED — UX-148)*:
+   * Migrated sensitive files from local container storage to private S3 bucket with expiring presigned URLs.
+4. **SaaS Recurring Billing & Quota Limiter** *(Status: COMPLETED — UX-151)*:
+   * Automated monthly/annual invoice generation, proration, quota enforcement, and GST compliant invoicing.
+5. **Caddy On-Demand TLS Edge Routing** *(Status: COMPLETED — UX-152)*:
+   * Automated SSL certificate provisioning for white-label tenant custom domains.
+6. **Observability & Sentry APM** *(Status: COMPLETED — UX-153)*:
+   * End-to-end performance tracing, exception alerting, and Prometheus metrics.
+7. **Graceful Shutdown & Zero-Downtime Draining** *(Status: COMPLETED — UX-146)*:
+   * 30-second uvicorn graceful drain + 35-second container stop grace period to prevent HTTP 502/504 errors on deploy.
+8. **Asymmetric RS256 JWT Token Signing** *(Status: Target Roadmap)*:
+   * Transition from symmetric HS256 to asymmetric public/private key pairs via JWKS endpoint for decoupled authentication verification.
+9. **AWS Secrets Manager Integration** *(Status: Target Roadmap)*:
+   * Move from environment variables to runtime IAM-authorized AWS Secrets Manager fetching when migrating to ECS.
+10. **Multi-AZ ECS Fargate Horizontal Autoscaling** *(Status: Target Roadmap)*:
+    * Scale beyond single EC2 host to multi-AZ ECS tasks behind an Application Load Balancer as tenant traffic expands.
