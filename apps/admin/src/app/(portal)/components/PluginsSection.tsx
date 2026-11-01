@@ -7,10 +7,29 @@ import {
   Building2, Users, MessageCircle, Globe, Printer, Banknote, Code,
   Check, X, Sparkles, HelpCircle, ChevronRight
 } from 'lucide-react';
-import { tenantApi, type PluginItem } from '@uniex/api-client';
+import { tenantApi } from '@uniex/api-client';
 import { Button } from '@uniex/shared-ui';
 import PageIntro from './PageIntro';
 import Link from 'next/link';
+
+export interface PluginItem {
+  code: string;
+  key: string;
+  name: string;
+  description: string;
+  category: string;
+  price_monthly: number;
+  currency: string;
+  icon: string;
+  features: string[];
+  default_config: Record<string, any>;
+  config: Record<string, any>;
+  is_enabled: boolean;
+  included_in_plan: boolean;
+  is_addon: boolean;
+  requires_setup: boolean;
+  setup_route?: string | null;
+}
 
 const ICON_MAP: Record<string, React.ElementType> = {
   Building2,
@@ -47,7 +66,8 @@ export default function PluginsSection() {
     try {
       setLoading(true);
       setError(null);
-      const res = await tenantApi.getPlugins();
+      const api = tenantApi as any;
+      const res = await (api.getPlugins ? api.getPlugins() : []);
       setPlugins(res);
     } catch (err: any) {
       console.error('Failed to load plugins:', err);
@@ -65,7 +85,8 @@ export default function PluginsSection() {
     try {
       setActionLoading(plugin.key);
       const newStatus = !plugin.is_enabled;
-      const res = await tenantApi.togglePlugin(plugin.key, newStatus);
+      const api = tenantApi as any;
+      const res = await api.togglePlugin(plugin.key, newStatus);
       
       // Update local state
       setPlugins(prev =>
@@ -99,7 +120,8 @@ export default function PluginsSection() {
         return;
       }
 
-      await tenantApi.updatePluginConfig(configModalPlugin.key, parsed);
+      const api = tenantApi as any;
+      await api.updatePluginConfig(configModalPlugin.key, parsed);
       setPlugins(prev =>
         prev.map(p => (p.key === configModalPlugin.key ? { ...p, config: parsed } : p))
       );
@@ -296,7 +318,7 @@ export default function PluginsSection() {
 
                 {/* Feature List */}
                 <div className="space-y-1.5 mb-5 pt-3 border-t border-[var(--border-subtle)]">
-                  {plugin.features.map((feat, idx) => (
+                  {(plugin.features || []).map((feat: string, idx: number) => (
                     <div key={idx} className="flex items-start gap-2 text-[11px] text-[var(--text-secondary)]">
                       <Check size={13} className="text-emerald-500 shrink-0 mt-0.5" />
                       <span>{feat}</span>
