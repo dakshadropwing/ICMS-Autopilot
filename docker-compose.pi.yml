@@ -58,6 +58,7 @@ services:
       dockerfile: Dockerfile
     container_name: uniex_backend
     restart: unless-stopped
+    stop_grace_period: 35s
     env_file:
       - ./backend/.env
     environment:
@@ -132,6 +133,7 @@ services:
       dockerfile: Dockerfile
     container_name: uniex_superadmin_backend
     restart: unless-stopped
+    stop_grace_period: 35s
     env_file:
       - ./superadmin-backend/.env
     environment:
