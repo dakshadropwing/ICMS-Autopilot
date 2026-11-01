@@ -1,0 +1,541 @@
+\documentclass[11pt,a4paper]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=0.75in,headheight=14pt]{geometry}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{listings}
+\usepackage{colortbl}
+\usepackage{pifont}
+\usepackage{tcolorbox}
+\usepackage{hyperref}
+
+% Corporate & Design Color Palette
+\definecolor{primarynavy}{HTML}{0A192F}
+\definecolor{accentblue}{HTML}{1E40AF}
+\definecolor{lightslate}{HTML}{F1F5F9}
+\definecolor{passgreen}{HTML}{0D9488}
+\definecolor{warnamber}{HTML}{D97706}
+\definecolor{dangerred}{HTML}{DC2626}
+\definecolor{bordergrey}{HTML}{CBD5E1}
+\definecolor{textdark}{HTML}{0F172A}
+\definecolor{rowalt}{HTML}{F8FAFC}
+\definecolor{cardbg}{HTML}{F8FAFC}
+
+\newcommand{\cmark}{\textcolor{passgreen}{\ding{51}}}
+\newcommand{\xmark}{\textcolor{dangerred}{\ding{55}}}
+\newcommand{\rupee}{INR~}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=accentblue,
+    urlcolor=accentblue,
+    citecolor=primarynavy
+}
+
+% Page Setup
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textbf{ICMS Standard} \textbar\ SaaS Subscription Plans, Modular Plugins \& Mobile Apps}
+\fancyhead[R]{\small\textcolor{accentblue}{\textbf{Product Specification v3.0}}}
+\fancyfoot[L]{\small Dropwing Groups \textbar\ Fenixa Solution \textbar\ Platform Engineering}
+\fancyfoot[R]{\thepage}
+\renewcommand{\headrulewidth}{0.6pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{primarynavy}}{\chaptertitlename\ \thechapter}{10pt}{\LARGE}
+\titlespacing*{\chapter}{0pt}{-10pt}{15pt}
+
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{accentblue}}{\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{primarynavy}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries\color{accentblue}}{\thesubsubsection}{1em}{}
+
+\tcbset{
+    boxrule=0.5pt,
+    colback=cardbg,
+    colframe=bordergrey,
+    arc=3pt,
+    left=8pt,
+    right=8pt,
+    top=8pt,
+    bottom=8pt
+}
+
+\begin{document}
+
+% --- COVER PAGE ---
+\begin{titlepage}
+    \centering
+    \vspace*{0.8cm}
+    {\Huge\textbf{\color{primarynavy}INTERNATIONAL COURIER MANAGEMENT SYSTEM}}\\[0.3cm]
+    {\LARGE\textbf{\color{accentblue}ICMS Standard: Enterprise Architecture, Subscription Plans,}}\\[0.2cm]
+    {\LARGE\textbf{\color{accentblue}Modular Plugin Catalog \& Native Mobile Applications}}\\[0.4cm]
+    {\large\textit{Comprehensive Commercial \& Technical Blueprint for High-Reliability Courier SaaS}}\\[0.8cm]
+
+    \begin{tabular}{ll}
+        \textbf{Document Reference:} & \texttt{ICMS-SPEC-2026-V3-STD} \\
+        \textbf{Product Edition:} & \textbf{ICMS Standard} (Deterministic Pure Software Logistics ERP) \\
+        \textbf{Architecture Baseline:} & Zero-AI Core, PostgreSQL Row-Level Security, Multi-Tenant Engine \\
+        \textbf{Target Sprints / Tickets:} & \texttt{UX-103} (Subscription Matrix), \texttt{UX-80}, \texttt{UX-85}, \texttt{UX-56} (Mobile Ecosystem) \\
+        \textbf{Lead System Architect:} & Ashwin Kumaran (Platform Lead \& Org Admin) \\
+        \textbf{Governing Entities:} & Dropwing Groups \textbar\ Fenixa Solution Platform Engineering \\
+        \textbf{Date of Publication:} & November 1, 2026 \\
+    \end{tabular}
+
+    \vspace{0.8cm}
+
+    \begin{center}
+    \begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{3.8cm}|>{\raggedright\arraybackslash}p{3.3cm}|>{\raggedright\arraybackslash}p{4.2cm}|>{\centering\arraybackslash}X|}
+    \hline
+    \rowcolor{primarynavy}
+    \textcolor{white}{\textbf{Product Dimension}} & \textcolor{white}{\textbf{Legacy / Prototype}} & \textcolor{white}{\textbf{ICMS Standard Target}} & \textcolor{white}{\textbf{Commercial Status}} \\
+    \hline
+    \textbf{Core Logic Engine} & Experimental Agents & 100\% Pure Deterministic ERP & \textcolor{passgreen}{\textbf{PRODUCTION READY}} \\
+    \hline
+    \textbf{Multi-Tenancy Isolation} & Soft Tenant ID filtering & Hard PostgreSQL RLS (\texttt{UX-150}) & \textcolor{passgreen}{\textbf{DEPLOYED}} \\
+    \hline
+    \textbf{Subscription Tiers} & Hardcoded Modal Pricing & Dynamic Plans \& Quotas (\texttt{UX-103}) & \textcolor{warnamber}{\textbf{IN REFACTOR}} \\
+    \hline
+    \textbf{Customer Mobile App} & Scaled-down Web Portal & Native Cross-Platform Flutter & \textcolor{accentblue}{\textbf{SPECIFIED}} \\
+    \hline
+    \textbf{Field Delivery App} & Basic Web Run-Sheet & Offline-First Scanner \& e-POD & \textcolor{accentblue}{\textbf{SPECIFIED}} \\
+    \hline
+    \textbf{Carrier Rate Engine} & Manual Static Tables & UCL Multi-Carrier Matrix & \textcolor{passgreen}{\textbf{ACTIVE}} \\
+    \hline
+    \end{tabularx}
+    \end{center}
+
+    \vfill
+    {\small\textcolor{textdark}{\textbf{Dropwing Groups --- Office of the Managing Director \& Platform Architecture}}}\\[0.2cm]
+    {\footnotesize\textit{Confidential --- For Internal Product Development, Engineering Operations, and Enterprise Client Delivery}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% --- CHAPTER 1: EXECUTIVE SUMMARY & PRODUCT PHILOSOPHY ---
+\chapter{Executive Summary \& Product Philosophy}
+
+\section{Introduction to ICMS Standard}
+The International Courier Management System (\textbf{ICMS Standard}) represents the next-generation enterprise logistics operating system developed by Dropwing Groups and Fenixa Solution. Engineered specifically for domestic and cross-border express courier operators, freight forwarders, and 3PL networks, ICMS Standard delivers a unified, multi-tenant software-as-a-service (SaaS) platform governing every physical and financial milestone of the courier lifecycle.
+
+\begin{tcolorbox}[colback=lightslate,colframe=accentblue,title=\textbf{Foundational Principle: 100\% Pure Deterministic Software}]
+\textbf{ICMS Standard is built with zero dependencies on artificial intelligence (AI) agents, probabilistic large language models (LLMs), or black-box reasoning engines.} 
+
+In high-velocity cross-border logistics, operational decisions require absolute precision, auditability, and sub-millisecond predictability. Billing rates, customs tariff classifications, regulatory compliance checks, delivery run-sheets, and airway bill (AWB) numbering schemes cannot tolerate non-deterministic hallucinations, latency spikes, or prompt drift. ICMS Standard guarantees $100\%$ deterministic state machines, auditable mathematical calculations, and rock-solid relational integrity.
+\end{tcolorbox}
+
+\section{The Case Against AI Agents in Core Courier Operations}
+While experimental prototypes often showcase conversational bots, production logistics infrastructure demands deterministic reliability. ICMS Standard deliberately omits AI agents in favor of pure software engineering for five critical operational reasons:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Financial \& Billing Integrity}: Volumetric weight computations, slab markups, fuel surcharges, and remote area surcharges (RAS) must be calculated using exact decimal arithmetic. Probabilistic approximations risk severe billing disputes and financial loss.
+    \item \textbf{Customs \& Regulatory Compliance}: Cross-border commercial invoices, Harmonized System (HS) codes, and Know Your Customer (KYC) validations require binary compliance. Packages improperly cleared through non-deterministic reasoning face customs impoundment and statutory penalties.
+    \item \textbf{Sub-Millisecond Response Latency}: Barcode scanning at sorting hubs and field collection points occurs at high throughput. Scanning operations demand response times under $35\,\text{ms}$, which cannot be sustained over external LLM inference gateways.
+    \item \textbf{Absolute Auditability}: In case of insurance claims, cargo loss, or chargebacks, every state transition from \texttt{booked} to \texttt{delivered} must be linked to an authenticated user ID, a timestamp, and an immutable cryptographic audit record.
+    \item \textbf{Cost Predictability \& High Margins}: Pure software eliminates recurring token usage costs, allowing ICMS tenants to scale from hundreds to millions of monthly shipments without ballooning API overhead.
+\end{enumerate}
+
+\section{Core Architectural Pillars}
+The technical foundation of ICMS Standard is designed around four enterprise tenets:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{PostgreSQL Row-Level Security (RLS)}: Enforced at the database kernel level, guaranteeing that no tenant can ever read, update, or delete another tenant's records, even in the event of an application-level SQL error.
+    \item \textbf{Universal Carrier Lane (UCL) Architecture}: A unified carrier abstraction layer providing plug-and-play integrations with global express giants (DHL Express, FedEx, Aramex, UPS) as well as self-operated domestic delivery fleets.
+    \item \textbf{Asynchronous Worker Engine}: Decoupled Redis and Celery background workers that handle asynchronous airway bill generation, label rendering, SMS/WhatsApp notification dispatch, and carrier webhook synchronization.
+    \item \textbf{Automated Edge TLS \& White-Label Routing}: Caddy-powered edge proxy dynamically provisioning Let's Encrypt SSL/TLS certificates on-demand for custom tenant branding domains.
+\end{itemize}
+
+\newpage
+
+% --- CHAPTER 2: COMPREHENSIVE TENANT ONBOARDING LIFECYCLE ---
+\chapter{Comprehensive Tenant Onboarding Lifecycle}
+
+\section{The Six-Step Onboarding Methodology}
+Onboarding a new courier enterprise to ICMS Standard follows a rigorous, automated six-stage lifecycle. Each step systematically configures tenant isolation, regulatory compliance, physical sorting topology, pricing rules, human access, and public edge branding.
+
+\begin{figure}[h!]
+\centering
+\begin{tcolorbox}[colback=white,colframe=primarynavy,title=\textbf{ICMS Standard: 6-Step Automated Onboarding Flow}]
+\begin{center}
+\textbf{Step 1: Workspace Provisioning} $\longrightarrow$ \textbf{Step 2: Legal \& Tax Setup} $\longrightarrow$ \textbf{Step 3: Hubs \& Stations}\\
+$\big\downarrow$\\
+\textbf{Step 6: Edge Custom Domain} $\longleftarrow$ \textbf{Step 5: RBAC Staff Roles} $\longleftarrow$ \textbf{Step 4: Rate Cards \& UCL}
+\end{center}
+\end{tcolorbox}
+\end{figure}
+
+\subsection{Step 1: Workspace Provisioning \& Tenant Isolation}
+When a courier company signs up, the ICMS SuperAdmin engine provisions an isolated tenant identity:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Tenant Workspace Generation}: A unique cryptographic UUID and alphanumeric slug (e.g., \texttt{bluedart}, \texttt{skyline-express}) are allocated.
+    \item \textbf{Subdomain Ingress}: An instant sub-tenant routing path is registered (e.g., \texttt{bluedart.uniex.in}).
+    \item \textbf{Database Security Context}: The tenant profile is initialized in the \texttt{tenants} table, establishing the security perimeter for PostgreSQL Row-Level Security (RLS). All subsequent database queries enforce \texttt{SET LOCAL app.current\_tenant\_id = 'tenant-uuid'}.
+    \item \textbf{Default Quota Bounds}: Storage limits, maximum shipment quotas, staff seats, and API rate limits are applied according to the selected subscription plan.
+\end{itemize}
+
+\subsection{Step 2: Legal Entity, Regulatory Compliance \& Tax Setup}
+Courier operations are heavily regulated. Step 2 configures the tenant's legal and tax identities:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Tax Identification}: Capture and validation of GSTIN (India), VAT / TRN (Middle East / EU), or Federal Tax ID, enabling automated split GST calculation (CGST, SGST, IGST) on domestic bookings.
+    \item \textbf{Import/Export Code (IEC)}: Mandatory registration for international cross-border customs declarations and commercial invoices.
+    \item \textbf{Digital KYC Repository}: Dedicated Amazon S3 private storage bucket with pre-signed upload URLs for storing company incorporation certificates, PAN cards, authorized signatory proofs, and customs broker licenses.
+\end{itemize}
+
+\subsection{Step 3: Logistics Hub, Sorting Centers \& Stations Topology}
+ICMS Standard maps the physical logistics network of the tenant:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Origin / Gateway Hubs}: Primary entry points where customer parcels are collected, weighed, dimensionalized, and screened.
+    \item \textbf{Transit \& Sorting Facilities}: Central consolidation hubs where shipments are scanned into bags, pallets, or Master Airway Bills (MAWBs).
+    \item \textbf{Destination Delivery Stations}: Last-mile dispatch stations managing rider run-sheets and doorstep handovers.
+    \item \textbf{Postal Code Coverage Engine}: Upload and validation of serviced pin codes, serviceable delivery zones, remote area surcharge (RAS) postal lists, and cash-on-delivery (COD) serviceable regions.
+\end{itemize}
+
+\subsection{Step 4: Universal Carrier Lane (UCL) \& Rate Card Engine}
+Commercial pricing is the revenue engine of the courier business:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Volumetric Divisor Rules}: Configuration of cubic conversion divisors (e.g., $5000\,\text{cm}^3/\text{kg}$ for express air freight, $4000\,\text{cm}^3/\text{kg}$ for domestic surface cargo).
+    \item \textbf{Zone Slabs \& Weight Break Matrices}: Definition of origin-destination zone matrices (Zone A to Zone H) and non-linear weight breaks ($0.5\,\text{kg}$, $1.0\,\text{kg}$, $5.0\,\text{kg}$, $>50\,\text{kg}$).
+    \item \textbf{Fuel \& Emergency Risk Surcharges}: Dynamic percentage-based fuel surcharges tied to published jet fuel indices, automatically computed on the base freight charge.
+    \item \textbf{Integrated Carrier API Credentials}: Secure storage of API tokens for integrated aggregators and carriers (DHL XML-PI, FedEx Web Services, Aramex API) allowing automated downstream label booking.
+\end{itemize}
+
+\subsection{Step 5: Multi-Tenant RBAC \& Staff Provisioning}
+Operational security requires strict role segregation:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{SuperAdmin / Organization Owner}: Complete platform oversight, plan upgrades, billing management, and global audit logging.
+    \item \textbf{Hub Operations Manager}: Authorized to create bags, generate manifests, update consignment weights, and re-route delayed parcels.
+    \item \textbf{Field Pickup \& Delivery Executive (Rider)}: Restricted to the mobile run-sheet, OTP verification, barcode scanning, and Proof-of-Delivery capture.
+    \item \textbf{Commercial Billing Officer}: Manages corporate customer credit limits, monthly invoice generation, and tax reports.
+    \item \textbf{Customer Support Agent}: Read-only tracking lookup and ticket escalation without visibility into financial margins.
+\end{itemize}
+
+\subsection{Step 6: Edge Routing \& Custom White-Label Domain Ingress}
+Tenants seeking full brand autonomy configure their custom domain:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{DNS CNAME Validation}: The tenant points their subdomain (e.g., \texttt{portal.expresscourier.com}) to the ICMS Caddy edge cluster.
+    \item \textbf{On-Demand Automatic TLS}: Caddy issues and renews Let's Encrypt / ZeroSSL TLS certificates on-the-fly without manual intervention.
+    \item \textbf{White-Label Portal Branding}: Customization of primary colors, company logo, customer-facing tracking portals, and thermal label headers.
+\end{itemize}
+
+\newpage
+
+% --- CHAPTER 3: SUBSCRIPTION PLANS & MONETIZATION MATRIX ---
+\chapter{SaaS Subscription Plans \& Monetization Matrix}
+
+\section{Monetization Strategy}
+ICMS Standard employs a tiered, value-driven SaaS monetization model combining predictable monthly subscriptions with metered volume allowances. Each tier is calibrated to match the growth stages of courier operators, from single-city boutique agencies to cross-border multinational logistics networks.
+
+\section{Comparative Subscription Plans Matrix}
+Table~\ref{tab:subscription-matrix} defines the commercial terms, resource quotas, and platform features across the four ICMS Standard tiers.
+
+\begin{table}[h!]
+\footnotesize
+\centering
+\begin{tabularx}{\textwidth}{|p{3.2cm}|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|}
+\hline
+\rowcolor{primarynavy}
+\textcolor{white}{\textbf{Plan Attribute}} & \textcolor{white}{\textbf{Starter}} & \textcolor{white}{\textbf{Professional}} & \textcolor{white}{\textbf{Enterprise}} & \textcolor{white}{\textbf{Custom}} \\
+\hline
+\textbf{Monthly Price} & \textbf{\rupee 2,999} & \textbf{\rupee 7,999} & \textbf{\rupee 19,999} & \textbf{Custom Quote} \\
+\hline
+\textbf{Annual Price (-15\%)} & \textbf{\rupee 30,590/yr} & \textbf{\rupee 81,590/yr} & \textbf{\rupee 2,03,990/yr} & \textbf{Custom Contract} \\
+\hline
+\textbf{Target Operator} & Boutique / Startup & Multi-Branch Regional & National / Global & Hyper-scale 3PL \\
+\hline
+\textbf{Included Monthly Shipments} & 500 & 5,000 & 50,000 & Unlimited \\
+\hline
+\textbf{Staff User Seats} & 5 & 25 & 200 & Unlimited \\
+\hline
+\textbf{Customer Accounts} & 1,000 & 10,000 & 100,000 & Unlimited \\
+\hline
+\textbf{Hub / Branch Stations} & 1 Hub & Up to 5 Hubs & Unlimited Hubs & Multi-Region VPC \\
+\hline
+\textbf{API Rate Limit} & 60 RPM & 300 RPM & 1,200 RPM & Dedicated Queue \\
+\hline
+\textbf{AWB Thermal Label Engine} & \cmark\ Standard 4$\times$6 & \cmark\ Batch Thermal & \cmark\ High-Speed ZPL & \cmark\ Custom Formats \\
+\hline
+\textbf{Customer Mobile App} & Web Responsive & \cmark\ Standard App & \cmark\ White-Labeled & \cmark\ Dedicated Build \\
+\hline
+\textbf{Field Delivery Mobile App} & Web Run-Sheet & \cmark\ Native App & \cmark\ Native Offline & \cmark\ Custom Fleet App \\
+\hline
+\textbf{Custom Domain (White-Label)} & \xmark & Optional Add-on & \cmark\ Included & \cmark\ Multi-Domain \\
+\hline
+\textbf{Service Level Agreement} & 99.0\% Best Effort & 99.5\% Business Hours & 99.9\% 24/7 SLA & 99.99\% Dedicated \\
+\hline
+\textbf{Support Response Time} & 24 Hours (Email) & 4 Hours (Priority) & 30 Min (Dedicated AM) & 15 Min Hot-Line \\
+\hline
+\end{tabularx}
+\caption{ICMS Standard Subscription Tiers and Quota Matrix}
+\label{tab:subscription-matrix}
+\end{table}
+
+\section{Overage Policies \& Unit Economics}
+To maintain seamless operations without abruptly blocking customer bookings during unexpected volume surges, ICMS Standard features predictable, metered overage pricing:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Shipment Overages}:
+    \begin{itemize}
+        \item \textit{Starter Plan}: \rupee 3.50 per additional shipment.
+        \item \textit{Professional Plan}: \rupee 2.00 per additional shipment.
+        \item \textit{Enterprise Plan}: \rupee 1.20 per additional shipment.
+    \end{itemize}
+    \item \textbf{Additional Staff User Seats}: \rupee 199 per staff seat per month across all tiers.
+    \item \textbf{Additional Customer Accounts}: \rupee 500 per additional 5,000 active customer profiles.
+    \item \textbf{Transparent Monthly Metering}: Quotas reset on the 1st of every calendar month. Tenants receive automated alert thresholds at $80\%$, $90\%$, and $100\%$ capacity utilization.
+\end{itemize}
+
+\newpage
+
+% --- CHAPTER 4: MODULAR SOFTWARE PLUGINS & ADD-ON CATALOG ---
+\chapter{Modular Software Plugins \& Add-On Catalog}
+
+\section{Extensible Pure Software Architecture}
+To keep the core system lean and cost-effective for smaller operators while providing enterprise-grade functionality for large logistics networks, ICMS Standard utilizes a modular plugin architecture. Every plugin is implemented as a deterministic software subsystem with strictly typed database migrations, backend services, and UI components.
+
+\begin{table}[h!]
+\small
+\centering
+\begin{tabularx}{\textwidth}{|l|l|>{\centering\arraybackslash}c|X|}
+\hline
+\rowcolor{primarynavy}
+\textcolor{white}{\textbf{Plugin Code}} & \textcolor{white}{\textbf{Plugin Name}} & \textcolor{white}{\textbf{Monthly Add-on}} & \textcolor{white}{\textbf{Core Functional Capabilities}} \\
+\hline
+\textbf{MOD-HUB} & Advanced Hub Sortation & \rupee 1,999 / mo & Barcode-based Master AWB (MAWB) bagging, cage tracking, weight discrepancy audit, and transit manifest reconciliation. \\
+\hline
+\textbf{MOD-CRM} & Corporate B2B Ledger & \rupee 2,499 / mo & Corporate credit contracts, dynamic credit limits, monthly consolidated invoicing, and ledger balance lockout guards. \\
+\hline
+\textbf{MOD-NOTIF} & WhatsApp \& SMS Gateway & \rupee 1,499 / mo & Meta WhatsApp Cloud API \& 2Factor SMS templates for milestone notifications (pickup, transit, delivery) and OTP delivery codes. \\
+\hline
+\textbf{MOD-LABEL} & White-Label Domain & \rupee 2,999 / mo & Caddy automated On-Demand TLS edge proxy, custom domain mapping, branded email SMTP, and tenant watermark elimination. \\
+\hline
+\textbf{MOD-PRINT} & Direct Thermal 4$\times$6 & \rupee 999 / mo & Native ZPL / EPL and high-speed PDF vector thermal printing for Zebra, TSC, and Citizen 4$\times$6 inch industrial label printers. \\
+\hline
+\textbf{MOD-FIN} & Branch COD Reconciliation & \rupee 1,999 / mo & Multi-branch cash-in-hand tracking, rider cash ledger balance, bank deposit receipt reconciliation, and cashier shift closing. \\
+\hline
+\textbf{MOD-API} & Developer Webhooks \& API & \rupee 3,499 / mo & Programmatic REST API keys, granular token scopes, and HMAC SHA-256 outbound webhooks for Shopify, WooCommerce, and ERP sync. \\
+\hline
+\end{tabularx}
+\caption{ICMS Standard Modular Software Plugins Catalog}
+\label{tab:plugins-catalog}
+\end{table}
+
+\section{Detailed Plugin Functional Specifications}
+
+\subsection{MOD-HUB: Advanced Hub Sortation \& Bagging Engine}
+Designed for multi-facility operations, this plugin digitizes the transfer of custody between logistics nodes:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Dynamic Bagging}: Operators scan child AWBs into a physical canvas bag or shipping container. The system enforces destination route validation to prevent misrouted packages.
+    \item \textbf{Weight Discrepancy Auditing}: Compares individual package weights against the aggregate scale weight of the sealed bag. Alerts operators if a discrepancy exceeding $1.5\%$ is detected.
+    \item \textbf{Master Airway Bill (MAWB) Manifest}: Generates standardized IATA and domestic line-haul transit manifests with consolidated barcode summaries.
+\end{itemize}
+
+\subsection{MOD-CRM: Corporate B2B Credit Ledger}
+Enables courier companies to onboard corporate clients on credit terms:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Credit Limit Guardrails}: Sets individual credit caps per corporate tenant (e.g., \rupee 2,00,000). System automatically blocks further bookings if outstanding balance exceeds the sanctioned limit.
+    \item \textbf{Consolidated Billing Engine}: Generates periodic GST-compliant tax invoices (bi-weekly or monthly) consolidating thousands of individual AWBs into a single commercial ledger.
+\end{itemize}
+
+\subsection{MOD-NOTIF: WhatsApp \& Omnichannel Gateway}
+Eliminates inbound customer service calls through proactive event-driven notifications:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Meta WhatsApp Cloud API}: Verified WhatsApp business templates informing shippers and recipients of major parcel milestones.
+    \item \textbf{Transactional SMS via 2Factor.in}: Fast, localized SMS delivery for critical authentication OTPs and delivery verification PINs.
+\end{itemize}
+
+\subsection{MOD-PRINT: Direct Thermal \texorpdfstring{4$\times$6}{4x6} Printing Engine}
+Optimized for high-volume dispatch counters:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Vector Barcode Generation}: Crisp Code-128 and GS1 DataMatrix barcodes rendered directly into SVG and PDF formats without bitmap blurring.
+    \item \textbf{Direct ZPL / EPL Stream}: Zero-driver raw printing directly to network-connected industrial label printers over TCP port 9100 or local USB spoolers.
+\end{itemize}
+
+\newpage
+
+% --- CHAPTER 5: MOBILE APPLICATIONS ECOSYSTEM ---
+\chapter{Mobile Applications Ecosystem}
+
+\section{Mobile Architectural Philosophy}
+The ICMS Standard mobile ecosystem consists of two dedicated native applications developed with Google's \textbf{Flutter} framework. Flutter was selected for its native compilation (ARM64 binary execution), guaranteed 60 FPS UI rendering, cross-platform parity across Android and iOS, and rich device hardware integration (camera, biometrics, offline SQLite).
+
+\begin{figure}[h!]
+\centering
+\begin{tcolorbox}[colback=lightslate,colframe=accentblue,title=\textbf{ICMS Dual Mobile Architecture}]
+\begin{center}
+\textbf{Customer Mobile App (\texttt{uniex\_customer})} \quad $\longleftrightarrow$ \quad \textbf{ICMS Backend REST API} \quad $\longleftrightarrow$ \quad \textbf{Delivery Mobile App (\texttt{delivery\_app})}\\
+\textit{(Booking, KYC, Tracking, Invoices)} \hspace{3.2cm} \textit{(PostgreSQL RLS, Celery, S3)} \hspace{2.2cm} \textit{(Run-Sheet, Barcode Scanner, OTP, e-POD)}
+\end{center}
+\end{tcolorbox}
+\end{figure}
+
+\section{Mobile Application 1: ICMS Customer Mobile App (\texttt{uniex\_customer})}
+The Customer Mobile App empowers shippers, e-commerce vendors, and corporate employees to manage their courier needs directly from their smartphones.
+
+\subsection{Key Workflows \& Screen Architecture}
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Seamless Authentication \& Biometric Onboarding}:
+    \begin{itemize}
+        \item Instant mobile phone login utilizing 6-digit cryptographic SMS OTP via \texttt{2Factor.in}.
+        \item Local biometric authorization (FaceID on iOS, Fingerprint / BiometricPrompt on Android) for instant session resume without re-entering credentials.
+    \end{itemize}
+    \item \textbf{Real-Time Rate \& Transit Time Calculator}:
+    \begin{itemize}
+        \item Multi-lane comparative quotes (Standard Express, Super Express, Cargo Surface).
+        \item Dual-mode weight computation: automatically calculates volumetric weight ($\text{L}\times\text{W}\times\text{H}/5000$) and highlights the chargeable weight slab.
+    \end{itemize}
+    \item \textbf{Instant Doorstep Booking Flow}:
+    \begin{itemize}
+        \item Integrated Google Places Autocomplete and GPS pin drop for precise pickup address capture.
+        \item Saved Address Book with categorization (Home, Office, Warehouse).
+        \item Itemized contents declaration and automated Customs Commercial Invoice generation for international shipments.
+    \end{itemize}
+    \item \textbf{Visual Milestone Tracking Timeline}:
+    \begin{itemize}
+        \item 6-stage vertical progress stepper tracking physical custody: \texttt{Booked} $\to$ \texttt{Out for Pickup} $\to$ \texttt{Origin Hub} $\to$ \texttt{Customs / Transit} $\to$ \texttt{Out for Delivery} $\to$ \texttt{Delivered}.
+        \item Real-time push notifications dispatched at each milestone transition via Firebase Cloud Messaging (FCM).
+    \end{itemize}
+    \item \textbf{Document Repository \& Camera KYC Capture}:
+    \begin{itemize}
+        \item In-app camera scanner for KYC documents (Aadhaar, Passport, PAN, GSTIN).
+        \item Client-side image compression and secure upload directly to Amazon S3 via time-limited presigned URLs.
+    \end{itemize}
+    \item \textbf{Digital Invoicing \& Wallet Settlement}:
+    \begin{itemize}
+        \item Instant payment gateway integration (Razorpay / Stripe) supporting UPI, credit cards, and net banking.
+        \item One-click PDF commercial invoice download with GST breakdown.
+    \end{itemize}
+\end{enumerate}
+
+\section{Mobile Application 2: Delivery \& Field Operations App (\texttt{delivery\_app})}
+The Field Operations App is the primary operational tool for pickup executives, last-mile delivery riders, and station van drivers. It is built strictly for high-velocity physical operations under challenging outdoor conditions.
+
+\subsection{Key Workflows \& Screen Architecture}
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Dynamic 3-Bucket Execution Run-Sheet}:
+    \begin{itemize}
+        \item Organized into three operational queues: \textbf{Pickups} (doorstep collections), \textbf{Hub Handovers} (transit to sorting centers), and \textbf{Deliveries} (last-mile handovers).
+        \item Offline-first caching via local SQLite / Drift database, ensuring full run-sheet access even in subterranean parking basements or rural connectivity dead zones.
+    \end{itemize}
+    \item \textbf{Hardware-Accelerated Barcode \& QR Scanner}:
+    \begin{itemize}
+        \item High-speed camera scanner using \texttt{mobile\_scanner} library, delivering barcode decode speeds under $40\,\text{ms}$.
+        \item Continuous batch scanning mode with haptic vibration feedback for rapid parcel intake at consolidation hubs.
+    \end{itemize}
+    \item \textbf{Cryptographic Doorstep OTP Handover}:
+    \begin{itemize}
+        \item Eliminates false delivery attempts and fraudulent pickups.
+        \item When the rider arrives, a 4-digit time-sensitive OTP is sent to the customer's phone. The rider enters the OTP into the app, which calls \texttt{POST /api/field/verify-pickup-otp}. The shipment state transitions only upon cryptographic validation.
+    \end{itemize}
+    \item \textbf{Cash-on-Pickup \& COD Cash Reconciliation Ledger}:
+    \begin{itemize}
+        \item Real-time tracking of cash collected at customer doorsteps.
+        \item Secondary Cash OTP verification (\texttt{POST /api/field/verify-cash-otp}) recording exact cash denomination receipts.
+        \item Digital Cash Ledger tracking the rider's active cash-in-hand balance against the daily station deposit requirement.
+    \end{itemize}
+    \item \textbf{Contactless Electronic Proof of Delivery (e-POD)}:
+    \begin{itemize}
+        \item Digital Signature Pad: Receiver signs directly on the touch screen using an ultra-responsive vector canvas.
+        \item Geotagged Photographic Proof: Doorstep camera snapshot tagged with timestamp and GPS coordinates.
+        \item Automatic upload to S3 and instant broadcast of the signed POD to the customer portal.
+    \end{itemize}
+    \item \textbf{Optimized GPS Route Sequencing}:
+    \begin{itemize}
+        \item Turn-by-turn navigation link launching Google Maps or Apple Maps with the multi-stop sequence optimized to minimize travel time and fuel consumption.
+    \end{itemize}
+\end{enumerate}
+
+\newpage
+
+% --- CHAPTER 6: ENTERPRISE ARCHITECTURE, SECURITY & RELIABILITY ---
+\chapter{Enterprise Architecture, Security \& Reliability}
+
+\section{PostgreSQL Row-Level Security (RLS) Isolation}
+ICMS Standard deploys a shared-database, isolated-row multi-tenancy model. As implemented and verified in \texttt{UX-150}, security is not left to application developers' \texttt{WHERE tenant\_id = ?} clauses. Instead, it is enforced at the database kernel level:
+
+\begin{lstlisting}[language=SQL,basicstyle=\scriptsize\ttfamily,breaklines=true,frame=single,backgroundcolor=\color{lightslate}]
+-- PostgreSQL Row-Level Security Policy Enforced Across All Core Tables
+ALTER TABLE shipments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE shipments FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY tenant_isolation_shipments ON shipments
+    FOR ALL
+    USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid)
+    WITH CHECK (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid);
+\end{lstlisting}
+
+Every inbound request traverses the FastAPI tenant middleware, authenticates the JWT session or API key, and sets \texttt{app.current\_tenant\_id} for the transaction. Cross-tenant data leakage is mathematically impossible.
+
+\section{Graceful Shutdown \& Zero-Loss Deployments (\texttt{UX-146})}
+Production courier operations run continuously 24/7/365. As engineered in \texttt{UX-146}, ICMS Standard guarantees zero-loss rollouts and graceful maintenance:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Uvicorn Graceful Timeout}: Both \texttt{backend} and \texttt{superadmin-backend} execute with \texttt{--timeout-graceful-shutdown 30}.
+    \item \textbf{Docker Compose Stop Grace Period}: Set to \texttt{stop\_grace\_period: 35s}, allowing in-flight HTTP requests and database commits up to 30 seconds to finish cleanly before SIGKILL.
+    \item \textbf{Celery Worker Task Drainage}: Background queue workers receive SIGTERM, finish their current AWB label or webhook dispatch, and gracefully exit without dropping tasks.
+\end{itemize}
+
+\section{Current Single-EC2 Production Reality vs. Target ECS Roadmap (\texttt{UX-144})}
+To maintain rigorous documentation integrity as codified in \texttt{UX-144}:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Live Production Architecture}: Single AWS EC2 host (\texttt{44.211.160.191}) executing Docker Compose with containerized PostgreSQL 16, Redis 7, FastAPI Core Backend, SuperAdmin Backend, Celery Worker, Next.js Admin Portal, Next.js SuperAdmin Portal, and Next.js Unified Portal, fronted by Caddy On-Demand TLS edge.
+    \item \textbf{Target Cloud Roadmap}: Architecture designed for seamless horizontal migration to AWS ECS Fargate, AWS Aurora PostgreSQL Multi-AZ Serverless v2, and AWS ElastiCache Redis upon reaching Enterprise scale.
+\end{itemize}
+
+\newpage
+
+% --- CHAPTER 7: ENGINEERING ROADMAP & SPRINT EXECUTION ---
+\chapter{Engineering Roadmap \& Sprint Execution}
+
+\section{Jira Sprint Issue Mapping}
+The implementation of the subscription plan engine, quota enforcement, and mobile application suite maps to four active Jira engineering tickets:
+
+\begin{table}[h!]
+\small
+\centering
+\begin{tabularx}{\textwidth}{|l|l|>{\centering\arraybackslash}c|>{\centering\arraybackslash}c|X|}
+\hline
+\rowcolor{primarynavy}
+\textcolor{white}{\textbf{Issue Key}} & \textcolor{white}{\textbf{Summary}} & \textcolor{white}{\textbf{Story Points}} & \textcolor{white}{\textbf{Status}} & \textcolor{white}{\textbf{Target Deliverable}} \\
+\hline
+\textbf{UX-103} & Subscription Plan Engine \& Quotas & 8 SP & \textbf{In Progress} & Seed plans table, sync tenant quotas, dynamic UI upgrade modal, remove hardcoded pricing. \\
+\hline
+\textbf{UX-80} & Customer Mobile App Architecture & 13 SP & \textbf{Next} & Flutter app shell, SMS OTP auth, live booking, S3 KYC upload, visual progress timeline. \\
+\hline
+\textbf{UX-85} & Field Executive Delivery App & 13 SP & \textbf{Next} & Offline SQLite run-sheet, camera barcode scanner, doorstep OTP verify, COD ledger, e-POD. \\
+\hline
+\textbf{UX-56} & Mobile Native Build Pipelines & 5 SP & \textbf{Backlog} & Fastlane CI/CD build scripts for Android APK/AAB and iOS IPA distribution via TestFlight. \\
+\hline
+\end{tabularx}
+\caption{Jira Engineering Ticket Mapping}
+\label{tab:jira-tickets}
+\end{table}
+
+\section{Immediate Action Items for UX-103}
+To complete the active ticket \texttt{UX-103}, the engineering team will execute the following technical changes:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Database Seed}: Seed the canonical \texttt{starter}, \texttt{professional}, and \texttt{enterprise} records into the \texttt{plans} table of the tenant database (\texttt{uniex}), aligning with the \texttt{uniex\_superadmin} plan catalog.
+    \item \textbf{Schema \& Sync Alignment}: Update \texttt{TenantSyncIn} in \texttt{backend/app/api/internal.py} to accept \texttt{plan\_max\_users}, \texttt{plan\_max\_shipments\_per\_month}, and \texttt{plan\_max\_customers}, updating tenant quota fields atomically during plan changes.
+    \item \textbf{Tenant Plans API}: Expose \texttt{GET /api/tenant/plans} endpoint in the backend for tenant portal consumption.
+    \item \textbf{Dynamic Frontend Refactoring}: Refactor \path{apps/admin/src/app/(portal)/components/SubscriptionSection.tsx} to eliminate hardcoded \rupee 4,999 and \rupee 14,999 buttons and render the real plan cards dynamically from the API.
+\end{enumerate}
+
+\section{Conclusion \& Architectural Sign-Off}
+The ICMS Standard platform establishes a benchmark for high-reliability, zero-AI, pure software courier management. With robust multi-tenant data isolation, dynamic subscription monetization, modular software add-ons, and an integrated Flutter mobile application suite, ICMS Standard delivers the technological foundation required to power enterprise courier networks across India and globally.
+
+\vspace{1.5cm}
+\begin{center}
+\begin{tabular}{ccc}
+    \rule{5cm}{0.4pt} & \hspace{2cm} & \rule{5cm}{0.4pt} \\
+    \textbf{Ashwin Kumaran} & & \textbf{Platform Review Board} \\
+    Lead Platform Architect & & Dropwing Groups \textbar\ Fenixa Solution \\
+\end{tabular}
+\end{center}
+
+\end{document}
