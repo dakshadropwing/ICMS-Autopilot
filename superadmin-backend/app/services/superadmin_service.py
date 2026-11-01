@@ -139,6 +139,11 @@ def _notify_monolith_tenant_sync(tenant: Tenant) -> None:
             "plan_name": tenant.plan.name if tenant.plan else None,
             "plan_code": tenant.plan.code if tenant.plan else None,
             "plan_price_monthly": tenant.plan.price_monthly if tenant.plan else None,
+            "plan_price_annual": tenant.plan.price_annual if tenant.plan else None,
+            "plan_max_users": tenant.plan.max_users if tenant.plan else None,
+            "plan_max_shipments_per_month": tenant.plan.max_shipments_per_month if tenant.plan else None,
+            "plan_max_customers": tenant.plan.max_customers if tenant.plan else None,
+            "plan_features": tenant.plan.features if tenant.plan else None,
         })
     except Exception as exc:  # noqa: BLE001 -- best-effort, never propagate
         logger.warning("tenant-sync push failed for tenant_id=%s: %s", tenant.id, exc)

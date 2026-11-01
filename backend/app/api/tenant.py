@@ -9,7 +9,7 @@ from app.models.user import User
 from app.schemas.tenant import (
     TenantDomainCreate, TenantDomainOut,
     TenantBrandingUpdate, TenantBrandingOut,
-    TenantSubscriptionOverviewOut, UpgradeRequestIn,
+    TenantSubscriptionOverviewOut, UpgradeRequestIn, PlanItemOut,
     SmtpConfigIn, SmtpConfigOut, SmtpTestIn,
     RazorpayConfigIn, RazorpayConfigOut,
 )
@@ -449,6 +449,40 @@ def request_subscription_upgrade(
         "success": True,
         "message": f"Upgrade request for '{payload.target_plan_code}' submitted successfully.",
     }
+
+
+@router.get("/subscription/plans", response_model=List[PlanItemOut])
+def list_available_subscription_plans(
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("admin", "superadmin")),
+):
+    """Retrieve all available subscription plans with pricing, quotas, and feature flags."""
+    import json
+    from app.models.tenant import Plan
+
+    plans = db.query(Plan).filter(Plan.is_active == True).order_by(Plan.price_monthly.asc()).all()
+    results = []
+    for p in plans:
+        parsed_features = {}
+        if p.features:
+            try:
+                parsed_features = json.loads(p.features) if isinstance(p.features, str) else p.features
+            except Exception:
+                parsed_features = {}
+        results.append(PlanItemOut(
+            id=p.id,
+            name=p.name,
+            code=p.code,
+            price_monthly=p.price_monthly,
+            price_annual=p.price_annual,
+            max_users=p.max_users,
+            max_shipments_per_month=p.max_shipments_per_month,
+            max_customers=p.max_customers,
+            features=parsed_features,
+            is_active=p.is_active,
+        ))
+    return results
 
 
 # ── White-Label Custom SMTP Gateway ──────────────────────────────────────────

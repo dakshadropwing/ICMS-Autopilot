@@ -1,6 +1,7 @@
 import { request } from './core';
 export const tenantApi = {
     getSubscription: () => request('/api/tenant/subscription'),
+    getPlans: () => request('/api/tenant/subscription/plans'),
     requestUpgrade: (payload) => request('/api/tenant/subscription/upgrade-request', {
         method: 'POST',
         body: JSON.stringify(payload),

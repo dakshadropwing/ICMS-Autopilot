@@ -62,6 +62,21 @@ class UpgradeRequestIn(BaseModel):
     notes: Optional[str] = None
 
 
+class PlanItemOut(BaseModel):
+    id: int
+    name: str
+    code: str
+    price_monthly: float
+    price_annual: float
+    max_users: int
+    max_shipments_per_month: int
+    max_customers: int
+    features: dict = {}
+    is_active: bool
+
+    model_config = {"from_attributes": True}
+
+
 class SmtpConfigIn(BaseModel):
     is_enabled: bool = True
     host: str

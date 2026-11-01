@@ -96,6 +96,11 @@ class TenantSyncIn(BaseModel):
     plan_name: Optional[str] = None
     plan_code: Optional[str] = None
     plan_price_monthly: Optional[float] = None
+    plan_price_annual: Optional[float] = None
+    plan_max_users: Optional[int] = None
+    plan_max_shipments_per_month: Optional[int] = None
+    plan_max_customers: Optional[int] = None
+    plan_features: Optional[str] = None
     branding: Optional[Dict[str, Any]] = None
     domains: Optional[List[str]] = None
 
@@ -142,8 +147,17 @@ def sync_tenant(body: TenantSyncIn, db: Session = Depends(get_db)):
         plan = db.query(Plan).filter(Plan.id == body.plan_id).first()
         if plan is None and body.plan_name:
             code = body.plan_code or body.plan_name.lower().replace(" ", "-")
-            plan = Plan(id=body.plan_id, name=body.plan_name, code=code,
-                        price_monthly=body.plan_price_monthly or 0)
+            plan = Plan(
+                id=body.plan_id,
+                name=body.plan_name,
+                code=code,
+                price_monthly=body.plan_price_monthly or 0.0,
+                price_annual=body.plan_price_annual or 0.0,
+                max_users=body.plan_max_users if body.plan_max_users is not None else 10,
+                max_shipments_per_month=body.plan_max_shipments_per_month if body.plan_max_shipments_per_month is not None else 500,
+                max_customers=body.plan_max_customers if body.plan_max_customers is not None else 1000,
+                features=body.plan_features or "{}",
+            )
             db.add(plan)
             db.flush()
         elif plan is not None and body.plan_name:
@@ -152,6 +166,16 @@ def sync_tenant(body: TenantSyncIn, db: Session = Depends(get_db)):
                 plan.code = body.plan_code
             if body.plan_price_monthly is not None:
                 plan.price_monthly = body.plan_price_monthly
+            if body.plan_price_annual is not None:
+                plan.price_annual = body.plan_price_annual
+            if body.plan_max_users is not None:
+                plan.max_users = body.plan_max_users
+            if body.plan_max_shipments_per_month is not None:
+                plan.max_shipments_per_month = body.plan_max_shipments_per_month
+            if body.plan_max_customers is not None:
+                plan.max_customers = body.plan_max_customers
+            if body.plan_features is not None:
+                plan.features = body.plan_features
 
         # Keep latest TenantSubscription mirror in sync as well
         sub = db.query(TenantSubscription).filter(TenantSubscription.tenant_id == body.tenant_id).order_by(TenantSubscription.start_date.desc()).first()

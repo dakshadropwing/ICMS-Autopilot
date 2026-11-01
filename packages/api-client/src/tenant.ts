@@ -85,9 +85,25 @@ export interface RazorpayConfigIn {
   webhook_secret?: string;
 }
 
+export interface SubscriptionPlanItem {
+  id: number;
+  name: string;
+  code: string;
+  price_monthly: number;
+  price_annual: number;
+  max_users: number;
+  max_shipments_per_month: number;
+  max_customers: number;
+  features: Record<string, any>;
+  is_active: boolean;
+}
+
 export const tenantApi = {
   getSubscription: () =>
     request<TenantSubscriptionOverview>('/api/tenant/subscription'),
+
+  getPlans: () =>
+    request<SubscriptionPlanItem[]>('/api/tenant/subscription/plans'),
 
   requestUpgrade: (payload: UpgradeRequestPayload) =>
     request<{ success: boolean; message: string }>('/api/tenant/subscription/upgrade-request', {

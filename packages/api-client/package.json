@@ -10,8 +10,8 @@
     "src"
   ],
   "scripts": {
-    "build": "tsc",
-    "dev": "tsc --watch",
+    "build": "node init && tsc",
+    "dev": "node init && tsc --watch",
     "test": "node dist/__tests__/tenant_propagation.test.js",
     "generate": "echo 'To be implemented with openapi-generator or similar'"
   },

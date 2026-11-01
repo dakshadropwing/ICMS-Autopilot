@@ -6,9 +6,15 @@ import {
   Users, Package, UserCheck, ArrowUpRight, Clock, HelpCircle,
   Lock, Check, RefreshCw, Send, Zap, ChevronRight, X
 } from 'lucide-react';
-import { tenantApi, type TenantSubscriptionOverview } from '@uniex/api-client';
+import { tenantApi, type TenantSubscriptionOverview, type SubscriptionPlanItem } from '@uniex/api-client';
 import { Button } from '@uniex/shared-ui';
 import PageIntro from './PageIntro';
+
+const DEFAULT_PLANS: SubscriptionPlanItem[] = [
+  { id: 1, name: 'Starter', code: 'starter', price_monthly: 2999, price_annual: 29990, max_users: 5, max_shipments_per_month: 500, max_customers: 1000, features: {}, is_active: true },
+  { id: 2, name: 'Professional', code: 'professional', price_monthly: 7999, price_annual: 79990, max_users: 25, max_shipments_per_month: 5000, max_customers: 10000, features: {}, is_active: true },
+  { id: 3, name: 'Enterprise', code: 'enterprise', price_monthly: 19999, price_annual: 199990, max_users: 200, max_shipments_per_month: 50000, max_customers: 100000, features: {}, is_active: true },
+];
 
 const FEATURE_CATALOG: { key: string; label: string; desc: string; starter: boolean; pro: boolean; ent: boolean }[] = [
   { key: 'operations', label: 'Core Operations', desc: 'Parcel booking, hub intake, bag tagging & linehaul manifest', starter: true, pro: true, ent: true },
@@ -18,18 +24,20 @@ const FEATURE_CATALOG: { key: string; label: string; desc: string; starter: bool
   { key: 'crm', label: 'Sales CRM & Quotations', desc: 'Lead pipeline, followups, rate quoting & customer price rules', starter: false, pro: true, ent: true },
   { key: 'whatsapp_api', label: 'WhatsApp Notifications', desc: 'Automated WhatsApp alerts to receivers on booking & dispatch', starter: false, pro: true, ent: true },
   { key: 'custom_branding', label: 'White-Label Branding', desc: 'Custom domain hostname, logo, colors & portal styling', starter: false, pro: true, ent: true },
+  { key: 'direct_thermal', label: 'Direct Thermal 4×6 AWB', desc: 'High-speed vector ZPL/EPL printing for industrial thermal printers', starter: false, pro: true, ent: true },
+  { key: 'hub_sortation', label: 'Advanced Hub Sortation', desc: 'Barcode-driven MAWB bagging, cage tracking & linehaul manifests', starter: false, pro: true, ent: true },
   { key: 'developer_webhooks', label: 'Developer Webhooks & API', desc: 'Real-time outbound event hooks and API key authentication', starter: false, pro: false, ent: true },
-  { key: 'ai_agent', label: 'AI Operations Agent', desc: 'Automated exception resolution, smart reminders & forecasting', starter: false, pro: false, ent: true },
 ];
 
 export default function SubscriptionSection() {
   const [data, setData] = useState<TenantSubscriptionOverview | null>(null);
+  const [availablePlans, setAvailablePlans] = useState<SubscriptionPlanItem[]>(DEFAULT_PLANS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // Upgrade Modal
   const [modalOpen, setModalOpen] = useState(false);
-  const [targetPlan, setTargetPlan] = useState<'professional' | 'enterprise'>('professional');
+  const [targetPlan, setTargetPlan] = useState<string>('professional');
   const [contactPhone, setContactPhone] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -39,8 +47,24 @@ export default function SubscriptionSection() {
     try {
       setLoading(true);
       setError(null);
-      const res = await tenantApi.getSubscription();
-      setData(res);
+      const [subRes, plansRes] = await Promise.all([
+        tenantApi.getSubscription(),
+        tenantApi.getPlans().catch((err) => {
+          console.warn('Could not load dynamic plans, using defaults:', err);
+          return DEFAULT_PLANS;
+        }),
+      ]);
+      setData(subRes);
+      if (plansRes && plansRes.length > 0) {
+        setAvailablePlans(plansRes);
+        // Default target plan to next tier up
+        const nextPlan = plansRes.find(p => p.price_monthly > (subRes.price_monthly || 0));
+        if (nextPlan) {
+          setTargetPlan(nextPlan.code);
+        } else if (plansRes.length > 1) {
+          setTargetPlan(plansRes[1].code);
+        }
+      }
     } catch (err: any) {
       console.error('Failed to load subscription details:', err);
       setError(err?.message || 'Could not retrieve subscription overview.');
@@ -378,34 +402,41 @@ export default function SubscriptionSection() {
               <form onSubmit={handleUpgradeSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-[var(--text-secondary)] mb-2">Select Target Plan</label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setTargetPlan('professional')}
-                      className={`p-3.5 rounded-2xl border text-left cursor-pointer transition-all ${
-                        targetPlan === 'professional'
-                          ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 ring-1 ring-[var(--brand-primary)]'
-                          : 'border-[var(--border-strong)] bg-[var(--bg-card)]'
-                      }`}
-                    >
-                      <span className="block text-xs font-black text-[var(--text-primary)]">Professional</span>
-                      <span className="block text-[11px] text-[var(--text-secondary)] mt-0.5">₹4,999 / mo</span>
-                      <span className="block text-[10px] text-[var(--brand-primary)] font-bold mt-2">5,000 shipments, 25 staff</span>
-                    </button>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {availablePlans.map((plan) => {
+                      const isCurrent = (data?.plan_code?.toLowerCase() === plan.code.toLowerCase()) ||
+                                        (data?.plan_id === plan.id);
+                      const isSelected = targetPlan === plan.code;
 
-                    <button
-                      type="button"
-                      onClick={() => setTargetPlan('enterprise')}
-                      className={`p-3.5 rounded-2xl border text-left cursor-pointer transition-all ${
-                        targetPlan === 'enterprise'
-                          ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 ring-1 ring-[var(--brand-primary)]'
-                          : 'border-[var(--border-strong)] bg-[var(--bg-card)]'
-                      }`}
-                    >
-                      <span className="block text-xs font-black text-[var(--text-primary)]">Enterprise</span>
-                      <span className="block text-[11px] text-[var(--text-secondary)] mt-0.5">₹14,999 / mo</span>
-                      <span className="block text-[10px] text-[var(--brand-primary)] font-bold mt-2">Unlimited volume, custom API</span>
-                    </button>
+                      return (
+                        <button
+                          key={plan.id}
+                          type="button"
+                          disabled={isCurrent}
+                          onClick={() => setTargetPlan(plan.code)}
+                          className={`p-3 rounded-xl border text-left transition-all ${
+                            isCurrent
+                              ? 'opacity-60 bg-[var(--bg-surface)] border-[var(--border-subtle)] cursor-not-allowed'
+                              : isSelected
+                              ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 ring-1 ring-[var(--brand-primary)] cursor-pointer'
+                              : 'border-[var(--border-strong)] bg-[var(--bg-card)] hover:border-[var(--text-secondary)] cursor-pointer'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="block text-xs font-black text-[var(--text-primary)]">{plan.name}</span>
+                            {isCurrent && (
+                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[var(--brand-primary)]/20 text-[var(--brand-primary)]">Current</span>
+                            )}
+                          </div>
+                          <span className="block text-[11px] text-[var(--text-secondary)] mt-0.5 font-semibold">
+                            ₹{Math.round(plan.price_monthly).toLocaleString('en-IN')} / mo
+                          </span>
+                          <span className="block text-[10px] text-[var(--brand-primary)] font-bold mt-1.5">
+                            {plan.max_shipments_per_month.toLocaleString('en-IN')} shipments, {plan.max_users} staff
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
