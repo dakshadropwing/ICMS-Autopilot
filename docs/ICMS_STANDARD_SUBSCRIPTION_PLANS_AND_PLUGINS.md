@@ -1,6 +1,6 @@
-# ICMS Standard: SaaS Subscription Plans, Modular Plugins & Mobile Architecture
+# ICMS Standard: SaaS Subscription Plans, Modular Plugins & Tenant Onboarding
 
-**Document Reference:** `ICMS-DOC-2026-SUB-V1`  
+**Document Reference:** `ICMS-DOC-2026-SUB-V2`  
 **Edition:** ICMS Standard (Pure Deterministic Enterprise Logistics ERP — Zero-AI Baseline)  
 **System Architecture:** Multi-Tenant PostgreSQL Row-Level Security (RLS) with Fail-Closed Feature Entitlements  
 **Published Date:** November 1, 2026  
@@ -22,13 +22,140 @@ ICMS Standard is built with **zero dependencies on artificial intelligence (AI) 
 
 ---
 
-## 2. Core SaaS Subscription Plans Matrix
+## 2. Comprehensive 6-Step Tenant Onboarding Lifecycle
 
-ICMS Standard features four distinct subscription tiers designed to support courier businesses from regional startups to multinational 3PL enterprises.
+### 2.1. Visual Representation: Automated Onboarding Pipeline
+
+```mermaid
+flowchart TD
+    subgraph Step1["Step 1: Workspace Provisioning"]
+        A1["Tenant Signup Form"] --> A2["Generate UUID & Slug"]
+        A2 --> A3["Provision PostgreSQL RLS Boundary"]
+        A3 --> A4["Default Plan Quotas Applied"]
+    end
+
+    subgraph Step2["Step 2: Legal & Tax Setup"]
+        B1["Input GSTIN / VAT / Tax ID"] --> B2["Verify IEC Import/Export Code"]
+        B2 --> B3["S3 KYC Document Vault (PAN/Docs)"]
+    end
+
+    subgraph Step3["Step 3: Hubs & Postal Coverage"]
+        C1["Define Origin & Gateway Hubs"] --> C2["Map Last-Mile Delivery Stations"]
+        C2 --> C3["Import Pincode & RAS Coverage Matrix"]
+    end
+
+    subgraph Step4["Step 4: Rate Cards & Carrier UCL"]
+        D1["Set Volumetric Divisor (L*W*H/5000)"] --> D2["Define Weight Breaks & Zone Slabs"]
+        D2 --> D3["Configure Carrier Credentials (DHL, FedEx, UPS)"]
+    end
+
+    subgraph Step5["Step 5: Staff Provisioning & RBAC"]
+        E1["SuperAdmin / Owner Profile"] --> E2["Hub Operations Managers"]
+        E2 --> E3["Field Riders (Mobile Run-Sheet)"]
+        E3 --> E4["Billing & Support Agents"]
+    end
+
+    subgraph Step6["Step 6: Edge Domain & White-Label"]
+        F1["CNAME: portal.courier.com"] --> F2["Caddy On-Demand Auto TLS"]
+        F2 --> F3["Branded Portal & Vector Labels"]
+    end
+
+    Step1 --> Step2
+    Step2 --> Step3
+    Step3 --> Step4
+    Step4 --> Step5
+    Step5 --> Step6
+```
+
+### 2.2. Detailed Stage Breakdown
+
+#### Step 1: Workspace Provisioning & Security Isolation
+* **Tenant Profile Initialization**: Generates a cryptographic UUID and unique slug (e.g., `skyline-express`).
+* **PostgreSQL Row-Level Security (RLS)**: Enforces physical database partition isolation via:
+  ```sql
+  SET LOCAL app.current_tenant_id = 'tenant-uuid';
+  ```
+  Guarantees that no tenant can read, modify, or leak another tenant's records, even in the event of an application-level SQL flaw.
+* **Ingress Route**: Automatically provisions a default tenant subdomain (e.g., `skyline.uniex.in`).
+
+#### Step 2: Legal Entity, Regulatory Compliance & Tax Setup
+* **Tax Identification**: Validates GSTIN (India), VAT/TRN (Middle East / EU), or Federal EIN, enabling automated split GST calculation (CGST, SGST, IGST) on domestic bookings.
+* **Import/Export Code (IEC)**: Mandatory verification for international cross-border customs declarations and commercial invoices.
+* **Encrypted KYC Repository**: Dedicated Amazon S3 private storage bucket with pre-signed upload URLs for company incorporation certificates, PAN cards, and customs broker credentials.
+
+#### Step 3: Logistics Hubs, Sorting Topology & Postal Coverage
+* **Gateway Hubs**: Primary facilities where consignments are collected, dimensioned, screened, and sealed into Master Bags.
+* **Delivery Stations**: Last-mile local branches managing rider run-sheets, Cash-on-Delivery (COD) reconciliation, and doorstep handovers.
+* **Coverage Matrix Engine**: Ingests serviceable postal codes, remote area surcharge (RAS) zones, and COD delivery pin-code boundaries.
+
+#### Step 4: Universal Carrier Lane (UCL) & Rate Card Engine
+* **Volumetric Divisor Rules**: Configured per freight type ($5000\,\text{cm}^3/\text{kg}$ for international air express; $4000\,\text{cm}^3/\text{kg}$ for domestic surface).
+* **Zone & Weight Break Matrices**: Origin-destination rate matrices (Zone A through Zone H) with non-linear weight break tiers ($0.5\,\text{kg}$, $1.0\,\text{kg}$, $5.0\,\text{kg}$, $>50\,\text{kg}$).
+* **Dynamic Surcharges**: Percentage-based fuel index and emergency security surcharges automatically calculated on base freight.
+* **Carrier Gateway Connectivity**: Encrypted credential storage for integrated aggregators and carriers (DHL XML-PI, FedEx Web Services, Aramex).
+
+#### Step 5: Multi-Tenant RBAC & Staff Provisioning
+* **SuperAdmin / Organization Owner**: Full platform control, billing management, and audit logs.
+* **Hub Operations Manager**: Bagging, dispatch manifesting, scale weight verification, and transit tracking.
+* **Field Pickup & Delivery Executive (Rider)**: Restricted to mobile run-sheet, contactless e-POD, and doorstep Cash OTP collection.
+* **Commercial Billing Officer**: Corporate credit limits, consolidated B2B billing, and tax reports.
+* **Support Agent**: Read-only tracking lookup and ticket management.
+
+#### Step 6: Edge Routing & Custom White-Label Domain
+* **DNS Ingress**: The tenant points a CNAME (e.g., `portal.expresscourier.com`) to the ICMS edge cluster.
+* **Automatic TLS**: Caddy edge proxy automatically issues and auto-renews Let's Encrypt / ZeroSSL TLS certificates on-the-fly.
+* **Brand Customization**: Custom primary brand palette, company logo, branded customer email templates, and watermark elimination on 4×6 Airway Bills.
+
+---
+
+## 3. SaaS Subscription Plans & Monetization Matrix
+
+### 3.1. Visual Representation: Subscription & Feature Hierarchy
+
+```mermaid
+flowchart TD
+    subgraph CoreTiers["Core SaaS Subscription Tiers"]
+        T1["Starter Plan (₹2,999/mo)<br>500 Shipments • 5 Users • 1 Hub"]
+        T2["Professional Plan (₹7,999/mo)<br>5,000 Shipments • 25 Users • 5 Hubs"]
+        T3["Enterprise Plan (₹19,999/mo)<br>50,000 Shipments • 200 Users • Unlimited Hubs"]
+        T4["Custom Hyper-Scale (Quote)<br>Unlimited Shipments • Dedicated VPC"]
+    end
+
+    subgraph NativeMobile["Native Flutter Applications Suite"]
+        M1["Customer Mobile App<br>(Web / Flutter Native)"]
+        M2["Field Delivery Executive App<br>(Offline SQLite Run-Sheet)"]
+    end
+
+    subgraph ModularPlugins["Standalone Software Plugins (Catalog)"]
+        P1["MOD-HUB: Advanced Hub Sortation (₹1,999/mo)"]
+        P2["MOD-CRM: Corporate B2B Ledger (₹2,499/mo)"]
+        P3["MOD-NOTIF: WhatsApp & SMS API (₹1,499/mo)"]
+        P4["MOD-LABEL: White-Label Edge Domain (₹2,999/mo)"]
+        P5["MOD-PRINT: Direct Thermal ZPL (₹999/mo)"]
+        P6["MOD-FIN: Branch COD Reconciliation (₹1,999/mo)"]
+        P7["MOD-API: Developer REST API (₹3,499/mo)"]
+    end
+
+    subgraph CapacityGuard["Metered Capacity & Overage"]
+        O1["Normal (<80% Usage)"]
+        O2["Warning (80%-99% Usage)"]
+        O3["Overage Active (>=100% Usage)<br>Non-Blocking Micro-Surcharge"]
+    end
+
+    T1 --> M1
+    T2 --> M1 & M2
+    T3 --> M1 & M2 & ModularPlugins
+    T4 --> M1 & M2 & ModularPlugins
+    CoreTiers --> CapacityGuard
+```
+
+---
+
+### 3.2. Detailed Subscription Plans Matrix
 
 | Commercial & Technical Attribute | **Starter Plan** | **Professional (Growth)** | **Enterprise Plan** | **Custom / Hyper-Scale** |
 | :--- | :---: | :---: | :---: | :---: |
-| **Plan Code (`code`)** | `starter` | `growth` / `professional` | `enterprise` | `custom` |
+| **Plan Identifier (`code`)** | `starter` | `growth` / `professional` | `enterprise` | `custom` |
 | **Monthly Pricing (INR)** | **₹2,999 / mo** | **₹7,999 / mo** | **₹19,999 / mo** | **Custom Quote** |
 | **Annual Pricing (-15% Discount)** | **₹30,590 / yr** | **₹81,590 / yr** | **₹2,03,990 / yr** | **Custom Contract** |
 | **Target Logistics Operator** | Boutique single-hub couriers & city startups | Multi-branch regional logistics operators | National / multi-country cross-border networks | Hyper-scale 3PLs & carrier aggregators |
@@ -46,9 +173,9 @@ ICMS Standard features four distinct subscription tiers designed to support cour
 
 ---
 
-## 3. Tier-by-Tier In-Depth Specification
+### 3.3. Tier-by-Tier In-Depth Specification
 
-### 3.1. Starter Plan (`starter` — ₹2,999 / mo)
+#### Starter Plan (`starter` — ₹2,999 / mo)
 * **Target Audience**: Single-branch express couriers, airport cargo booking desks, and local parcel delivery startups.
 * **Core Functionality**:
   * Single-branch counter booking with automatic volumetric weight computation.
@@ -58,7 +185,7 @@ ICMS Standard features four distinct subscription tiers designed to support cour
   * GST-compliant tax invoicing and customer receipt PDF downloads.
 * **Constraints**: Capped at 1 hub station, 5 staff users, and 500 shipments/mo. Custom white-label domains and direct raw thermal ZPL streaming require add-ons or plan upgrade.
 
-### 3.2. Professional / Growth Plan (`growth` — ₹7,999 / mo)
+#### Professional / Growth Plan (`growth` — ₹7,999 / mo)
 * **Target Audience**: Expanding courier enterprises managing multiple pickup hubs, delivery dispatch stations, and corporate clients.
 * **Core Functionality**:
   * **Multi-Branch Topology**: Up to 5 sorting hubs and last-mile delivery centers with localized run-sheet generation.
@@ -68,7 +195,7 @@ ICMS Standard features four distinct subscription tiers designed to support cour
   * **Cash & COD Ledger**: Cash-on-pickup and cash-on-delivery tracking with daily cashier reconciliation.
 * **Constraints**: Capped at 5 hubs, 25 staff seats, and 5,000 shipments/mo.
 
-### 3.3. Enterprise Plan (`enterprise` — ₹19,999 / mo)
+#### Enterprise Plan (`enterprise` — ₹19,999 / mo)
 * **Target Audience**: High-volume national courier operations, cross-border freight consolidators, and master franchise logistics providers.
 * **Core Functionality**:
   * **Unlimited Topological Scope**: Unlimited sorting hubs, transit gateways, and delivery branches across multiple states and countries.
@@ -78,7 +205,7 @@ ICMS Standard features four distinct subscription tiers designed to support cour
   * **Developer Webhooks & API**: Full REST API keys, granular RBAC token scopes, and HMAC SHA-256 outbound webhook streaming.
   * **Dedicated Support**: 24/7 uptime SLA (99.9%) and 30-minute response time with a named technical account manager.
 
-### 3.4. Custom / Hyper-Scale Tier (Custom Contract)
+#### Custom / Hyper-Scale Tier (Custom Contract)
 * **Target Audience**: Multinational 3PL networks, postal services, and high-frequency e-commerce marketplaces handling $>100,000$ shipments monthly.
 * **Enterprise Features**: Dedicated multi-region AWS VPC cluster, custom carrier integrations, custom thermal label sizing (e.g., 6×8 inch customs declarations), bespoke ERP integration (SAP, Oracle NetSuite), and 99.99% dedicated SLA.
 
@@ -125,15 +252,15 @@ ICMS Standard enforces a **graceful non-blocking capacity model**: customer book
 
 Tenants can customize their software stack by toggling modular add-on plugins directly from the Admin Portal (`/plugins`):
 
-| Plugin Key | Module Code | Monthly Price | Core Functional Capabilities | Technical Endpoints |
-| :--- | :--- | :---: | :--- | :--- |
-| `hub_sortation` | **MOD-HUB** | **₹1,999 / mo** | Barcode-based Master AWB (MAWB) bagging, cage tracking, and $>1.5\%$ scale weight discrepancy alarms. | `POST /api/hubs/{id}/bags`<br>`GET /api/hubs/{id}/manifests` |
-| `crm` | **MOD-CRM** | **₹2,499 / mo** | Corporate B2B credit contracts, dynamic credit caps, balance lockout guards, and consolidated monthly GST invoices. | `GET /api/crm/ledger`<br>`POST /api/crm/corporate-invoices` |
-| `whatsapp_api` | **MOD-NOTIF** | **₹1,499 / mo** | Meta WhatsApp Cloud API and 2Factor SMS gateway for OTP dispatch, doorstep PIN verification, and real-time transit alerts. | `POST /api/notifications/whatsapp`<br>`POST /api/auth/phone/otp/send` |
-| `custom_branding` | **MOD-LABEL** | **₹2,999 / mo** | Automated Caddy On-Demand TLS edge proxy, custom CNAME mapping, branded transactional email SMTP, and watermark elimination. | `POST /api/tenant/domain/verify`<br>`PATCH /api/tenant/branding` |
-| `direct_thermal` | **MOD-PRINT** | **₹999 / mo** | Direct 4×6 inch ZPL II / EPL barcode code streaming for industrial Zebra, TSC, and Citizen label printers. | `GET /api/shipments/{id}/thermal-zpl`<br>`POST /api/shipments/batch-labels` |
-| `branch_cod_reconciliation` | **MOD-FIN** | **₹1,999 / mo** | Multi-branch cashier ledger, rider cash-in-hand tracking, cash handover OTP validation, and daily deposit reconciliation. | `GET /api/cash/my-transactions`<br>`POST /api/cash/handover` |
-| `developer_webhooks` | **MOD-API** | **₹3,499 / mo** | Programmatic REST API keys, granular role tokens, and HMAC SHA-256 webhook event streaming for e-commerce stores. | `POST /api/developer/keys`<br>`POST /api/developer/webhooks` |
+| Module Code | Plugin Key | Monthly Fee | Primary Functional Capabilities | Key API Endpoint |
+| :---: | :--- | :---: | :--- | :--- |
+| **MOD-HUB** | `hub_sortation` | **₹1,999 / mo** | Barcode Master AWB (MAWB) bagging, cage tracking, and $>1.5\%$ scale weight discrepancy audit alarm. | `POST /api/hubs/{id}/bags`<br>`GET /api/hubs/{id}/manifests` |
+| **MOD-CRM** | `crm` | **₹2,499 / mo** | Corporate B2B credit contracts, dynamic credit caps, balance lockout guards, and consolidated monthly GST invoices. | `GET /api/crm/ledger`<br>`POST /api/crm/corporate-invoices` |
+| **MOD-NOTIF** | `whatsapp_api` | **₹1,499 / mo** | Meta WhatsApp Cloud API and 2Factor SMS gateway for OTP dispatch, doorstep PIN verification, and transit alerts. | `POST /api/notifications/whatsapp`<br>`POST /api/auth/phone/otp/send` |
+| **MOD-LABEL** | `custom_branding` | **₹2,999 / mo** | Automated Caddy On-Demand TLS edge proxy, custom CNAME mapping, branded email SMTP, and watermark elimination. | `POST /api/tenant/domain/verify`<br>`PATCH /api/tenant/branding` |
+| **MOD-PRINT** | `direct_thermal` | **₹999 / mo** | Direct 4×6 inch ZPL II / EPL barcode code streaming for industrial Zebra, TSC, and Citizen label printers. | `GET /api/shipments/{id}/thermal-zpl`<br>`POST /api/shipments/batch-labels` |
+| **MOD-FIN** | `branch_cod_reconciliation` | **₹1,999 / mo** | Multi-branch cashier ledger, rider cash-in-hand tracking, cash handover OTP validation, and daily deposit reconciliation. | `GET /api/cash/my-transactions`<br>`POST /api/cash/handover` |
+| **MOD-API** | `developer_webhooks` | **₹3,499 / mo** | Programmatic REST API keys, granular role tokens, and HMAC SHA-256 webhook event streaming for e-commerce platforms. | `POST /api/developer/keys`<br>`POST /api/developer/webhooks` |
 
 ---
 
