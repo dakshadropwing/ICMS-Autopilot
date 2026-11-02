@@ -37,22 +37,20 @@ export default function Footer() {
   const companyName =
     config?.branding?.white_label_portal_name ||
     config?.company_name ||
-    'International Courier & Freight Services';
+    'Shippy Soft';
   const contactEmail = config?.email ?? null;
   const contactPhone = config?.phone ?? null;
 
   return (
-    <footer className="mt-auto border-t border-[#17451E] bg-[#0F2B13] text-emerald-100/70 print:hidden">
+    <footer className="mt-auto border-t border-blue-900/60 bg-[#0B192C] text-slate-300 print:hidden">
       <div className="mx-auto max-w-7xl px-6 pb-8 pt-16 lg:px-8">
         <div className="mb-12 grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">
             <div className="mb-4">
               <Logo size="md" variant="light" />
             </div>
-            {/* Was text-gray-500, which sat at roughly 2:1 against this dark
-                green. Raised to the footer's own text colour. */}
-            <p className="max-w-xs text-sm leading-relaxed text-emerald-100/70" suppressHydrationWarning>
-              {companyName}. Trusted since 2006 for reliable international shipping from India.
+            <p className="max-w-xs text-sm leading-relaxed text-slate-300" suppressHydrationWarning>
+              {companyName}. Next-generation intelligent international shipping and automated logistics.
             </p>
 
             {(contactEmail || contactPhone) && (

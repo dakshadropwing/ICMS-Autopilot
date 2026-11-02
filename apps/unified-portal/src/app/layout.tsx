@@ -54,14 +54,14 @@ export async function generateMetadata(): Promise<Metadata> {
   } catch (error) {}
 
   return {
-    title: "Express — International Courier & Freight",
-    description: "Ship worldwide from India with real-time rates, live tracking, and door-to-door pickup.",
-    keywords: "international courier, shipping from India, parcel tracking",
+    title: "Shippy Soft — Global Express & Logistics Management",
+    description: "Ship worldwide with real-time rates, live tracking, and door-to-door automated pickup with Shippy Soft.",
+    keywords: "shippy soft, international courier, parcel tracking, express logistics",
     manifest: "/manifest.json",
     appleWebApp: {
       capable: true,
       statusBarStyle: "default",
-      title: "Courier",
+      title: "Shippy Soft",
     },
     other: {
       "mobile-web-app-capable": "yes",
@@ -77,7 +77,7 @@ export default function RootLayout({
   return (
     <html lang="en" data-theme="light" data-scroll-behavior="smooth" className={`${outfit.variable}`}>
       <head>
-        <meta name="theme-color" content="#1F7A3D" />
+        <meta name="theme-color" content="#2563EB" />
       </head>
       <body
         className="bg-[var(--bg-page)] text-[var(--text-primary)] antialiased font-normal text-base min-h-screen"

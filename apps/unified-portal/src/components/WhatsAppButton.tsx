@@ -19,7 +19,7 @@ export function WhatsAppIcon({ size = 20, className = '' }: { size?: number; cla
 
 export default function WhatsAppButton({ message }: { message?: string }) {
   const { config } = useTenantConfig();
-  const companyName = config?.branding?.white_label_portal_name || config?.company_name || 'UniEx';
+  const companyName = config?.branding?.white_label_portal_name || config?.company_name || 'Shippy Soft';
   const phone = config?.phone?.replace(/\D/g, '') || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '919600879666';
 
   const defaultMessage = `Hi ${companyName}! I'd like to enquire about shipping.`;

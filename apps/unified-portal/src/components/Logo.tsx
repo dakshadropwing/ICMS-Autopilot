@@ -25,7 +25,7 @@ export default function Logo({
   className = '',
 }: LogoProps) {
   const { config } = useTenantConfig();
-  const displayName = config?.branding?.white_label_portal_name || config?.company_name || 'UniEx Courier';
+  const displayName = config?.branding?.white_label_portal_name || config?.company_name || 'Shippy Soft';
 
   // White-label tenant uploaded logo always takes precedence
   if (config?.branding?.logo_url) {
@@ -46,20 +46,20 @@ export default function Logo({
     <div
       className={`inline-flex items-center gap-2.5 select-none ${className}`}
       style={{ height: h }}
-      aria-label="UniEx Courier — International Express & Cargo"
+      aria-label="Shippy Soft — Smart International Express & Logistics"
     >
-      {/* High-Resolution Dynamic Express Emblem Icon */}
+      {/* Dynamic Emblem Icon in Blue with Yellow Speed Chevron */}
       <div
         className="relative flex shrink-0 items-center justify-center rounded-xl overflow-hidden shadow-xs"
         style={{
           width: icon,
           height: icon,
           background: isLight
-            ? 'linear-gradient(135deg, #22C55E 0%, #15803D 100%)'
-            : 'linear-gradient(135deg, #2C6E35 0%, #166534 100%)',
+            ? 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)'
+            : 'linear-gradient(135deg, #2563EB 0%, #1E40AF 100%)',
           boxShadow: isLight
-            ? '0 2px 8px rgba(34, 197, 94, 0.35)'
-            : '0 2px 6px rgba(44, 110, 53, 0.25)',
+            ? '0 2px 8px rgba(37, 99, 235, 0.35)'
+            : '0 2px 6px rgba(30, 64, 175, 0.25)',
         }}
         aria-hidden="true"
       >
@@ -94,41 +94,41 @@ export default function Logo({
             strokeWidth="2"
             strokeLinecap="round"
           />
-          {/* Speed chevron arrow in gold accent */}
+          {/* Speed chevron arrow in vibrant yellow accent */}
           <path
             d="M11 19L16 16L21 19"
-            stroke="#FDE047"
-            strokeWidth="2.2"
+            stroke="#FACC15"
+            strokeWidth="2.4"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         </svg>
       </div>
 
-      {/* Corporate Brand Typography */}
+      {/* Corporate Brand Typography: Shippy Soft in Blue & Yellow */}
       <div className="flex flex-col justify-center text-left">
         <div className="flex items-baseline gap-1 leading-none">
           <span
-            className={`font-extrabold tracking-tight font-sans ${titleSize} ${
-              isLight ? 'text-white' : 'text-slate-900'
+            className={`font-black tracking-tight font-sans ${titleSize} ${
+              isLight ? 'text-white' : 'text-blue-600'
             }`}
           >
-            UniEx
+            Shippy
           </span>
           <span
-            className={`font-bold tracking-tight font-sans ${titleSize} ${
-              isLight ? 'text-emerald-400' : 'text-emerald-700'
+            className={`font-black tracking-tight font-sans ${titleSize} ${
+              isLight ? 'text-yellow-400' : 'text-amber-500'
             }`}
           >
-            Courier
+            Soft
           </span>
         </div>
         <span
           className={`font-bold tracking-widest uppercase font-sans mt-0.5 leading-tight ${subSize} ${
-            isLight ? 'text-emerald-200/80' : 'text-slate-500'
+            isLight ? 'text-blue-200/80' : 'text-slate-500'
           }`}
         >
-          International Express
+          Smart Express & Logistics
         </span>
       </div>
     </div>

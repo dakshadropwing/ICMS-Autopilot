@@ -71,47 +71,39 @@
   --color-canvas: var(--bg-page);
 }
 
-/* ── Design tokens ───────────────────────────────────────────────────────── */
+/* ── Design tokens: Shippy Soft (Blue & Yellow) ─────────────────────────── */
 :root {
   color-scheme: light;
 
-  /* Brand. These are the values the portal actually renders. */
-  --brand-primary:      #2C6E35;   /* primary green */
-  --brand-dark:         #1A4A22;   /* hover / pressed */
-  --brand-light:        #EAF5EB;   /* tint background */
-  --brand-tint-border:  #C6E6C9;   /* tint edge */
+  /* Brand: Royal Blue Primary & Energetic Yellow Accent */
+  --brand-primary:      #2563EB;   /* vibrant royal blue */
+  --brand-dark:         #1D4ED8;   /* deep blue for hover / pressed */
+  --brand-light:        #EFF6FF;   /* clean ice blue tint background */
+  --brand-tint-border:  #BFDBFE;   /* subtle blue tint edge */
+  --brand-accent:       #FACC15;   /* vibrant golden yellow */
+  --brand-yellow:       #FACC15;   /* vibrant golden yellow */
+  --brand-yellow-dark:  #EAB308;   /* warm gold yellow */
 
   /* Tenant Branding (set by TenantConfigContext, fallback to default brand colors) */
-  --brand-blue:         #2C6E35;   /* primary button color */
-  --brand-blue-dark:    #1A4A22;   /* button hover/active state */
-  --brand-blue-text:    #ffffff;   /* button text color (auto-adjusted for contrast) */
+  --brand-blue:         #2563EB;   /* primary button color */
+  --brand-blue-dark:    #1D4ED8;   /* button hover/active state */
+  --brand-blue-text:    #ffffff;   /* button text color */
 
-  /* Surface.
-     --bg-page was #EAF5EB — the identical value to --brand-light, so the
-     page canvas was carrying the full-strength brand tint and every white
-     card sat on saturated mint. The tint now reads as a whisper of green
-     rather than a wash, which is what lets the brand green register as an
-     accent instead of the ambient colour of the whole page.
-     --bg-alt is the alternating section ground; the home page previously
-     hardcoded #F4F9F5 in five places. */
-  --bg-page:            #F8FBF8;
-  --bg-alt:             #F2F7F3;
-  --bg-secondary:       #F9FBF9;
+  /* Surface */
+  --bg-page:            #F8FAFC;
+  --bg-alt:             #F1F5F9;
+  --bg-secondary:       #F8FAFC;
   --bg-card:            #FFFFFF;
 
   /* Text */
-  --text-primary:       #0F1410;
-  --text-secondary:     #353B36;
-  --text-muted:         #636D64;
+  --text-primary:       #0F172A;
+  --text-secondary:     #334155;
+  --text-muted:         #64748B;
 
-  /* Border.
-     The old hairline (#CBD2CB) was dark enough to read as a drawn line and
-     made every card look boxed-in. Hairlines are now light enough to imply
-     an edge and let the shadow do the separating; --border-strong is kept
-     near the old weight for the cases that genuinely need a visible rule. */
-  --border-default:     #E3EAE4;
-  --border-strong:      #C7D1C8;
-  --border-soft:        #EEF3EF;
+  /* Border */
+  --border-default:     #E2E8F0;
+  --border-strong:      #CBD5E1;
+  --border-soft:        #F1F5F9;
 
   /* Status. Paired surface and text, each pair clearing 4.5:1.
      Single-hue by design: the lifecycle now reads as one green ramp that
