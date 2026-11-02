@@ -59,6 +59,8 @@
   --color-brand-secondary: var(--brand-dark);
   --color-brand-dark: var(--brand-dark);
   --color-brand-light: var(--brand-light);
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-yellow: var(--brand-yellow);
 
   --color-neutral-slate: #64748b;
   --color-ink: var(--text-primary);
@@ -83,6 +85,8 @@
   --brand-accent:       #FACC15;   /* vibrant golden yellow */
   --brand-yellow:       #FACC15;   /* vibrant golden yellow */
   --brand-yellow-dark:  #EAB308;   /* warm gold yellow */
+  --brand-surface-dark: #081830;   /* deep navy surface for header strip / ticker */
+  --brand-surface-darker:#040C18;  /* midnight background */
 
   /* Tenant Branding (set by TenantConfigContext, fallback to default brand colors) */
   --brand-blue:         #2563EB;   /* primary button color */

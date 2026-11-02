@@ -26,9 +26,9 @@ export default function WalletChip({ className = '' }: { className?: string }) {
   return (
     <Link
       href="/dashboard/wallet"
-      className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 font-medium text-xs sm:text-sm hover:bg-emerald-100 shadow-2xs transition-all ${className}`}
+      className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-blue-200 bg-blue-50 text-blue-900 font-medium text-xs sm:text-sm hover:bg-blue-100 shadow-2xs transition-all ${className}`}
     >
-      <Wallet size={15} className="text-emerald-700" />
+      <Wallet size={15} className="text-blue-700" />
       <span>Wallet</span>
       <span className="font-bold tabular-nums">₹{balance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
     </Link>

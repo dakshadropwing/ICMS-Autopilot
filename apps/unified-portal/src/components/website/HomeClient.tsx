@@ -673,7 +673,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       <WhatsAppButton />
 
       {/* ── CONTINUOUS MARQUEE TICKER TAPE BANNER ──────────────────────── */}
-      <div className="w-full bg-[#0B230F] text-emerald-300 text-xs font-medium py-2 border-b border-emerald-900/80 shadow-inner overflow-hidden select-none">
+      <div className="w-full bg-[var(--brand-surface-dark,#081830)] text-yellow-400 text-xs font-medium py-2 border-b border-blue-900/80 shadow-inner overflow-hidden select-none">
         <style>{`
           @keyframes ticker-scroll {
             0% { transform: translate3d(0, 0, 0); }
@@ -694,18 +694,18 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             {tickerList.map((item, idx) => {
               const ItemIcon = item.Icon || Plane;
               return (
-                <div key={idx} className="flex items-center gap-2.5 text-emerald-100 font-normal">
-                  <ItemIcon size={14} className="text-emerald-400 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <div key={idx} className="flex items-center gap-2.5 text-blue-100 font-normal">
+                  <ItemIcon size={14} className="text-yellow-400 shrink-0" strokeWidth={2} aria-hidden="true" />
                   <span className="text-[11px] sm:text-xs tracking-wide">{item.text}</span>
                   {item.promo && (
                     <Link
                       href={item.href || `/book?promo=${item.promo}`}
-                      className="ml-1 inline-flex items-center gap-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30 transition-colors"
+                      className="ml-1 inline-flex items-center gap-1 rounded bg-yellow-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-yellow-300 border border-yellow-400/40 hover:bg-yellow-400/30 transition-colors"
                     >
                       Apply {item.promo} →
                     </Link>
                   )}
-                  <span className="text-emerald-700 ml-4 font-black text-xs select-none" aria-hidden="true">•</span>
+                  <span className="text-blue-500 ml-4 font-black text-xs select-none" aria-hidden="true">•</span>
                 </div>
               );
             })}
@@ -714,18 +714,18 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             {tickerList.map((item, idx) => {
               const ItemIcon = item.Icon || Plane;
               return (
-                <div key={`dup-${idx}`} className="flex items-center gap-2.5 text-emerald-100 font-normal">
-                  <ItemIcon size={14} className="text-emerald-400 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <div key={`dup-${idx}`} className="flex items-center gap-2.5 text-blue-100 font-normal">
+                  <ItemIcon size={14} className="text-yellow-400 shrink-0" strokeWidth={2} aria-hidden="true" />
                   <span className="text-[11px] sm:text-xs tracking-wide">{item.text}</span>
                   {item.promo && (
                     <Link
                       href={item.href || `/book?promo=${item.promo}`}
-                      className="ml-1 inline-flex items-center gap-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30 transition-colors"
+                      className="ml-1 inline-flex items-center gap-1 rounded bg-yellow-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-yellow-300 border border-yellow-400/40 hover:bg-yellow-400/30 transition-colors"
                     >
                       Apply {item.promo} →
                     </Link>
                   )}
-                  <span className="text-emerald-700 ml-4 font-black text-xs select-none" aria-hidden="true">•</span>
+                  <span className="text-blue-500 ml-4 font-black text-xs select-none" aria-hidden="true">•</span>
                 </div>
               );
             })}
@@ -798,7 +798,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
               <motion.p 
                 variants={staggerItem}
-                className="text-emerald-100/90 text-base sm:text-lg max-w-xl leading-relaxed mb-8 font-normal"
+                className="text-blue-100/90 text-base sm:text-lg max-w-xl leading-relaxed mb-8 font-normal"
               >
                 {heroData?.subtitle || "Compare live rates from DHL Express, FedEx South WH, UPS Saver, Aramex, and Atlantic Economy. Free doorstep pickup & vacuum packaging included."}
               </motion.p>
@@ -810,10 +810,10 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 </label>
                 <form
                   onSubmit={handleTrack}
-                  className="flex items-center rounded-2xl p-1.5 sm:p-2 max-w-lg transition-all border-2 border-emerald-400/40 bg-white/10 backdrop-blur-xl focus-within:border-emerald-400/70 focus-within:bg-white/15 focus-within:ring-2 focus-within:ring-emerald-400/50"
+                  className="flex items-center rounded-2xl p-1.5 sm:p-2 max-w-lg transition-all border-2 border-blue-400/40 bg-white/10 backdrop-blur-xl focus-within:border-yellow-400/80 focus-within:bg-white/15 focus-within:ring-2 focus-within:ring-yellow-400/50"
                   style={{ boxShadow: '0 4px 24px -4px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.15)' }}
                 >
-                  <Search className="text-emerald-300 ml-2 sm:ml-3 mr-1 sm:mr-2 shrink-0" size={18} aria-hidden="true" />
+                  <Search className="text-yellow-400 ml-2 sm:ml-3 mr-1 sm:mr-2 shrink-0" size={18} aria-hidden="true" />
                   <input
                     id="hero-track"
                     type="text"
@@ -826,7 +826,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     autoComplete="off"
                     spellCheck={false}
                     maxLength={40}
-                    className="bg-transparent text-white placeholder-emerald-100/70 font-medium text-sm sm:text-base w-full min-w-0 flex-1 focus:outline-none px-1 sm:px-2 py-1.5"
+                    className="bg-transparent text-white placeholder-blue-100/70 font-medium text-sm sm:text-base w-full min-w-0 flex-1 focus:outline-none px-1 sm:px-2 py-1.5"
                     required
                   />
                   <button
@@ -837,7 +837,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     {trackLoading ? (
                       <Loader2 size={16} className="animate-spin" aria-hidden="true" />
                     ) : (
-                      <Search size={15} className="hidden sm:inline text-emerald-100" aria-hidden="true" />
+                      <Search size={15} className="hidden sm:inline text-yellow-300" aria-hidden="true" />
                     )}
                     <span className="hidden sm:inline">Track Shipment</span>
                     <span className="sm:hidden inline">Track</span>
@@ -878,10 +878,10 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                               <div>
                                 <div className="flex items-center gap-2 text-white font-medium text-base">
                                   <span>{s.sender_city ?? 'India'}</span>
-                                  <ChevronRight size={14} className="text-emerald-400" strokeWidth={3} />
+                                  <ChevronRight size={14} className="text-yellow-400" strokeWidth={3} />
                                   <span>{s.receiver_country}</span>
                                 </div>
-                                <p className="text-emerald-200/80 text-xs mt-0.5">to {s.receiver_name}</p>
+                                <p className="text-blue-200/80 text-xs mt-0.5">to {s.receiver_name}</p>
                               </div>
                               <span className={`text-xs font-medium px-2.5 py-1 rounded-full shrink-0 ${pill}`}>
                                 {humanStatus}
@@ -896,13 +896,13 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                                   return (
                                     <div key={i} className="flex items-center flex-1 last:flex-none">
                                       <div className={`shrink-0 w-4 h-4 rounded-full flex items-center justify-center ${
-                                        done ? 'bg-emerald-400' : cur ? 'bg-emerald-400 ring-2 ring-emerald-400/30' : 'bg-white/20'
+                                        done ? 'bg-yellow-400' : cur ? 'bg-yellow-400 ring-2 ring-yellow-400/30' : 'bg-white/20'
                                       }`}>
-                                        {done && <CheckCircle2 size={10} className="text-white" strokeWidth={3} />}
-                                        {cur && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
+                                        {done && <CheckCircle2 size={10} className="text-slate-900" strokeWidth={3} />}
+                                        {cur && <div className="w-1.5 h-1.5 bg-slate-900 rounded-full" />}
                                       </div>
                                       {i < TRACK_STEPS.length - 1 && (
-                                        <div className={`flex-1 h-px ${done ? 'bg-emerald-400' : 'bg-white/20'}`} />
+                                        <div className={`flex-1 h-px ${done ? 'bg-yellow-400' : 'bg-white/20'}`} />
                                       )}
                                     </div>
                                   );
@@ -911,7 +911,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                               <div className="flex mt-1">
                                 {TRACK_STEPS.map((step, i) => (
                                   <div key={i} className="flex-1 last:flex-none text-center">
-                                    <span className={`text-[11px] sm:text-xs font-semibold leading-none ${i === stepIdx ? 'text-emerald-300' : i < stepIdx ? 'text-white/80' : 'text-white/50'}`}>
+                                    <span className={`text-[11px] sm:text-xs font-semibold leading-none ${i === stepIdx ? 'text-yellow-400' : i < stepIdx ? 'text-white/80' : 'text-white/50'}`}>
                                       {step.label}
                                     </span>
                                   </div>
@@ -921,28 +921,28 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
 
                             {/* Details row */}
                             <div className="border-t border-white/10 px-5 py-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-                              <span className="text-xs text-emerald-200/70 font-normal">
+                              <span className="text-xs text-blue-200/70 font-normal">
                                 <span className="text-white/50">Booking </span>
-                                <span className="font-mono text-emerald-300">{s.booking_number}</span>
+                                <span className="font-mono text-yellow-400">{s.booking_number}</span>
                               </span>
                               {s.awb_number && (
-                                <span className="text-xs text-emerald-200/70 font-normal">
+                                <span className="text-xs text-blue-200/70 font-normal">
                                   <span className="text-white/50">AWB </span>
-                                  <span className="font-mono text-emerald-300">{s.awb_number}</span>
+                                  <span className="font-mono text-yellow-400">{s.awb_number}</span>
                                 </span>
                               )}
                               {s.courier_name && (
                                 <span className="text-xs text-white/60">{s.courier_name}</span>
                               )}
                               {s.estimated_days && (
-                                <span className="text-xs text-emerald-300 font-medium">ETA: {s.estimated_days}</span>
+                                <span className="text-xs text-yellow-400 font-medium">ETA: {s.estimated_days}</span>
                               )}
                             </div>
 
                             {/* Latest event */}
                             {lastEvent && (
                               <div className="border-t border-white/10 px-5 py-2.5 flex items-start gap-2">
-                                <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 shrink-0" />
+                                <div className="w-1.5 h-1.5 rounded-full bg-yellow-400 mt-1.5 shrink-0" />
                                 <div>
                                   <p className="text-xs text-white font-normal leading-snug">
                                     {lastEvent.description ?? lastEvent.status.replace(/_/g,' ')}
@@ -964,7 +964,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                               </button>
                               <Link
                                 href={`/track?q=${encodeURIComponent(s.booking_number)}`}
-                                className="text-xs font-medium text-emerald-300 hover:text-emerald-200 flex items-center gap-1 transition-colors"
+                                className="text-xs font-medium text-yellow-400 hover:text-yellow-300 flex items-center gap-1 transition-colors"
                               >
                                 Full tracking details <ChevronRight size={12} strokeWidth={3} />
                               </Link>
@@ -980,11 +980,11 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               {/* Floating Glassmorphism Badges */}
               <motion.div
                 variants={fastStagger}
-                className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-emerald-800/60 pt-6"
+                className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-blue-800/60 pt-6"
               >
                 {[
-                  { value: '18+ Yrs',  label: 'Chennai Hub since 2006', tone: 'text-emerald-300' },
-                  { value: '50,000+',  label: 'Delivered Globally',     tone: 'text-emerald-300' },
+                  { value: '18+ Yrs',  label: 'Chennai Hub since 2006', tone: 'text-yellow-400' },
+                  { value: '50,000+',  label: 'Delivered Globally',     tone: 'text-yellow-400' },
                   { value: '220+',     label: 'Active Air Routes',      tone: 'text-white' },
                 ].map(stat => (
                   <motion.div
@@ -994,7 +994,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     className="glass-dark p-3 rounded-xl cursor-default"
                   >
                     <p className={`text-xl font-medium ${stat.tone}`}>{stat.value}</p>
-                    <p className="text-[11px] text-emerald-200/80">{stat.label}</p>
+                    <p className="text-[11px] text-blue-200/80">{stat.label}</p>
                   </motion.div>
                 ))}
               </motion.div>
@@ -1445,7 +1445,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
           </motion.div>
 
           {/* Carousel Slider Card */}
-          <div className="bg-[#0A1F0D] rounded-3xl overflow-hidden shadow-2xl border border-emerald-900/60 relative">
+          <div className="bg-[var(--brand-surface-dark,#0A1A32)] rounded-3xl overflow-hidden shadow-2xl border border-blue-900/60 relative">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-0">
               
               {/* Carousel Image Display */}
@@ -1471,7 +1471,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 </AnimatePresence>
 
                 {/* Stage Tag Overlay */}
-                <div className="glass-dark-strong absolute top-5 left-5 text-emerald-200 text-xs font-medium px-3.5 py-1.5 rounded-full">
+                <div className="glass-dark-strong absolute top-5 left-5 text-blue-200 text-xs font-medium px-3.5 py-1.5 rounded-full">
                   {CAROUSEL_SLIDES[currentSlide].tag}
                 </div>
               </div>
@@ -1479,19 +1479,19 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               {/* Carousel Slide Copy & Navigation */}
               <div className="lg:col-span-5 p-8 flex flex-col justify-between text-white">
                 <div>
-                  <p className="text-xs font-medium uppercase tracking-widest text-emerald-400 mb-2">
+                  <p className="text-xs font-medium uppercase tracking-widest text-yellow-400 mb-2">
                     {CAROUSEL_SLIDES[currentSlide].stage}
                   </p>
                   <h3 className="text-2xl sm:text-3xl font-medium text-white mb-4 leading-tight">
                     {CAROUSEL_SLIDES[currentSlide].title}
                   </h3>
-                  <p className="text-emerald-100/80 text-sm leading-relaxed font-normal mb-6">
+                  <p className="text-blue-100/80 text-sm leading-relaxed font-normal mb-6">
                     {CAROUSEL_SLIDES[currentSlide].desc}
                   </p>
                 </div>
 
                 {/* Slide Controls */}
-                <div className="flex items-center justify-between border-t border-emerald-900/80 pt-6 mt-4">
+                <div className="flex items-center justify-between border-t border-blue-900/80 pt-6 mt-4">
                   <div className="flex items-center gap-2">
                     {CAROUSEL_SLIDES.map((_, idx) => (
                       <button
@@ -1503,7 +1503,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                       >
                         <span
                           className={`block h-2 rounded-full transition-all ${
-                            currentSlide === idx ? 'w-8 bg-emerald-400' : 'w-2 bg-emerald-800'
+                            currentSlide === idx ? 'w-8 bg-yellow-400' : 'w-2 bg-blue-900'
                           }`}
                         />
                       </button>
@@ -1696,7 +1696,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           <span className="text-[11px] text-ink-soft font-normal block">Starting Tariff</span>
                           <p className="text-2xl sm:text-3xl font-medium text-brand leading-tight">{hub.starting}</p>
                         </div>
-                        <span className="text-[10px] text-emerald-800 font-medium bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 inline-block">
+                        <span className="text-[10px] text-blue-800 font-medium bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200 inline-block">
                           {hub.deMinimis}
                         </span>
                       </div>
@@ -1725,7 +1725,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           </div>
                         </div>
 
-                        <div className="pt-3 border-t border-hairline/80 flex items-center gap-1.5 text-[11px] text-emerald-700 font-normal bg-emerald-50/70 p-2 rounded-lg">
+                        <div className="pt-3 border-t border-hairline/80 flex items-center gap-1.5 text-[11px] text-blue-800 font-normal bg-blue-50/70 p-2 rounded-lg">
                           <Sparkles size={13} className="shrink-0 text-brand" />
                           <span>Free vacuum packing &amp; packaging assistance included</span>
                         </div>
@@ -1821,7 +1821,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             {dynamicTestimonials.map((rev: any, i: number) => (
               <div key={i} className="card p-6 rounded-xl flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center gap-1 text-emerald-300 mb-3">
+                  <div className="flex items-center gap-1 text-yellow-400 mb-3">
                     {[...Array(rev.rating)].map((_, idx) => (
                       <Star key={idx} size={14} fill="currentColor" />
                     ))}

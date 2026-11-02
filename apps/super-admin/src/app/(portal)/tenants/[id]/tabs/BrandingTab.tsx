@@ -14,6 +14,7 @@ interface FormState {
   company_name: string;
   primary_color: string;
   secondary_color: string;
+  theme_css: string;
   logo_url: string;
   favicon_url: string;
   support_email: string;
@@ -23,7 +24,7 @@ const DEFAULT_PRIMARY = '#111827';
 const DEFAULT_SECONDARY = '#64748b';
 const DEFAULTS: FormState = {
   company_name: '', primary_color: DEFAULT_PRIMARY, secondary_color: DEFAULT_SECONDARY,
-  logo_url: '', favicon_url: '', support_email: '', support_phone: '',
+  theme_css: '', logo_url: '', favicon_url: '', support_email: '', support_phone: '',
 };
 
 /** '#abc' -> '#aabbcc'; returns fallback when invalid. */
@@ -57,6 +58,7 @@ function toForm(d: Record<string, unknown> | null | undefined, fb: FormState = D
     company_name: s('company_name'),
     primary_color: s('primary_color') || fb.primary_color,
     secondary_color: s('secondary_color') || DEFAULT_SECONDARY,
+    theme_css: s('theme_css') || '',
     logo_url: s('logo_url'), favicon_url: s('favicon_url'),
     support_email: s('support_email'), support_phone: s('support_phone'),
   };
@@ -365,6 +367,7 @@ export default function BrandingTab({ tenantId }: { tenantId: number }) {
         company_name: form.company_name.trim(),
         primary_color: hex6(form.primary_color, DEFAULT_PRIMARY),
         secondary_color: hex6(form.secondary_color, DEFAULT_SECONDARY),
+        theme_css: form.theme_css.trim(),
         logo_url: form.logo_url.trim(),
         favicon_url: form.favicon_url.trim(),
         support_email: form.support_email.trim(),
@@ -379,7 +382,7 @@ export default function BrandingTab({ tenantId }: { tenantId: number }) {
   };
 
   const resetDefaults = () => {
-    setForm(p => ({ ...p, primary_color: DEFAULT_PRIMARY, secondary_color: DEFAULT_SECONDARY, logo_url: '', favicon_url: '' }));
+    setForm(p => ({ ...p, primary_color: DEFAULT_PRIMARY, secondary_color: DEFAULT_SECONDARY, theme_css: '', logo_url: '', favicon_url: '' }));
     setFieldErrors({}); setBanner(null);
   };
 
@@ -441,6 +444,21 @@ export default function BrandingTab({ tenantId }: { tenantId: number }) {
             {textField('favicon_url', 'Favicon URL', 'url', 'https://example.com/favicon.ico', true)}
             {textField('support_email', 'Support email', 'email', 'support@example.com')}
             {textField('support_phone', 'Support phone', 'tel', '+1 555 010 1234')}
+            <div style={{ minWidth: 0, gridColumn: '1 / -1' }}>
+              <label htmlFor="br-theme_css" style={lbl}>Custom Theme CSS (Variables / Overrides)</label>
+              <textarea
+                id="br-theme_css"
+                rows={3}
+                value={form.theme_css}
+                onChange={e => set('theme_css')(e.target.value)}
+                placeholder=":root { --brand-primary: #2563EB; --brand-accent: #FACC15; }"
+                className="input"
+                style={{ fontFamily: 'monospace', fontSize: 12 }}
+              />
+              <span style={{ fontSize: 11, color: 'var(--text-3)', display: 'block', marginTop: 4 }}>
+                Auto-derived from Primary &amp; Secondary colors when left empty. Custom CSS variables here immediately override all portal themes.
+              </span>
+            </div>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
             <button type="submit" className="btn btn-primary" disabled={saving || !dirty}>

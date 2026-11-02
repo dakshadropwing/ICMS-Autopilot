@@ -145,14 +145,14 @@ export default function NavbarClient() {
         </div>
       )}
 
-      {/* Top Utility Strip: Dark Emerald Luxury */}
-      <div className="border-b border-emerald-950/60 bg-[#0A1F0D] px-4 py-2 text-xs text-emerald-100 sm:px-6">
+      {/* Top Utility Strip: Dark Navy Brand */}
+      <div className="border-b border-blue-950/60 bg-[var(--brand-surface-dark,#071328)] px-4 py-2 text-xs text-blue-100 sm:px-6">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-200">
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-blue-200">
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-yellow-400"></span>
               </span>
               <span className="hidden sm:inline">Daily Flights Ex-Chennai &amp; Bengaluru ·</span> 100% Doorstep Pickup &amp; Customs Support
             </span>
@@ -162,18 +162,18 @@ export default function NavbarClient() {
             {contactPhone && (
               <a
                 href={`tel:${contactPhone.replace(/\s+/g, '')}`}
-                className="flex items-center gap-1.5 text-emerald-200 hover:text-white transition-colors"
+                className="flex items-center gap-1.5 text-blue-200 hover:text-yellow-400 transition-colors"
               >
-                <Phone size={12} className="text-emerald-400" />
+                <Phone size={12} className="text-yellow-400" />
                 <span>{contactPhone}</span>
               </a>
             )}
             {contactEmail && (
               <a
                 href={`mailto:${contactEmail}`}
-                className="hidden md:flex items-center gap-1.5 text-emerald-200 hover:text-white transition-colors font-medium"
+                className="hidden md:flex items-center gap-1.5 text-blue-200 hover:text-yellow-400 transition-colors font-medium"
               >
-                <Mail size={12} className="text-emerald-400" />
+                <Mail size={12} className="text-yellow-400" />
                 <span>{contactEmail}</span>
               </a>
             )}
@@ -251,7 +251,7 @@ export default function NavbarClient() {
                 href="/book"
                 className="group relative hidden md:inline-flex items-center gap-2 overflow-hidden rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-all duration-300 hover:bg-brand-dark hover:shadow-md hover:shadow-brand/20 active:scale-95"
               >
-                <Package size={15} className="text-emerald-200 transition-transform duration-300 group-hover:scale-110" />
+                <Package size={15} className="text-yellow-300 transition-transform duration-300 group-hover:scale-110" />
                 <span>Book Now</span>
                 <ArrowRight size={13} className="text-white/80 transition-transform duration-300 group-hover:translate-x-0.5" />
               </Link>
@@ -310,7 +310,7 @@ export default function NavbarClient() {
                             </div>
                           </div>
                           <div className="mt-2 flex items-center justify-between border-t border-slate-200/60 pt-2 text-xs">
-                            <span className="font-semibold text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded-md text-[11px]">
+                            <span className="font-semibold text-blue-800 bg-blue-100/80 px-2 py-0.5 rounded-md text-[11px]">
                               ✓ Verified Customer
                             </span>
                             <span className="text-slate-500 font-medium capitalize text-[11px]">
@@ -338,7 +338,7 @@ export default function NavbarClient() {
                               <Wallet size={14} className="text-slate-500" />
                               <span className="flex-1">Shippy Soft Wallet</span>
                               {walletBalance !== null && (
-                                <span className="tabular-nums font-bold text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded-md text-[11px]">
+                                <span className="tabular-nums font-bold text-blue-800 bg-blue-100/80 px-2 py-0.5 rounded-md text-[11px]">
                                   ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                 </span>
                               )}
@@ -428,7 +428,7 @@ export default function NavbarClient() {
                     onClick={() => setMobileOpen(false)}
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3.5 text-sm font-bold text-white shadow-xs hover:bg-brand-dark active:scale-[0.99] transition-all min-h-12"
                   >
-                    <Package size={16} className="text-emerald-200" />
+                    <Package size={16} className="text-yellow-300" />
                     <span>Book Shipment Now</span>
                     <ArrowRight size={15} />
                   </Link>
@@ -487,7 +487,7 @@ export default function NavbarClient() {
                             Wallet
                           </span>
                           {walletBalance !== null && (
-                            <span className="tabular-nums text-xs font-bold text-emerald-800">
+                            <span className="tabular-nums text-xs font-bold text-blue-800">
                               ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </span>
                           )}

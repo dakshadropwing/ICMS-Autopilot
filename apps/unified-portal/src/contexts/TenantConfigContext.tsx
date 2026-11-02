@@ -84,34 +84,69 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
           }
 
           // Apply dynamic branding variables to the document
+          const hexToRgb = (hex: string) => {
+            const h = hex.replace('#', '');
+            const r = parseInt(h.length === 3 ? h[0] + h[0] : h.slice(0, 2), 16) || 0;
+            const g = parseInt(h.length === 3 ? h[1] + h[1] : h.slice(2, 4), 16) || 0;
+            const b = parseInt(h.length === 3 ? h[2] + h[2] : h.slice(4, 6), 16) || 0;
+            return { r, g, b };
+          };
+
+          const rgbToHex = (r: number, g: number, b: number) => {
+            const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+            return `#${clamp(r).toString(16).padStart(2, '0')}${clamp(g).toString(16).padStart(2, '0')}${clamp(b).toString(16).padStart(2, '0')}`;
+          };
+
+          const darken = (hex: string, amount: number) => {
+            const { r, g, b } = hexToRgb(hex);
+            return rgbToHex(r * (1 - amount), g * (1 - amount), b * (1 - amount));
+          };
+
+          const lighten = (hex: string, amount: number) => {
+            const { r, g, b } = hexToRgb(hex);
+            return rgbToHex(r + (255 - r) * amount, g + (255 - g) * amount, b + (255 - b) * amount);
+          };
+
+          const deepDarken = (hex: string) => {
+            const { r, g, b } = hexToRgb(hex);
+            return rgbToHex(Math.min(20, r * 0.08), Math.min(30, g * 0.12), Math.max(25, Math.min(55, b * 0.22)));
+          };
+
           if (data.branding?.primary_color) {
             const primary = data.branding.primary_color;
+            const { r, g, b } = hexToRgb(primary);
+            const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+            const textColor = luminance > 0.55 ? '#0F172A' : '#ffffff';
+
+            document.documentElement.style.setProperty('--brand-primary', primary);
+            document.documentElement.style.setProperty('--color-brand', primary);
+            document.documentElement.style.setProperty('--brand-dark', darken(primary, 0.20));
+            document.documentElement.style.setProperty('--brand-light', lighten(primary, 0.92));
+            document.documentElement.style.setProperty('--brand-tint-border', lighten(primary, 0.70));
+            document.documentElement.style.setProperty('--brand-surface-dark', deepDarken(primary));
+            document.documentElement.style.setProperty('--brand-surface-darker', darken(deepDarken(primary), 0.5));
             document.documentElement.style.setProperty('--brand-blue', primary);
-
-            // Compute a proper darker shade for hover (darken by ~25%)
-            const darken = (hex: string, amount: number) => {
-              const h = hex.replace('#', '');
-              const r = Math.max(0, Math.round(parseInt(h.slice(0, 2), 16) * (1 - amount)));
-              const g = Math.max(0, Math.round(parseInt(h.slice(2, 4), 16) * (1 - amount)));
-              const b = Math.max(0, Math.round(parseInt(h.slice(4, 6), 16) * (1 - amount)));
-              return `#${r.toString(16).padStart(2,'0')}${g.toString(16).padStart(2,'0')}${b.toString(16).padStart(2,'0')}`;
-            };
-            document.documentElement.style.setProperty('--brand-blue-dark', darken(primary, 0.25));
-
-            // Pick text colour that contrasts against the primary button background
-            const h = primary.replace('#', '');
-            const luminance = 0.299 * parseInt(h.slice(0,2),16)/255
-                            + 0.587 * parseInt(h.slice(2,4),16)/255
-                            + 0.114 * parseInt(h.slice(4,6),16)/255;
-            document.documentElement.style.setProperty('--brand-blue-text', luminance > 0.55 ? '#0F2B13' : '#ffffff');
-            console.log(`[TenantConfig] Applied branding: primary=${primary}, text=${luminance > 0.55 ? '#0F2B13' : '#ffffff'}`);
+            document.documentElement.style.setProperty('--brand-blue-dark', darken(primary, 0.20));
+            document.documentElement.style.setProperty('--brand-blue-text', textColor);
           }
+
+          if (data.branding?.secondary_color) {
+            const secondary = data.branding.secondary_color;
+            document.documentElement.style.setProperty('--brand-accent', secondary);
+            document.documentElement.style.setProperty('--brand-yellow', secondary);
+            document.documentElement.style.setProperty('--brand-yellow-dark', darken(secondary, 0.15));
+          }
+
           if (data.branding?.theme_css) {
-            const style = document.createElement('style');
             const safeCss = sanitiseThemeCss(data.branding.theme_css);
             if (safeCss) {
-              style.textContent = safeCss;
-              document.head.appendChild(style);
+              let styleEl = document.getElementById('tenant-dynamic-theme') as HTMLStyleElement | null;
+              if (!styleEl) {
+                styleEl = document.createElement('style');
+                styleEl.id = 'tenant-dynamic-theme';
+                document.head.appendChild(styleEl);
+              }
+              styleEl.textContent = safeCss;
             }
           }
           if (data.branding?.favicon_url) {
@@ -124,7 +159,7 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
             link.href = data.branding.favicon_url;
           }
           if (data.branding?.white_label_portal_name) {
-            document.title = data.branding.white_label_portal_name;
+            document.title = `${data.branding.white_label_portal_name} — Smart International Express & Logistics`;
           }
         } else {
           // Silently fall back to defaults for missing endpoints

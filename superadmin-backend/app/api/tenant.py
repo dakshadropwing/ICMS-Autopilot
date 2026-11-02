@@ -203,6 +203,11 @@ def upsert_tenant_branding(
         if hasattr(branding, field):
             setattr(branding, field, value)
 
+    if "theme_css" not in patch_data:
+        prim = branding.primary_color or "#2563EB"
+        sec = branding.secondary_color or "#FACC15"
+        branding.theme_css = f":root {{ --brand-primary: {prim}; --brand-accent: {sec}; --brand-yellow: {sec}; }}"
+
     db.flush()
     _write_audit(
         db, claims, "tenant_branding_updated", x_tenant_id,

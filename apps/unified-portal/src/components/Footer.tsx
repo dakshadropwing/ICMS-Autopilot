@@ -91,7 +91,7 @@ export default function Footer() {
               <ul className="space-y-3 text-sm">
                 {links.map((link) => (
                   <li key={link.label}>
-                    <Link href={link.href} className="transition-colors hover:text-emerald-300">
+                    <Link href={link.href} className="transition-colors hover:text-yellow-400">
                       {link.label}
                     </Link>
                   </li>
@@ -109,7 +109,7 @@ export default function Footer() {
          * rather than restyled. If a real status endpoint lands, this is the
          * place to surface it.
          */}
-        <div className="flex flex-col items-center justify-between gap-3 border-t border-[#17451E] pt-6 text-xs text-emerald-100/60 sm:flex-row">
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-blue-900/60 pt-6 text-xs text-slate-400 sm:flex-row">
           <p>
             &copy; {new Date().getFullYear()} {companyName}. All rights reserved.
           </p>
@@ -130,10 +130,10 @@ export default function Footer() {
             reads as the builder's credit rather than part of the tenant's own
             legal line, which matters on white-labelled portals where
             companyName is the customer's brand. */}
-        <div className="mt-4 flex justify-center border-t border-[#17451E]/60 pt-4">
-          <p className="text-[11px] font-normal tracking-wide text-emerald-100/45">
+        <div className="mt-4 flex justify-center border-t border-blue-950/80 pt-4">
+          <p className="text-[11px] font-normal tracking-wide text-slate-400">
             Powered by{' '}
-            <span className="font-medium text-emerald-200/80">Fenixa Solutions</span>
+            <span className="font-medium text-slate-200">Fenixa Solutions</span>
           </p>
         </div>
       </div>

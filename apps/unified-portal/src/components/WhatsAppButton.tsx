@@ -31,7 +31,7 @@ export default function WhatsAppButton({ message }: { message?: string }) {
       target="_blank"
       rel="noopener noreferrer"
       // Docked to bottom-right: bottom-20 on mobile (above bottom nav/steppers) and bottom-6 on desktop
-      className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-50 w-13 h-13 sm:w-14 sm:h-14 bg-[#25D366] hover:bg-[#1ebe58] text-white rounded-full shadow-xl flex items-center justify-center transition-all duration-200 hover:scale-110 hover:shadow-2xl active:scale-95 cursor-pointer ring-4 ring-emerald-500/20"
+      className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-50 w-13 h-13 sm:w-14 sm:h-14 bg-[#25D366] hover:bg-[#1ebe58] text-white rounded-full shadow-xl flex items-center justify-center transition-all duration-200 hover:scale-110 hover:shadow-2xl active:scale-95 cursor-pointer ring-4 ring-brand/20"
       title="Chat on WhatsApp"
       aria-label="Chat on WhatsApp"
     >
