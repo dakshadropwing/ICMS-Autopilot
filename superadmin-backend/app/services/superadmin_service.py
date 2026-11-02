@@ -390,13 +390,9 @@ def get_tenant(tenant_id: int, db: Session) -> Dict[str, Any]:
     return _tenant_to_dict(t, db, stats=stats_map.get(str(t.id)))
 
 
-# All feature keys a tenant can have configured. `initial_features` (or the
-# default subset below) decides which ones start enabled.
-_ALL_FEATURE_KEYS = [
-    "crm", "operations", "tracking", "invoices", "reports",
-    "ai_agent", "custom_branding", "whatsapp_api", "developer_webhooks",
-]
-_DEFAULT_ENABLED_FEATURES = ["crm", "operations", "tracking", "invoices", "reports"]
+from app.services.feature_taxonomy import FEATURES as _CATALOG_FEATURES
+_ALL_FEATURE_KEYS = [f["key"] for f in _CATALOG_FEATURES]
+_DEFAULT_ENABLED_FEATURES = [f["key"] for f in _CATALOG_FEATURES if f.get("default_enabled")]
 
 
 def _fire_event(event: str, tenant, data: dict) -> None:
