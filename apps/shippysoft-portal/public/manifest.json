@@ -1,0 +1,12 @@
+{
+  "name": "UniEx Express",
+  "short_name": "UniEx",
+  "description": "International shipping, made simple.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2C6E35",
+  "orientation": "portrait-primary",
+  "categories": ["utilities", "productivity"],
+  "lang": "en-IN"
+}

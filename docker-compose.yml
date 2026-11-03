@@ -213,7 +213,7 @@ services:
   portal_shippysoft:
     build:
       context: .
-      dockerfile: apps/unified-portal/Dockerfile
+      dockerfile: apps/shippysoft-portal/Dockerfile
       args:
         NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
         NEXT_PUBLIC_ADMIN_URL: https://admin.santhoshv.xyz
