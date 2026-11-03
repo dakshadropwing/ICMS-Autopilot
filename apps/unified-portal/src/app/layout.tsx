@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Outfit } from "next/font/google";
+import { Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import NavbarClient from "@/components/NavbarClient";
 import ScrollToTop from "@/components/ScrollToTop";
@@ -7,6 +7,9 @@ import MaintenanceGate from "@/components/MaintenanceGate";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { TenantConfigProvider } from "@/contexts/TenantConfigContext";
 import { FeatureFlagsProvider } from "@/contexts/FeatureFlagsContext";
+import { getApiBaseUrl } from "@/lib/api";
+import { Suspense } from "react";
+import ParticleBackground from '@/components/ParticleBackground';
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -14,18 +17,19 @@ export const viewport: Viewport = {
   maximumScale: 5,
 };
 
-const outfit = Outfit({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-outfit",
-  weight: ["300", "400", "500", "600", "700", "800", "900"],
+  variable: "--font-jakarta",
+  weight: ["300", "400", "500", "600", "700", "800"],
   display: "swap",
 });
 
-
-
-import { getApiBaseUrl } from "@/lib/api";
-import { Suspense } from "react";
-import ParticleBackground from '@/components/ParticleBackground';
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  variable: "--font-display",
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
 
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -75,13 +79,13 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-theme="light" data-scroll-behavior="smooth" className={`${outfit.variable}`}>
+    <html lang="en" data-theme="light" data-scroll-behavior="smooth" className={`${plusJakarta.variable} ${spaceGrotesk.variable}`}>
       <head>
         <meta name="theme-color" content="#2563EB" />
       </head>
       <body
         className="bg-[var(--bg-page)] text-[var(--text-primary)] antialiased font-normal text-base min-h-screen"
-        style={{ fontFamily: "var(--font-outfit), 'Inter', system-ui, sans-serif" }}
+        style={{ fontFamily: "var(--font-jakarta), 'Plus Jakarta Sans', system-ui, sans-serif" }}
       >
         <ThemeProvider>
           <TenantConfigProvider>

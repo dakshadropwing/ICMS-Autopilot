@@ -252,7 +252,7 @@ export default function PaymentPage() {
 
   if (loading) return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 to-[var(--brand-dark)] flex items-center justify-center">
-      <Loader2 className="w-10 h-10 animate-spin text-emerald-300" />
+      <Loader2 className="w-10 h-10 animate-spin text-yellow-400" />
     </div>
   );
 
@@ -320,10 +320,10 @@ export default function PaymentPage() {
           {/* Header */}
           <div className="bg-gradient-to-r from-[var(--brand-primary)] to-[var(--brand-dark)] px-8 py-6 text-white">
             <div className="flex items-center gap-3 mb-2">
-              <CreditCard className="w-6 h-6" />
-              <h1 className="text-xl font-medium">Complete Payment</h1>
+              <CreditCard className="w-6 h-6 text-yellow-300" />
+              <h1 className="text-xl font-medium font-display tracking-tight">Complete Payment</h1>
             </div>
-            <p className="text-emerald-300 text-sm">Secure payment powered by Razorpay</p>
+            <p className="text-blue-100 text-sm">Secure payment powered by Razorpay</p>
           </div>
 
           <div className="p-8">
@@ -353,7 +353,7 @@ export default function PaymentPage() {
                       <span className="text-slate-600">Total</span>
                       <span className="font-medium text-slate-900">₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                     </div>
-                    <div className="flex justify-between items-center mb-2 text-sm text-emerald-800">
+                    <div className="flex justify-between items-center mb-2 text-sm text-blue-700 font-semibold">
                       <span>Already paid from wallet</span>
                       <span className="font-medium">−₹{walletUsed.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                     </div>
@@ -361,7 +361,7 @@ export default function PaymentPage() {
                 )}
                 <div className="border-t border-slate-200 mt-3 pt-3 flex justify-between items-center">
                   <span className="text-sm font-medium text-slate-700">{walletUsed > 0 ? 'Amount Due' : 'Total Amount'}</span>
-                  <span className="text-xl font-semibold text-[var(--brand-dark)]">
+                  <span className="text-xl font-bold font-display text-[var(--brand-dark)]">
                     ₹{amountDue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
@@ -402,21 +402,21 @@ export default function PaymentPage() {
             {/* Pay from wallet */}
             {walletEnabled && wallet && amountDue > 0 && (
               <div className="mb-5">
-                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
+                <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4">
                   <div className="flex items-center justify-between gap-3 text-sm">
-                    <span className="flex items-center gap-2 font-medium text-emerald-900"><Wallet className="w-4 h-4" /> UniEx Wallet</span>
-                    <span className="font-semibold text-emerald-900 tabular-nums">₹{wallet.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                    <span className="flex items-center gap-2 font-medium text-blue-950"><Wallet className="w-4 h-4 text-brand" /> Wallet Balance</span>
+                    <span className="font-bold text-blue-950 tabular-nums">₹{wallet.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                   </div>
                   {wallet.is_active && wallet.balance >= amountDue ? (
                     <button
                       onClick={handleWalletPay}
                       disabled={paying || !shipment}
-                      className="mt-3 w-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-medium py-3 px-4 rounded-xl transition flex items-center justify-center gap-2 cursor-pointer"
+                      className="mt-3 w-full bg-brand hover:bg-brand-dark disabled:opacity-60 text-white font-medium py-3 px-4 rounded-xl transition flex items-center justify-center gap-2 cursor-pointer shadow-sm"
                     >
                       {paying ? <><Loader2 className="w-4 h-4 animate-spin" /> Processing...</> : <><Wallet className="w-4 h-4" /> Pay ₹{amountDue.toLocaleString('en-IN', { minimumFractionDigits: 2 })} from wallet</>}
                     </button>
                   ) : (
-                    <p className="mt-2 text-xs text-emerald-900/80">
+                    <p className="mt-2 text-xs text-blue-900/80">
                       {wallet.is_active
                         ? <>Your balance is ₹{(amountDue - wallet.balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })} short of this payment. <Link href="/dashboard/wallet?topup=1" className="font-semibold underline">Add money</Link></>
                         : 'Your wallet is suspended — please pay with card or UPI, or contact support.'}
@@ -431,7 +431,7 @@ export default function PaymentPage() {
             <button
               onClick={handlePay}
               disabled={paying || !shipment || amountDue <= 0}
-              className="w-full bg-gradient-to-r from-[var(--brand-primary)] to-[var(--brand-dark)] hover:from-[var(--brand-primary)] hover:to-[var(--brand-dark)] disabled:opacity-60 text-white font-medium py-4 px-6 rounded-2xl text-lg transition flex items-center justify-center gap-3 shadow-lg shadow-emerald-900/30 cursor-pointer"
+              className="w-full bg-gradient-to-r from-[var(--brand-primary)] to-[var(--brand-dark)] hover:from-[var(--brand-primary)] hover:to-[var(--brand-dark)] disabled:opacity-60 text-white font-semibold py-4 px-6 rounded-2xl text-lg transition flex items-center justify-center gap-3 shadow-lg shadow-blue-950/20 cursor-pointer"
             >
               {paying ? (
                 <><Loader2 className="w-5 h-5 animate-spin" /> Processing...</>

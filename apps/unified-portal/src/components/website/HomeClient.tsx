@@ -734,7 +734,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
       </div>
 
       {/* ── REDESIGNED HERO SECTION WITH REAL-WORLD IMAGE & FUNCTIONAL CALCULATOR ── */}
-      <section id="rate-calculator" className="relative min-h-[640px] bg-[#0A1D0D] text-white flex items-center justify-center overflow-hidden py-16 sm:py-20 scroll-mt-20">
+      <section id="rate-calculator" className="relative min-h-[640px] bg-[var(--brand-surface-darker,#040C18)] text-white flex items-center justify-center overflow-hidden py-16 sm:py-20 scroll-mt-20">
         
         {/* Background Cinematic Logistics Video & Fallback */}
         <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none select-none">
@@ -758,8 +758,8 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             <source src={heroData?.video_url || "/videos/hero-bg.mp4"} type="video/mp4" />
           </video>
           {/* Directional contrast scrim: dark on left for razor-sharp typography, clear on right for vivid parcel scanning footage */}
-          <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/45 to-black/10 lg:to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-[#0A1D0D]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/50 to-black/15 lg:to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-[var(--brand-surface-darker,#040C18)]" />
         </div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full">
@@ -773,25 +773,27 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               initial="hidden"
               animate="show"
             >
+              {/* Shippy Soft Status Badge */}
+              <motion.div
+                variants={staggerItem}
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-900/60 border border-blue-400/30 text-yellow-300 text-xs font-semibold mb-6 backdrop-blur-md shadow-sm"
+              >
+                <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
+                <span>Shippy Soft Intelligent Air Express • Multi-Carrier Cloud Engine</span>
+              </motion.div>
+
               <motion.h1
                 variants={blurUp}
-                className="h1-hero mb-5 text-white"
+                className="h1-hero mb-5 text-white font-display tracking-tight"
               >
-                {heroData?.title?.split("\n")[0] || "Ship Internationally."}<br />
-                {/* The second line was a three-stop gradient clipped to the
-                    text. Emphasis now comes from colour alone, which survives
-                    high-contrast mode and forced-colours. */}
-                <span className="text-[var(--accent-gold)] relative inline-block">
-                  {heroData?.title?.split("\n")[1] || "Direct Verified Rates."}
-                  {/* Underline draws itself in after the headline resolves.
-                      Purely decorative, so it is hidden from assistive tech.
-                      Follows the headline to gold so the mark and the words it
-                      underlines read as one element. */}
+                {heroData?.title?.split("\n")[0] || "Next-Gen Global Logistics."}<br />
+                <span className="text-yellow-400 relative inline-block">
+                  {heroData?.title?.split("\n")[1] || "Engineered For Speed."}
                   <motion.span
                     aria-hidden="true"
                     variants={drawLine}
                     style={{ transformOrigin: 'left center' }}
-                    className="absolute left-0 -bottom-1 h-[3px] w-full rounded-full bg-[var(--accent-gold-soft)]/70"
+                    className="absolute left-0 -bottom-1 h-[3px] w-full rounded-full bg-yellow-400/80"
                   />
                 </span>
               </motion.h1>
@@ -800,7 +802,7 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 variants={staggerItem}
                 className="text-blue-100/90 text-base sm:text-lg max-w-xl leading-relaxed mb-8 font-normal"
               >
-                {heroData?.subtitle || "Compare live rates from DHL Express, FedEx South WH, UPS Saver, Aramex, and Atlantic Economy. Free doorstep pickup & vacuum packaging included."}
+                {heroData?.subtitle || "Instant wholesale rate comparison across DHL Express, FedEx South WH, UPS Saver, Aramex, and Atlantic Economy. Complimentary vacuum packaging and doorstep pickup included."}
               </motion.p>
 
               {/* Quick track input. Result renders inline, no page navigation. */}
@@ -980,21 +982,21 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               {/* Floating Glassmorphism Badges */}
               <motion.div
                 variants={fastStagger}
-                className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-blue-800/60 pt-6"
+                className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 border-t border-blue-800/60 pt-6"
               >
                 {[
-                  { value: '18+ Yrs',  label: 'Chennai Hub since 2006', tone: 'text-yellow-400' },
-                  { value: '50,000+',  label: 'Delivered Globally',     tone: 'text-yellow-400' },
-                  { value: '220+',     label: 'Active Air Routes',      tone: 'text-white' },
+                  { value: '3-5 Days',  label: 'Fastest Door-to-Door', tone: 'text-yellow-400' },
+                  { value: '50,000+',   label: 'Delivered Globally',     tone: 'text-white' },
+                  { value: '100% CSB-V', label: 'Paperless Clearance',  tone: 'text-yellow-400' },
                 ].map(stat => (
                   <motion.div
                     key={stat.value}
                     variants={popIn}
                     whileHover={{ y: -4, transition: { duration: 0.2 } }}
-                    className="glass-dark p-3 rounded-xl cursor-default"
+                    className="glass-dark p-3.5 rounded-2xl cursor-default border border-white/10"
                   >
-                    <p className={`text-xl font-medium ${stat.tone}`}>{stat.value}</p>
-                    <p className="text-[11px] text-blue-200/80">{stat.label}</p>
+                    <p className={`text-xl font-bold font-display tracking-tight ${stat.tone}`}>{stat.value}</p>
+                    <p className="text-[11px] text-blue-200/80 font-medium">{stat.label}</p>
                   </motion.div>
                 ))}
               </motion.div>
@@ -1181,6 +1183,24 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                           className="px-3.5 py-2.5 text-ink hover:bg-[var(--bg-alt)] text-xl font-bold transition-colors cursor-pointer"
                         >+</button>
                       </div>
+                      {/* Weight presets */}
+                      <div className="flex items-center gap-1.5 mt-2">
+                        <span className="text-[11px] text-slate-500 font-medium">Presets:</span>
+                        {['0.5', '2.5', '5.0', '10.0'].map(w => (
+                          <button
+                            key={w}
+                            type="button"
+                            onClick={() => { setWeight(w); setTouched(t => ({ ...t, weight: true })); revalidate({ weight: w }); }}
+                            className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${
+                              weight === w
+                                ? 'bg-brand text-white border-brand shadow-xs'
+                                : 'bg-slate-100 hover:bg-blue-50 hover:border-blue-200 text-slate-700 border-slate-200'
+                            }`}
+                          >
+                            {w} kg
+                          </button>
+                        ))}
+                      </div>
                       <AnimatePresence>
                         {fieldErrors.weight && (
                           <motion.p
@@ -1294,6 +1314,50 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
         </div>
       </section>
 
+      {/* ── SHIPPY SOFT CLOUD NETWORK METRICS BAR ──────────────────────── */}
+      <section className="bg-white border-b border-slate-200/80 py-8 relative z-20 shadow-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            <div className="flex items-center gap-3.5 p-3 rounded-2xl hover:bg-slate-50 transition-colors">
+              <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-brand shrink-0 shadow-xs">
+                <Plane size={24} className="text-brand" />
+              </div>
+              <div>
+                <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">3–5 Days</div>
+                <div className="text-xs text-slate-500 font-medium">Global Express Transit</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-3.5 p-3 rounded-2xl hover:bg-slate-50 transition-colors">
+              <div className="w-12 h-12 rounded-2xl bg-yellow-50 border border-yellow-200 flex items-center justify-center text-yellow-600 shrink-0 shadow-xs">
+                <Zap size={24} />
+              </div>
+              <div>
+                <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Daily Uplift</div>
+                <div className="text-xs text-slate-500 font-medium">Direct Ex-BOM, BLR, MAA, DEL</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-3.5 p-3 rounded-2xl hover:bg-slate-50 transition-colors">
+              <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-brand shrink-0 shadow-xs">
+                <ShieldCheck size={24} className="text-brand" />
+              </div>
+              <div>
+                <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">100% Paperless</div>
+                <div className="text-xs text-slate-500 font-medium">CSB-V Digital Customs Shield</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-3.5 p-3 rounded-2xl hover:bg-slate-50 transition-colors">
+              <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shrink-0 shadow-xs">
+                <Star size={24} className="fill-amber-400 text-amber-500" />
+              </div>
+              <div>
+                <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">4.96 / 5.0</div>
+                <div className="text-xs text-slate-500 font-medium">Verified by 50,000+ Shippers</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ── LIVE RATE CALCULATOR RESULTS ─────────────────────────────── */}
       {result && (
         <section id="rate-calculator-results" className="py-16 sm:py-20 bg-brand-light/40">
@@ -1304,12 +1368,12 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 {result.postal_verification_message || 'Enter a verified destination postal code for the final quote.'}
               </div>
             )}
-            <div className="card flex items-center justify-between flex-wrap gap-3 p-5 rounded-xl mb-8">
+            <div className="card flex items-center justify-between flex-wrap gap-3 p-5 rounded-2xl mb-8">
               <div className="flex items-center gap-3 text-sm sm:text-base flex-wrap">
                 <span className="font-bold text-ink">Route: India → {result.destination_country}</span>
-                <span className="text-[#6B716B]">|</span>
+                <span className="text-slate-300">|</span>
                 <span className="text-ink-soft font-medium">Actual: <strong>{result.actual_weight} kg</strong></span>
-                <span className="text-[#6B716B]">|</span>
+                <span className="text-slate-300">|</span>
                 <span className="text-brand font-bold">Chargeable Billed Weight: {result.chargeable_weight} kg</span>
                 {result.volumetric_weight > result.actual_weight && (
                   <span className="text-[var(--brand-dark)] text-xs sm:text-sm font-bold bg-[var(--brand-light)] px-2.5 py-0.5 rounded border border-[var(--brand-tint-border)]">
@@ -1553,68 +1617,71 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             </p>
           </motion.div>
 
-          {/* Staggered as a group: the cards now cascade in reading order
-              instead of each one firing its own viewport trigger, which made
-              them pop in together and read as a single flash. */}
+          {/* Asymmetric Shippy Soft Bento Grid Layout */}
           <motion.div
             variants={fastStagger}
             initial="hidden"
             whileInView="show"
             viewport={VIEW_ONCE}
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-6"
           >
-            {dynamicServices.map((service: any) => (
-              <motion.div
-                key={service.title}
-                variants={fadeUp}
-                whileHover={{ y: -6 }}
-                className="card hover-lift rounded-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group"
-              >
-                <div>
-                  <div className="relative h-44 w-full overflow-hidden">
-                    <Image
-                      src={service.image}
-                      alt={service.title}
-                      fill
-                      sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                      className="object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                    <span className="absolute bottom-3 left-3 text-[10px] font-medium uppercase tracking-tightr text-white bg-brand px-2.5 py-1 rounded-md">
-                      {service.tag}
-                    </span>
+            {dynamicServices.map((service: any, index: number) => {
+              const isWide = index === 0 || index === 3;
+              return (
+                <motion.div
+                  key={service.title}
+                  variants={fadeUp}
+                  whileHover={{ y: -6 }}
+                  className={`card hover-lift rounded-3xl transition-all duration-300 flex flex-col justify-between overflow-hidden group border border-slate-200/80 shadow-xs hover:shadow-xl ${
+                    isWide ? 'lg:col-span-7' : 'lg:col-span-5'
+                  }`}
+                >
+                  <div>
+                    <div className={`relative w-full overflow-hidden ${isWide ? 'h-52 sm:h-60' : 'h-48'}`}>
+                      <Image
+                        src={service.image}
+                        alt={service.title}
+                        fill
+                        sizes="(max-width: 768px) 100vw, 50vw"
+                        className="object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
+                      <span className="absolute bottom-3 left-4 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-950 bg-yellow-400 px-3 py-1 rounded-full shadow-sm">
+                        {service.tag}
+                      </span>
+                    </div>
+
+                    <div className="p-6">
+                      <h3 className="text-lg sm:text-xl font-bold text-ink mb-2 group-hover:text-brand transition-colors font-display tracking-tight">
+                        {service.title}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-ink-soft leading-relaxed mb-4 font-normal">
+                        {service.desc}
+                      </p>
+
+                      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4 border-t border-hairline pt-3">
+                        {service.highlights.map((h: string, i: number) => (
+                          <li key={i} className="flex items-center gap-2 text-xs text-ink-soft font-normal">
+                            <CheckCircle2 size={14} className="text-brand shrink-0" />
+                            <span>{h}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   </div>
 
-                  <div className="p-5">
-                    <h3 className="text-base font-medium text-ink mb-2 group-hover:text-brand transition-colors">
-                      {service.title}
-                    </h3>
-                    <p className="text-xs text-ink-soft leading-relaxed mb-4 font-normal">
-                      {service.desc}
-                    </p>
-
-                    <ul className="space-y-2 mb-4 border-t border-hairline pt-3">
-                      {service.highlights.map((h: string, i: number) => (
-                        <li key={i} className="flex items-center gap-2 text-xs text-ink-soft font-normal">
-                          <Check size={13} className="text-brand shrink-0" strokeWidth={3} />
-                          <span>{h}</span>
-                        </li>
-                      ))}
-                    </ul>
+                  <div className="px-6 pb-6 pt-2">
+                    <Link
+                      href={service.link}
+                      className="inline-flex items-center justify-between w-full text-xs sm:text-sm font-semibold text-brand hover:text-blue-700 pt-3 border-t border-hairline transition-colors"
+                    >
+                      <span>Explore Rates &amp; Book</span>
+                      <ArrowRight size={15} className="group-hover:translate-x-1.5 transition-transform" />
+                    </Link>
                   </div>
-                </div>
-
-                <div className="px-5 pb-5">
-                  <Link
-                    href={service.link}
-                    className="inline-flex items-center justify-between w-full text-xs font-medium text-brand group-hover:text-[#184620] pt-2 border-t border-hairline"
-                  >
-                    <span>Learn details &amp; rates</span>
-                    <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-                  </Link>
-                </div>
-              </motion.div>
-            ))}
+                </motion.div>
+              );
+            })}
           </motion.div>
 
         </div>

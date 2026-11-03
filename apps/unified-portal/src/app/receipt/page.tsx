@@ -503,20 +503,20 @@ function ReceiptContent() {
         </div>
 
         {/* Status & Verification Ribbon */}
-        <div className="bg-[#EAF5EB] border-y border-[#C6E6C9] px-6 sm:px-10 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2.5 font-medium text-[var(--brand-dark)]">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 animate-pulse shrink-0" />
-            <span>Shipment Status: <strong className="uppercase bg-emerald-100 text-emerald-950 px-2 py-0.5 rounded-md border border-emerald-300">{shipment.status.replace(/_/g, ' ')}</strong></span>
+        <div className="bg-blue-50/70 border-y border-blue-200 px-6 sm:px-10 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2.5 font-medium text-blue-950">
+            <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse shrink-0" />
+            <span>Shipment Status: <strong className="uppercase bg-blue-100 text-blue-950 px-2 py-0.5 rounded-md border border-blue-300">{shipment.status.replace(/_/g, ' ')}</strong></span>
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-emerald-100 text-emerald-950 border border-emerald-300">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-blue-100 text-blue-950 border border-blue-300">
               Service: <strong>{serviceTierTitle}</strong>
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-700 text-white shadow-2xs">
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-brand text-white shadow-2xs">
               <CheckCircle2 size={14} strokeWidth={2.5} /> {isPaid ? 'PAYMENT CONFIRMED' : 'PAYMENT PENDING'}
             </span>
-            <span className="text-[11px] font-medium text-emerald-900 bg-white px-3 py-1 rounded-lg border border-emerald-300 shadow-2xs">
+            <span className="text-[11px] font-medium text-blue-900 bg-white px-3 py-1 rounded-lg border border-blue-300 shadow-2xs">
               Mode: <strong>{paymentModeLabel}</strong>
             </span>
           </div>

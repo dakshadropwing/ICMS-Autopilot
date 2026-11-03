@@ -125,6 +125,8 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
             document.documentElement.style.setProperty('--brand-tint-border', lighten(primary, 0.70));
             document.documentElement.style.setProperty('--brand-surface-dark', deepDarken(primary));
             document.documentElement.style.setProperty('--brand-surface-darker', darken(deepDarken(primary), 0.5));
+            document.documentElement.style.setProperty('--ink-deep', deepDarken(primary));
+            document.documentElement.style.setProperty('--ink-deep-2', darken(deepDarken(primary), 0.5));
             document.documentElement.style.setProperty('--brand-blue', primary);
             document.documentElement.style.setProperty('--brand-blue-dark', darken(primary, 0.20));
             document.documentElement.style.setProperty('--brand-blue-text', textColor);
@@ -135,6 +137,8 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
             document.documentElement.style.setProperty('--brand-accent', secondary);
             document.documentElement.style.setProperty('--brand-yellow', secondary);
             document.documentElement.style.setProperty('--brand-yellow-dark', darken(secondary, 0.15));
+            document.documentElement.style.setProperty('--accent-gold', secondary);
+            document.documentElement.style.setProperty('--accent-gold-soft', darken(secondary, 0.15));
           }
 
           if (data.branding?.theme_css) {
