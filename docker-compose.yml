@@ -187,6 +187,7 @@ services:
       start_period: 30s
 
   # ── Main customer portal (port 3000) ────────────────────────────────────────
+  # ── Customer portal for UniEx (port 3000) ──────────────────────────────────
   portal:
     build:
       context: .
@@ -195,12 +196,37 @@ services:
         NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
         NEXT_PUBLIC_ADMIN_URL: https://admin.santhoshv.xyz
         NEXT_PUBLIC_SUPERADMIN_URL: https://superadmin.santhoshv.xyz
-        NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:?Set NEXT_PUBLIC_GOOGLE_MAPS_API_KEY in the deployment environment}
+        NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:-}
+        NEXT_PUBLIC_TENANT_SLUG: uniex
     image: uniex_portal:latest
     container_name: uniex_portal
     restart: unless-stopped
+    environment:
+      - NEXT_PUBLIC_TENANT_SLUG=uniex
     ports:
       - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # ── Customer portal for Shippy Soft (port 3003) ────────────────────────────
+  portal_shippysoft:
+    build:
+      context: .
+      dockerfile: apps/unified-portal/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
+        NEXT_PUBLIC_ADMIN_URL: https://admin.santhoshv.xyz
+        NEXT_PUBLIC_SUPERADMIN_URL: https://superadmin.santhoshv.xyz
+        NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:-}
+        NEXT_PUBLIC_TENANT_SLUG: shippysoft
+    image: shippysoft_portal:latest
+    container_name: shippysoft_portal
+    restart: unless-stopped
+    environment:
+      - NEXT_PUBLIC_TENANT_SLUG=shippysoft
+    ports:
+      - "3003:3000"
     depends_on:
       backend:
         condition: service_healthy

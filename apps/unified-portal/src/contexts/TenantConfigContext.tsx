@@ -27,11 +27,15 @@ interface PublicConfig {
 interface TenantConfigContextType {
   config: PublicConfig | null;
   loading: boolean;
+  isShippySoft: boolean;
+  tenantSlug: string;
 }
 
 const TenantConfigContext = createContext<TenantConfigContextType>({
   config: null,
   loading: true,
+  isShippySoft: false,
+  tenantSlug: 'uniex',
 });
 
 /**
@@ -44,12 +48,26 @@ export const useTenantConfig = (): TenantConfigContextType => {
   const ctx = useContext(TenantConfigContext);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  return mounted ? ctx : { config: null, loading: ctx.loading };
+  return mounted ? ctx : { config: null, loading: ctx.loading, isShippySoft: ctx.isShippySoft, tenantSlug: ctx.tenantSlug };
 };
 
 export const TenantConfigProvider = ({ children }: { children: React.ReactNode }) => {
   const [config, setConfig] = useState<PublicConfig | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isShippySoft, setIsShippySoft] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const host = window.location.host || '';
+      return process.env.NEXT_PUBLIC_TENANT_SLUG === 'shippysoft' || host.includes(':3003');
+    }
+    return process.env.NEXT_PUBLIC_TENANT_SLUG === 'shippysoft';
+  });
+  const [tenantSlug, setTenantSlugState] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const host = window.location.host || '';
+      return process.env.NEXT_PUBLIC_TENANT_SLUG || (host.includes(':3003') ? 'shippysoft' : 'uniex');
+    }
+    return process.env.NEXT_PUBLIC_TENANT_SLUG || 'uniex';
+  });
 
   useEffect(() => {
     const fetchConfig = async () => {
@@ -61,15 +79,21 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
         if (parts.length >= 2 && !['www', 'api', 'admin', 'localhost', '127.0.0.1'].includes(parts[0])) {
           subdomain = parts[0];
         }
+        const envSlug = process.env.NEXT_PUBLIC_TENANT_SLUG || (host.includes(':3003') ? 'shippysoft' : 'uniex');
+        const effectiveSlug = subdomain || envSlug;
+        setTenantSlugState(effectiveSlug);
 
-        const headers: Record<string, string> = { Accept: 'application/json' };
-        if (subdomain) {
-          headers['x-tenant-slug'] = subdomain;
-          setTenantSlug(subdomain);
-        }
+        const headers: Record<string, string> = {
+          Accept: 'application/json',
+          'x-tenant-slug': effectiveSlug,
+        };
+        setTenantSlug(effectiveSlug);
 
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-        const query = domain ? `?domain=${encodeURIComponent(domain)}` : '';
+        let query = domain ? `?domain=${encodeURIComponent(domain)}` : '';
+        if (effectiveSlug && !subdomain) {
+          query += (query ? '&' : '?') + `slug=${encodeURIComponent(effectiveSlug)}`;
+        }
         const res = await fetch(`${apiUrl}/api/tenant/public/config${query}`, { headers });
 
         if (res.ok) {
@@ -81,6 +105,19 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
           }
           if (data.slug || subdomain) {
             setTenantSlug(data.slug || subdomain);
+            setTenantSlugState(data.slug || subdomain);
+          }
+
+          const isShippy = (data.slug === 'shippysoft') ||
+            (data.branding?.white_label_portal_name?.toLowerCase().includes('shippy')) ||
+            effectiveSlug === 'shippysoft';
+          setIsShippySoft(isShippy);
+
+          document.documentElement.setAttribute('data-tenant', isShippy ? 'shippysoft' : 'uniex');
+          if (isShippy) {
+            document.body.style.fontFamily = "var(--font-jakarta), 'Plus Jakarta Sans', system-ui, sans-serif";
+          } else {
+            document.body.style.fontFamily = "var(--font-outfit), 'Inter', system-ui, sans-serif";
           }
 
           // Apply dynamic branding variables to the document
@@ -183,7 +220,7 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
   }, []);
 
   return (
-    <TenantConfigContext.Provider value={{ config, loading }}>
+    <TenantConfigContext.Provider value={{ config, loading, isShippySoft, tenantSlug }}>
       {children}
     </TenantConfigContext.Provider>
   );

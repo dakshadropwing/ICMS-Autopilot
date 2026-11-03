@@ -28,6 +28,7 @@ import {
   WEIGHT_MIN_KG, WEIGHT_MAX_KG, DIMENSION_MIN_CM, DIMENSION_MAX_CM,
   type RateFormErrors,
 } from '@/lib/validation';
+import { useTenantConfig } from '@/contexts/TenantConfigContext';
 
 const API_URL = getApiBaseUrl();
 
@@ -487,6 +488,8 @@ function fmtTs(ts: string) {
 }
 
 export default function HomeClient({ cmsData }: { cmsData: any }) {
+  const { config, isShippySoft } = useTenantConfig();
+
   // CMS Dynamic Data Extraction
   const getSection = (type: string) => cmsData?.sections?.find((s: any) => s.section_type === type)?.content_json;
   
@@ -773,29 +776,56 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               initial="hidden"
               animate="show"
             >
-              {/* Shippy Soft Status Badge */}
-              <motion.div
-                variants={staggerItem}
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-900/60 border border-blue-400/30 text-yellow-300 text-xs font-semibold mb-6 backdrop-blur-md shadow-sm"
-              >
-                <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
-                <span>Shippy Soft Intelligent Air Express • Multi-Carrier Cloud Engine</span>
-              </motion.div>
+              {/* Status Badge */}
+              {isShippySoft ? (
+                <motion.div
+                  variants={staggerItem}
+                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-900/60 border border-blue-400/30 text-yellow-300 text-xs font-semibold mb-6 backdrop-blur-md shadow-sm"
+                >
+                  <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
+                  <span>Shippy Soft Intelligent Air Express • Multi-Carrier Cloud Engine</span>
+                </motion.div>
+              ) : (
+                <motion.div
+                  variants={staggerItem}
+                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 text-xs font-semibold mb-6 backdrop-blur-md shadow-sm"
+                >
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>Official IATA Cargo Agent • Direct Airline Lift Access</span>
+                </motion.div>
+              )}
 
               <motion.h1
                 variants={blurUp}
-                className="h1-hero mb-5 text-white font-display tracking-tight"
+                className={`h1-hero mb-5 text-white ${isShippySoft ? 'font-display tracking-tight' : ''}`}
               >
-                {heroData?.title?.split("\n")[0] || "Next-Gen Global Logistics."}<br />
-                <span className="text-yellow-400 relative inline-block">
-                  {heroData?.title?.split("\n")[1] || "Engineered For Speed."}
-                  <motion.span
-                    aria-hidden="true"
-                    variants={drawLine}
-                    style={{ transformOrigin: 'left center' }}
-                    className="absolute left-0 -bottom-1 h-[3px] w-full rounded-full bg-yellow-400/80"
-                  />
-                </span>
+                {isShippySoft ? (
+                  <>
+                    {heroData?.title?.split("\n")[0] || "Next-Gen Global Logistics."}<br />
+                    <span className="text-yellow-400 relative inline-block">
+                      {heroData?.title?.split("\n")[1] || "Engineered For Speed."}
+                      <motion.span
+                        aria-hidden="true"
+                        variants={drawLine}
+                        style={{ transformOrigin: 'left center' }}
+                        className="absolute left-0 -bottom-1 h-[3px] w-full rounded-full bg-yellow-400/80"
+                      />
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    {heroData?.title?.split("\n")[0] || "Ship Internationally."}<br />
+                    <span className="text-[var(--brand-accent,#F0C75E)] relative inline-block">
+                      {heroData?.title?.split("\n")[1] || "Direct Verified Rates."}
+                      <motion.span
+                        aria-hidden="true"
+                        variants={drawLine}
+                        style={{ transformOrigin: 'left center' }}
+                        className="absolute left-0 -bottom-1 h-[3px] w-full rounded-full bg-[var(--brand-accent,#F0C75E)]"
+                      />
+                    </span>
+                  </>
+                )}
               </motion.h1>
 
               <motion.p 
@@ -982,21 +1012,25 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               {/* Floating Glassmorphism Badges */}
               <motion.div
                 variants={fastStagger}
-                className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 border-t border-blue-800/60 pt-6"
+                className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 border-t border-white/10 pt-6"
               >
-                {[
+                {(isShippySoft ? [
                   { value: '3-5 Days',  label: 'Fastest Door-to-Door', tone: 'text-yellow-400' },
                   { value: '50,000+',   label: 'Delivered Globally',     tone: 'text-white' },
                   { value: '100% CSB-V', label: 'Paperless Clearance',  tone: 'text-yellow-400' },
-                ].map(stat => (
+                ] : [
+                  { value: '18+ Yrs',    label: 'Established Network',  tone: 'text-[var(--brand-accent,#F0C75E)]' },
+                  { value: '50,000+',   label: 'Verified Deliveries',  tone: 'text-white' },
+                  { value: '220+',       label: 'Active Air Routes',    tone: 'text-[var(--brand-accent,#F0C75E)]' },
+                ]).map(stat => (
                   <motion.div
                     key={stat.value}
                     variants={popIn}
                     whileHover={{ y: -4, transition: { duration: 0.2 } }}
                     className="glass-dark p-3.5 rounded-2xl cursor-default border border-white/10"
                   >
-                    <p className={`text-xl font-bold font-display tracking-tight ${stat.tone}`}>{stat.value}</p>
-                    <p className="text-[11px] text-blue-200/80 font-medium">{stat.label}</p>
+                    <p className={`text-xl font-bold ${isShippySoft ? 'font-display' : ''} tracking-tight ${stat.tone}`}>{stat.value}</p>
+                    <p className="text-[11px] text-white/80 font-medium">{stat.label}</p>
                   </motion.div>
                 ))}
               </motion.div>
@@ -1314,49 +1348,51 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
         </div>
       </section>
 
-      {/* ── SHIPPY SOFT CLOUD NETWORK METRICS BAR ──────────────────────── */}
-      <section className="bg-white border-b border-slate-200/80 py-8 relative z-20 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-            <div className="flex items-center gap-3.5 p-3 rounded-2xl hover:bg-slate-50 transition-colors">
-              <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-brand shrink-0 shadow-xs">
-                <Plane size={24} className="text-brand" />
+      {/* ── SHIPPY SOFT CLOUD NETWORK METRICS BAR (Shippy Soft only) ──────── */}
+      {isShippySoft && (
+        <section className="bg-white border-b border-slate-200/80 py-8 relative z-20 shadow-xs">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+              <div className="flex items-center gap-3.5 p-3 rounded-2xl hover:bg-slate-50 transition-colors">
+                <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-brand shrink-0 shadow-xs">
+                  <Plane size={24} className="text-brand" />
+                </div>
+                <div>
+                  <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">3–5 Days</div>
+                  <div className="text-xs text-slate-500 font-medium">Global Express Transit</div>
+                </div>
               </div>
-              <div>
-                <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">3–5 Days</div>
-                <div className="text-xs text-slate-500 font-medium">Global Express Transit</div>
+              <div className="flex items-center gap-3.5 p-3 rounded-2xl hover:bg-slate-50 transition-colors">
+                <div className="w-12 h-12 rounded-2xl bg-yellow-50 border border-yellow-200 flex items-center justify-center text-yellow-600 shrink-0 shadow-xs">
+                  <Zap size={24} />
+                </div>
+                <div>
+                  <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Daily Uplift</div>
+                  <div className="text-xs text-slate-500 font-medium">Direct Ex-BOM, BLR, MAA, DEL</div>
+                </div>
               </div>
-            </div>
-            <div className="flex items-center gap-3.5 p-3 rounded-2xl hover:bg-slate-50 transition-colors">
-              <div className="w-12 h-12 rounded-2xl bg-yellow-50 border border-yellow-200 flex items-center justify-center text-yellow-600 shrink-0 shadow-xs">
-                <Zap size={24} />
+              <div className="flex items-center gap-3.5 p-3 rounded-2xl hover:bg-slate-50 transition-colors">
+                <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-brand shrink-0 shadow-xs">
+                  <ShieldCheck size={24} className="text-brand" />
+                </div>
+                <div>
+                  <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">100% Paperless</div>
+                  <div className="text-xs text-slate-500 font-medium">CSB-V Digital Customs Shield</div>
+                </div>
               </div>
-              <div>
-                <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Daily Uplift</div>
-                <div className="text-xs text-slate-500 font-medium">Direct Ex-BOM, BLR, MAA, DEL</div>
-              </div>
-            </div>
-            <div className="flex items-center gap-3.5 p-3 rounded-2xl hover:bg-slate-50 transition-colors">
-              <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-brand shrink-0 shadow-xs">
-                <ShieldCheck size={24} className="text-brand" />
-              </div>
-              <div>
-                <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">100% Paperless</div>
-                <div className="text-xs text-slate-500 font-medium">CSB-V Digital Customs Shield</div>
-              </div>
-            </div>
-            <div className="flex items-center gap-3.5 p-3 rounded-2xl hover:bg-slate-50 transition-colors">
-              <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shrink-0 shadow-xs">
-                <Star size={24} className="fill-amber-400 text-amber-500" />
-              </div>
-              <div>
-                <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">4.96 / 5.0</div>
-                <div className="text-xs text-slate-500 font-medium">Verified by 50,000+ Shippers</div>
+              <div className="flex items-center gap-3.5 p-3 rounded-2xl hover:bg-slate-50 transition-colors">
+                <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shrink-0 shadow-xs">
+                  <Star size={24} className="fill-amber-400 text-amber-500" />
+                </div>
+                <div>
+                  <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">4.96 / 5.0</div>
+                  <div className="text-xs text-slate-500 font-medium">Verified by 50,000+ Shippers</div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* ── LIVE RATE CALCULATOR RESULTS ─────────────────────────────── */}
       {result && (
@@ -1617,52 +1653,115 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
             </p>
           </motion.div>
 
-          {/* Asymmetric Shippy Soft Bento Grid Layout */}
-          <motion.div
-            variants={fastStagger}
-            initial="hidden"
-            whileInView="show"
-            viewport={VIEW_ONCE}
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-6"
-          >
-            {dynamicServices.map((service: any, index: number) => {
-              const isWide = index === 0 || index === 3;
-              return (
+          {/* Services Grid: Shippy Soft uses Asymmetric Bento Grid; UniEx uses classic 4-column cards */}
+          {isShippySoft ? (
+            <motion.div
+              variants={fastStagger}
+              initial="hidden"
+              whileInView="show"
+              viewport={VIEW_ONCE}
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-6"
+            >
+              {dynamicServices.map((service: any, index: number) => {
+                const isWide = index === 0 || index === 3;
+                return (
+                  <motion.div
+                    key={service.title}
+                    variants={fadeUp}
+                    whileHover={{ y: -6 }}
+                    className={`card hover-lift rounded-3xl transition-all duration-300 flex flex-col justify-between overflow-hidden group border border-slate-200/80 shadow-xs hover:shadow-xl ${
+                      isWide ? 'lg:col-span-7' : 'lg:col-span-5'
+                    }`}
+                  >
+                    <div>
+                      <div className={`relative w-full overflow-hidden ${isWide ? 'h-52 sm:h-60' : 'h-48'}`}>
+                        <Image
+                          src={service.image}
+                          alt={service.title}
+                          fill
+                          sizes="(max-width: 768px) 100vw, 50vw"
+                          className="object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
+                        <span className="absolute bottom-3 left-4 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-950 bg-yellow-400 px-3 py-1 rounded-full shadow-sm">
+                          {service.tag}
+                        </span>
+                      </div>
+
+                      <div className="p-6">
+                        <h3 className="text-lg sm:text-xl font-bold text-ink mb-2 group-hover:text-brand transition-colors font-display tracking-tight">
+                          {service.title}
+                        </h3>
+                        <p className="text-xs sm:text-sm text-ink-soft leading-relaxed mb-4 font-normal">
+                          {service.desc}
+                        </p>
+
+                        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4 border-t border-hairline pt-3">
+                          {service.highlights.map((h: string, i: number) => (
+                            <li key={i} className="flex items-center gap-2 text-xs text-ink-soft font-normal">
+                              <CheckCircle2 size={14} className="text-brand shrink-0" />
+                              <span>{h}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+
+                    <div className="px-6 pb-6 pt-2">
+                      <Link
+                        href={service.link}
+                        className="inline-flex items-center justify-between w-full text-xs sm:text-sm font-semibold text-brand hover:text-blue-700 pt-3 border-t border-hairline transition-colors"
+                      >
+                        <span>Explore Rates &amp; Book</span>
+                        <ArrowRight size={15} className="group-hover:translate-x-1.5 transition-transform" />
+                      </Link>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </motion.div>
+          ) : (
+            <motion.div
+              variants={fastStagger}
+              initial="hidden"
+              whileInView="show"
+              viewport={VIEW_ONCE}
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
+            >
+              {dynamicServices.map((service: any) => (
                 <motion.div
                   key={service.title}
                   variants={fadeUp}
                   whileHover={{ y: -6 }}
-                  className={`card hover-lift rounded-3xl transition-all duration-300 flex flex-col justify-between overflow-hidden group border border-slate-200/80 shadow-xs hover:shadow-xl ${
-                    isWide ? 'lg:col-span-7' : 'lg:col-span-5'
-                  }`}
+                  className="card hover-lift rounded-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group"
                 >
                   <div>
-                    <div className={`relative w-full overflow-hidden ${isWide ? 'h-52 sm:h-60' : 'h-48'}`}>
+                    <div className="relative h-44 w-full overflow-hidden">
                       <Image
                         src={service.image}
                         alt={service.title}
                         fill
-                        sizes="(max-width: 768px) 100vw, 50vw"
+                        sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw"
                         className="object-cover group-hover:scale-105 transition-transform duration-500"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
-                      <span className="absolute bottom-3 left-4 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-950 bg-yellow-400 px-3 py-1 rounded-full shadow-sm">
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                      <span className="absolute bottom-3 left-3 text-[10px] font-medium uppercase tracking-wider text-white bg-brand px-2.5 py-1 rounded-md">
                         {service.tag}
                       </span>
                     </div>
 
-                    <div className="p-6">
-                      <h3 className="text-lg sm:text-xl font-bold text-ink mb-2 group-hover:text-brand transition-colors font-display tracking-tight">
+                    <div className="p-5">
+                      <h3 className="text-base font-medium text-ink mb-2 group-hover:text-brand transition-colors">
                         {service.title}
                       </h3>
-                      <p className="text-xs sm:text-sm text-ink-soft leading-relaxed mb-4 font-normal">
+                      <p className="text-xs text-ink-soft leading-relaxed mb-4 font-normal">
                         {service.desc}
                       </p>
 
-                      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4 border-t border-hairline pt-3">
+                      <ul className="space-y-2 mb-4 border-t border-hairline pt-3">
                         {service.highlights.map((h: string, i: number) => (
                           <li key={i} className="flex items-center gap-2 text-xs text-ink-soft font-normal">
-                            <CheckCircle2 size={14} className="text-brand shrink-0" />
+                            <Check size={13} className="text-brand shrink-0" strokeWidth={3} />
                             <span>{h}</span>
                           </li>
                         ))}
@@ -1670,19 +1769,19 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                     </div>
                   </div>
 
-                  <div className="px-6 pb-6 pt-2">
+                  <div className="px-5 pb-5">
                     <Link
                       href={service.link}
-                      className="inline-flex items-center justify-between w-full text-xs sm:text-sm font-semibold text-brand hover:text-blue-700 pt-3 border-t border-hairline transition-colors"
+                      className="inline-flex items-center justify-between w-full text-xs font-medium text-brand hover:underline pt-2 border-t border-hairline"
                     >
-                      <span>Explore Rates &amp; Book</span>
-                      <ArrowRight size={15} className="group-hover:translate-x-1.5 transition-transform" />
+                      <span>Learn details &amp; rates</span>
+                      <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
                     </Link>
                   </div>
                 </motion.div>
-              );
-            })}
-          </motion.div>
+              ))}
+            </motion.div>
+          )}
 
         </div>
       </section>

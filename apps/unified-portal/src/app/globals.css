@@ -1,9 +1,28 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   Shippy Soft — Next-Gen Logistics Platform
-   Design System: Royal Blue, Electric Yellow & Space Grotesk Display
+   Multi-Tenant Design Systems:
+   - UniEx: Original sharp brutalist corners, Outfit typography, Forest Green
+   - Shippy Soft: Modern rounded curves, Plus Jakarta & Space Grotesk, Blue & Yellow
    ========================================================================== */
+
+/* UniEx Tenant Scoped Styles */
+[data-tenant="uniex"] *,
+[data-tenant="uniex"] *::before,
+[data-tenant="uniex"] *::after {
+  border-radius: 0 !important;
+}
+
+[data-tenant="uniex"] body {
+  font-family: var(--font-outfit), 'Inter', system-ui, sans-serif !important;
+}
+
+[data-tenant="uniex"] h1,
+[data-tenant="uniex"] h2,
+[data-tenant="uniex"] h3,
+[data-tenant="uniex"] h4 {
+  font-family: var(--font-outfit), 'Inter', system-ui, sans-serif !important;
+}
 
 @theme {
   --font-sans: var(--font-jakarta), 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
