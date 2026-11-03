@@ -26,6 +26,7 @@ _DEVELOPMENT_ORIGINS: List[str] = [
 # documented as live; the custom domain serves the customer portal.
 _PRODUCTION_ORIGINS: List[str] = [
     "https://uniex.santhoshv.xyz",
+    "https://shippysoft.santhoshv.xyz",
     "https://admin.santhoshv.xyz",
     "https://adminuniex.santhoshv.xyz",
     "https://superadmin.santhoshv.xyz",
@@ -33,6 +34,14 @@ _PRODUCTION_ORIGINS: List[str] = [
     "https://pickup.santhoshv.xyz",
     "https://pickupuniex.santhoshv.xyz",
     "https://uniexcourierandcargo.com",
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://localhost:3002",
+    "http://localhost:3003",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:3001",
+    "http://127.0.0.1:3002",
+    "http://127.0.0.1:3003",
 ]
 
 

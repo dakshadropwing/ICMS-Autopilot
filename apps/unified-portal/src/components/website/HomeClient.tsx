@@ -801,9 +801,9 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
               >
                 {isShippySoft ? (
                   <>
-                    {heroData?.title?.split("\n")[0] || "Next-Gen Global Logistics."}<br />
+                    {(heroData?.title?.includes("Next-Gen") || heroData?.title?.includes("Shippy") ? heroData.title.split("\n")[0] : "Next-Gen Global Logistics.")}<br />
                     <span className="text-yellow-400 relative inline-block">
-                      {heroData?.title?.split("\n")[1] || "Engineered For Speed."}
+                      {(heroData?.title?.includes("Next-Gen") || heroData?.title?.includes("Shippy") ? (heroData.title.split("\n")[1] || "Engineered For Speed.") : "Engineered For Speed.")}
                       <motion.span
                         aria-hidden="true"
                         variants={drawLine}
@@ -832,7 +832,9 @@ export default function HomeClient({ cmsData }: { cmsData: any }) {
                 variants={staggerItem}
                 className="text-blue-100/90 text-base sm:text-lg max-w-xl leading-relaxed mb-8 font-normal"
               >
-                {heroData?.subtitle || "Instant wholesale rate comparison across DHL Express, FedEx South WH, UPS Saver, Aramex, and Atlantic Economy. Complimentary vacuum packaging and doorstep pickup included."}
+                {isShippySoft 
+                  ? (heroData?.subtitle?.includes("Shippy") ? heroData.subtitle : "Autonomous AI-orchestrated carrier routing, enterprise multi-tenant analytics, and high-velocity global supply chain logistics.")
+                  : (heroData?.subtitle || "Instant wholesale rate comparison across DHL Express, FedEx South WH, UPS Saver, Aramex, and Atlantic Economy. Complimentary vacuum packaging and doorstep pickup included.")}
               </motion.p>
 
               {/* Quick track input. Result renders inline, no page navigation. */}

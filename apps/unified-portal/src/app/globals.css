@@ -80,8 +80,32 @@
   --color-canvas: var(--bg-page);
 }
 
-/* ── Design tokens: Shippy Soft (Blue & Yellow) ─────────────────────────── */
-:root {
+/* ── Design tokens: UniEx (Forest Green & Gold) ────────────────────────── */
+:root,
+[data-tenant="uniex"] {
+  color-scheme: light;
+
+  /* Brand: Forest Green Primary & Gold Accent */
+  --brand-primary:      #2C6E35;   /* signature uniex forest green */
+  --brand-dark:         #1E4D25;   /* deep forest green */
+  --brand-light:        #EAF5EB;   /* clean soft green tint background */
+  --brand-tint-border:  #C6E6C9;   /* subtle green tint edge */
+  --brand-accent:       #F0C75E;   /* warm gold accent */
+  --brand-yellow:       #F0C75E;   /* warm gold accent */
+  --brand-yellow-dark:  #D4A838;
+  --brand-surface-dark: #0A1F0D;   /* deep pine surface */
+  --brand-surface-darker:#061408;  /* midnight pine background */
+  --ink-deep:           #0A1F0D;
+  --ink-deep-2:         #061408;
+
+  /* Button / Accent tokens */
+  --brand-blue:         #2C6E35;
+  --brand-blue-dark:    #1E4D25;
+  --brand-blue-text:    #ffffff;
+}
+
+/* ── Design tokens: Shippy Soft (Royal Blue & Yellow) ───────────────────── */
+[data-tenant="shippysoft"] {
   color-scheme: light;
 
   /* Brand: Royal Blue Primary & Energetic Yellow Accent */
@@ -94,11 +118,16 @@
   --brand-yellow-dark:  #EAB308;   /* warm gold yellow */
   --brand-surface-dark: #081830;   /* deep navy surface for header strip / ticker */
   --brand-surface-darker:#040C18;  /* midnight background */
+  --ink-deep:           #081830;
+  --ink-deep-2:         #040C18;
 
-  /* Tenant Branding (set by TenantConfigContext, fallback to default brand colors) */
-  --brand-blue:         #2563EB;   /* primary button color */
-  --brand-blue-dark:    #1D4ED8;   /* button hover/active state */
-  --brand-blue-text:    #ffffff;   /* button text color */
+  /* Button / Accent tokens */
+  --brand-blue:         #2563EB;
+  --brand-blue-dark:    #1D4ED8;
+  --brand-blue-text:    #ffffff;
+}
+
+:root {
 
   /* Surface */
   --bg-page:            #F8FAFC;

@@ -66,8 +66,9 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const tenantSlug = process.env.NEXT_PUBLIC_TENANT_SLUG || "uniex";
   return (
-    <html lang="en" data-theme="light" data-scroll-behavior="smooth">
+    <html lang="en" data-tenant={tenantSlug} data-theme="light" data-scroll-behavior="smooth">
       <head>
         <meta name="theme-color" content="#2563EB" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />

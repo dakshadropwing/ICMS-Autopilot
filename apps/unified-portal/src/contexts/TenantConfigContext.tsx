@@ -83,6 +83,15 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
         const effectiveSlug = subdomain || envSlug;
         setTenantSlugState(effectiveSlug);
 
+        const isInitialShippy = effectiveSlug === 'shippysoft';
+        setIsShippySoft(isInitialShippy);
+        document.documentElement.setAttribute('data-tenant', isInitialShippy ? 'shippysoft' : 'uniex');
+        if (isInitialShippy) {
+          document.body.style.fontFamily = "var(--font-jakarta), 'Plus Jakarta Sans', system-ui, sans-serif";
+        } else {
+          document.body.style.fontFamily = "var(--font-outfit), 'Inter', system-ui, sans-serif";
+        }
+
         const headers: Record<string, string> = {
           Accept: 'application/json',
           'x-tenant-slug': effectiveSlug,
