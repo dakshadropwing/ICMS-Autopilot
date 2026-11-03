@@ -33,16 +33,16 @@ const FOOTER_LINKS = {
 };
 
 export default function Footer() {
-  const { config } = useTenantConfig();
+  const { config, isShippySoft } = useTenantConfig();
   const companyName =
     config?.branding?.white_label_portal_name ||
     config?.company_name ||
-    'Shippy Soft';
+    (isShippySoft ? 'Shippy Soft' : 'UniEx Courier');
   const contactEmail = config?.email ?? null;
   const contactPhone = config?.phone ?? null;
 
   return (
-    <footer className="mt-auto border-t border-blue-900/60 bg-[#0B192C] text-slate-300 print:hidden">
+    <footer className={`mt-auto border-t print:hidden ${isShippySoft ? 'border-blue-900/60 bg-[#0B192C] text-slate-300' : 'border-[#1E4D25] bg-[#0A1F0D] text-slate-300'}`}>
       <div className="mx-auto max-w-7xl px-6 pb-8 pt-16 lg:px-8">
         <div className="mb-12 grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">
@@ -50,7 +50,7 @@ export default function Footer() {
               <Logo size="md" variant="light" />
             </div>
             <p className="max-w-xs text-sm leading-relaxed text-slate-300" suppressHydrationWarning>
-              {companyName}. Next-generation intelligent international shipping and automated logistics.
+              {companyName}. {isShippySoft ? 'Next-generation intelligent international shipping and automated logistics.' : 'Direct verified rates, automated customs clearance, and global air courier dispatch.'}
             </p>
 
             {(contactEmail || contactPhone) && (

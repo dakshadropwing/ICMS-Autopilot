@@ -43,7 +43,8 @@ export default function NavbarClient() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const { config } = useTenantConfig();
+  const { config, isShippySoft } = useTenantConfig();
+  const portalName = config?.branding?.white_label_portal_name || config?.company_name || (isShippySoft ? 'Shippy Soft' : 'UniEx Courier');
   const { hasFeature } = useFeatureFlags();
   const showWallet = isLoggedIn && user?.role === 'customer' && hasFeature('wallet');
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
@@ -196,7 +197,7 @@ export default function NavbarClient() {
               href="/"
               className="flex-shrink-0 select-none transition-transform hover:opacity-95"
               onClick={() => setMobileOpen(false)}
-              aria-label="Shippy Soft Home"
+              aria-label={`${portalName} Home`}
             >
               <Logo size="md" variant="dark" priority />
             </Link>
@@ -336,7 +337,7 @@ export default function NavbarClient() {
                               className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-800 rounded-lg hover:bg-brand-light/70 hover:text-brand transition-colors"
                             >
                               <Wallet size={14} className="text-slate-500" />
-                              <span className="flex-1">Shippy Soft Wallet</span>
+                              <span className="flex-1">{portalName} Wallet</span>
                               {walletBalance !== null && (
                                 <span className="tabular-nums font-bold text-blue-800 bg-blue-100/80 px-2 py-0.5 rounded-md text-[11px]">
                                   ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

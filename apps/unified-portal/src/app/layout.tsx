@@ -42,15 +42,18 @@ export async function generateMetadata(): Promise<Metadata> {
     }
   } catch (error) {}
 
+  const isShippy = process.env.NEXT_PUBLIC_TENANT_SLUG === 'shippysoft';
   return {
-    title: "Shippy Soft — Global Express & Logistics Management",
-    description: "Ship worldwide with real-time rates, live tracking, and door-to-door automated pickup with Shippy Soft.",
-    keywords: "shippy soft, international courier, parcel tracking, express logistics",
+    title: isShippy ? "Shippy Soft — Global Express & Logistics Management" : "UniEx Express — International Courier & Freight",
+    description: isShippy
+      ? "Ship worldwide with real-time rates, live tracking, and door-to-door automated pickup with Shippy Soft."
+      : "Ship worldwide with real-time rates, live tracking, and door-to-door pickup with UniEx.",
+    keywords: isShippy ? "shippy soft, international courier, parcel tracking, express logistics" : "uniex, international courier, air freight, customs clearance",
     manifest: "/manifest.json",
     appleWebApp: {
       capable: true,
       statusBarStyle: "default",
-      title: "Shippy Soft",
+      title: isShippy ? "Shippy Soft" : "UniEx Express",
     },
     other: {
       "mobile-web-app-capable": "yes",
