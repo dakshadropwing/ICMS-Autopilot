@@ -77,48 +77,38 @@ export default function BlogPage() {
   return (
     <div className="min-h-screen bg-[#F9FBF9] font-sans selection:bg-brand selection:text-white">
       {/* ── HERO SECTION ───────────────────────────────────────────── */}
-      <section className="relative overflow-hidden bg-[#0A1D0D] py-16 text-white lg:py-24 fx fx-dark-mesh fx-grain fx-drift">
-        <div className="absolute inset-0 z-0">
-          <Image
-            src="/images/services_cargo_fleet.jpg"
-            alt="International Logistics & Shipping Blog"
-            fill
-            sizes="100vw"
-            className="object-cover opacity-20"
-            priority
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#071709]/95 via-[#0C2510]/85 to-transparent" />
-        </div>
+      <section className="relative overflow-hidden bg-[#071328] py-16 text-white lg:py-24">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,#1E40AF40,transparent_50%),radial-gradient(circle_at_80%_80%,#F59E0B20,transparent_50%)] pointer-events-none" />
 
         <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <motion.div variants={staggerContainer} initial="hidden" animate="show" className="max-w-3xl">
             <motion.div variants={staggerItem}>
-              <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-4 py-1.5 text-xs font-medium uppercase tracking-widest text-emerald-300">
-                <BookOpen size={13} className="text-emerald-300" />
-                UniEx Shipping Intelligence & Guides
+              <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-400 backdrop-blur-md">
+                <BookOpen size={13} className="text-amber-400" />
+                Shippy Soft Freight Intelligence &amp; Corridor Guides
               </span>
             </motion.div>
 
-            <motion.h1 variants={staggerItem} className="mb-5 text-4xl font-medium tracking-tight text-white sm:text-5xl lg:text-6xl">
-              Insights, Guides & <br />
-              <span className="text-[var(--accent-gold)]">Global Shipping Advice.</span>
+            <motion.h1 variants={staggerItem} className="mb-5 text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl font-display">
+              Insights, Guides &amp; <br />
+              <span className="bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-200 bg-clip-text text-transparent">Global Logistics Advisory.</span>
             </motion.h1>
 
-            <motion.p variants={staggerItem} className="mb-8 text-base leading-relaxed text-emerald-100/80 sm:text-lg">
-              Expert guides on university documents, customs clearance, export compliance, packaging tips, and cross-border freight savings.
+            <motion.p variants={staggerItem} className="mb-8 text-base leading-relaxed text-blue-100/80 sm:text-lg">
+              Expert guides on multi-carrier rate arbitrage, customs CSB-V automation, university dockets, and cross-border e-commerce expansion.
             </motion.p>
 
             <motion.div variants={staggerItem} className="relative max-w-xl">
-              <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-emerald-300/70" />
+              <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-amber-400" />
               <input
                 type="text"
                 placeholder="Search articles, customs rules, university guides, packaging..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-2xl border border-white/20 bg-white/10 py-3.5 pl-12 pr-4 text-sm text-white placeholder-emerald-100/50 backdrop-blur-md transition-all focus:border-emerald-400 focus:bg-white/15 focus:outline-hidden"
+                className="w-full rounded-2xl border border-blue-400/30 bg-white/10 py-3.5 pl-12 pr-4 text-sm text-white placeholder-blue-200/50 backdrop-blur-md transition-all focus:border-amber-400 focus:bg-white/15 focus:outline-hidden"
               />
               {searchQuery && (
-                <button onClick={() => setSearchQuery('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-medium text-emerald-300 hover:text-white">
+                <button onClick={() => setSearchQuery('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-400 hover:text-white">
                   Clear
                 </button>
               )}

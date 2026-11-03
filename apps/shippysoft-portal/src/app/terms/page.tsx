@@ -21,12 +21,12 @@ interface Section {
 }
 
 export default function TermsAndConditionsPage() {
-  const { config } = useTenantConfig();
+  const { config, isShippySoft } = useTenantConfig();
   const companyName =
     config?.branding?.white_label_portal_name ||
     config?.company_name ||
-    'UniEx Courier & Freight Services';
-  const contactEmail = config?.email || 'uniexam@gmail.com';
+    (isShippySoft ? 'Shippy Soft Logistics' : 'UniEx Courier & Freight Services');
+  const contactEmail = config?.email || (isShippySoft ? 'support@shippysoft.com' : 'uniexam@gmail.com');
   const contactPhone = config?.phone || '+91 96008 79666';
 
   const [searchQuery, setSearchQuery] = useState('');

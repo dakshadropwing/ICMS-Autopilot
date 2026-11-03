@@ -33,24 +33,26 @@ const FOOTER_LINKS = {
 };
 
 export default function Footer() {
-  const { config, isShippySoft } = useTenantConfig();
+  const { config } = useTenantConfig();
   const companyName =
     config?.branding?.white_label_portal_name ||
     config?.company_name ||
-    (isShippySoft ? 'Shippy Soft' : 'UniEx Courier');
+    'International Courier & Freight Services';
   const contactEmail = config?.email ?? null;
   const contactPhone = config?.phone ?? null;
 
   return (
-    <footer className={`mt-auto border-t print:hidden ${isShippySoft ? 'border-blue-900/60 bg-[#0B192C] text-slate-300' : 'border-[#1E4D25] bg-[#0A1F0D] text-slate-300'}`}>
+    <footer className="mt-auto border-t border-[#17451E] bg-[#0F2B13] text-emerald-100/70 print:hidden">
       <div className="mx-auto max-w-7xl px-6 pb-8 pt-16 lg:px-8">
         <div className="mb-12 grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">
             <div className="mb-4">
               <Logo size="md" variant="light" />
             </div>
-            <p className="max-w-xs text-sm leading-relaxed text-slate-300" suppressHydrationWarning>
-              {companyName}. {isShippySoft ? 'Next-generation intelligent international shipping and automated logistics.' : 'Direct verified rates, automated customs clearance, and global air courier dispatch.'}
+            {/* Was text-gray-500, which sat at roughly 2:1 against this dark
+                green. Raised to the footer's own text colour. */}
+            <p className="max-w-xs text-sm leading-relaxed text-emerald-100/70" suppressHydrationWarning>
+              {companyName}. Trusted since 2006 for reliable international shipping from India.
             </p>
 
             {(contactEmail || contactPhone) && (
@@ -91,7 +93,7 @@ export default function Footer() {
               <ul className="space-y-3 text-sm">
                 {links.map((link) => (
                   <li key={link.label}>
-                    <Link href={link.href} className="transition-colors hover:text-yellow-400">
+                    <Link href={link.href} className="transition-colors hover:text-emerald-300">
                       {link.label}
                     </Link>
                   </li>
@@ -109,7 +111,7 @@ export default function Footer() {
          * rather than restyled. If a real status endpoint lands, this is the
          * place to surface it.
          */}
-        <div className="flex flex-col items-center justify-between gap-3 border-t border-blue-900/60 pt-6 text-xs text-slate-400 sm:flex-row">
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-[#17451E] pt-6 text-xs text-emerald-100/60 sm:flex-row">
           <p>
             &copy; {new Date().getFullYear()} {companyName}. All rights reserved.
           </p>
@@ -130,10 +132,10 @@ export default function Footer() {
             reads as the builder's credit rather than part of the tenant's own
             legal line, which matters on white-labelled portals where
             companyName is the customer's brand. */}
-        <div className="mt-4 flex justify-center border-t border-blue-950/80 pt-4">
-          <p className="text-[11px] font-normal tracking-wide text-slate-400">
+        <div className="mt-4 flex justify-center border-t border-[#17451E]/60 pt-4">
+          <p className="text-[11px] font-normal tracking-wide text-emerald-100/45">
             Powered by{' '}
-            <span className="font-medium text-slate-200">Fenixa Solutions</span>
+            <span className="font-medium text-emerald-200/80">Fenixa Solutions</span>
           </p>
         </div>
       </div>

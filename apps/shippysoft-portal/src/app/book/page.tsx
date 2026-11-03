@@ -44,7 +44,7 @@ import { errorMessage } from '@/lib/errorMessage';
 import { validateKycFile } from '@/lib/kycUpload';
 
 const API_URL = getApiBaseUrl();
-const DRAFT_STORAGE_KEY = 'uniex_booking_draft_v1';
+const DRAFT_STORAGE_KEY = 'shippysoft_booking_draft_v1';
 // Mirrors backend MINIMUM_ESTIMATE_WEIGHT_KG (schemas/shipment.py) — the
 // conservative floor weight used to price a weight-pending booking.
 const MINIMUM_ESTIMATE_WEIGHT_KG = 1.0;
@@ -444,7 +444,7 @@ function OrderSummary({
           <div>
             <span className="text-xs font-bold text-gray-700 block">Total Payable</span>
             <span className="text-xs text-gray-500 font-medium">
-              {paymentMethod === 'WALLET' ? 'Paid from UniEx Wallet' : 'All-Inclusive'}
+              {paymentMethod === 'WALLET' ? 'Paid from Shippy Soft Wallet' : 'All-Inclusive'}
             </span>
           </div>
           <span className="text-3xl font-extrabold text-brand">
@@ -1109,7 +1109,7 @@ function BookContent() {
           : undefined;
 
         if (match) {
-          const cName = match.courier_name || match.service_tier_title || 'UniEx Express';
+          const cName = match.courier_name || match.service_tier_title || 'Shippy Soft Express';
           const sName = match.service_name || match.service_tier_title || cName;
           const rawVCode = (match.carrier_code || (match as any).recommended_vendor_code || '').toUpperCase();
           const vCode = isPlatformOrTier(rawVCode) ? '' : rawVCode;
@@ -1804,7 +1804,7 @@ function BookContent() {
     if (!destinationCountry) {
       errors.destinationCountry = 'Please select a destination country.';
     } else if (isDomesticDestination(destinationCountry)) {
-      errors.destinationCountry = 'UniEx ships internationally only — please choose a destination outside India.';
+      errors.destinationCountry = 'Shippy Soft ships internationally only — please choose a destination outside India.';
     }
     const postalCheck = validatePostalCode(destinationPostal, destinationCountry);
     if (!postalCheck.valid) {
@@ -2452,7 +2452,7 @@ function BookContent() {
                                     try {
                                       const resp = await fetch(
                                         `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1`,
-                                        { headers: { 'User-Agent': 'UniEx-Portal/1.0' } }
+                                        { headers: { 'User-Agent': 'ShippySoft-Portal/1.0' } }
                                       );
                                       if (!resp.ok) throw new Error('Lookup failed');
                                       const geo = await resp.json();
@@ -3851,7 +3851,7 @@ function BookContent() {
                             { id: 'UPI', label: 'Direct UPI QR', desc: 'GPay, PhonePe, Paytm' },
                             ...(walletEnabled && isLoggedIn ? [{
                               id: 'WALLET',
-                              label: 'UniEx Wallet',
+                              label: 'Shippy Soft Wallet',
                               desc: walletBalance !== null
                                 ? `Balance ₹${walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                                 : 'Pay instantly from balance',

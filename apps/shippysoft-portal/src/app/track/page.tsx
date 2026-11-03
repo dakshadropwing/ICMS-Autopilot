@@ -177,30 +177,26 @@ function TrackContent() {
       <WhatsAppButton message={result ? `Hi${companyName ? ` ${companyName}` : ''}, I want updates for booking: ${result.booking_number}` : undefined} />
 
       {/* ── HERO TRACKING SEARCH SECTION ───────────────────────────────────── */}
-      <section className="relative py-12 text-white overflow-hidden bg-[#0A1F0D] fx fx-dark-mesh fx-grain fx-drift">
-        {/* Animated Mesh & Grain */}
-        <div className="absolute inset-0 z-0 opacity-40">
-          <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-brand rounded-full blur-[100px] opacity-70" aria-hidden="true" />
-          <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-brand-dark rounded-full blur-[120px] opacity-70" aria-hidden="true" />
-        </div>
+      <section className="relative py-14 sm:py-20 text-white overflow-hidden bg-[#071328]">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,#1E40AF40,transparent_50%),radial-gradient(circle_at_80%_80%,#F59E0B20,transparent_50%)] pointer-events-none" />
 
         <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center relative z-10">
           
-          <div className="glass-dark-strong inline-flex items-center gap-2 text-emerald-200 text-[11px] font-medium uppercase tracking-widest px-4 py-1.5 rounded-full mb-7">
-            <ShieldCheck size={14} className="text-[var(--accent-primary)]" /> Live air courier tracking
+          <div className="inline-flex items-center gap-2 rounded-full bg-blue-500/10 border border-blue-400/30 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-400 mb-6 backdrop-blur-md">
+            <ShieldCheck size={14} className="text-amber-400" /> Real-Time Satellite Telemetry
           </div>
 
-          <h1 className="h1-hero text-white mb-4">
-            Track your <span className="gradient-text-accent">shipment.</span>
+          <h1 className="text-3xl sm:text-5xl font-extrabold text-white mb-4 tracking-tight font-display">
+            Track your <span className="bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-200 bg-clip-text text-transparent">shipment.</span>
           </h1>
-          <p className="text-emerald-100/70 text-sm sm:text-base max-w-lg mx-auto mb-10 font-normal">
-            Enter your booking reference or carrier AWB number to get real-time updates.
+          <p className="text-blue-100/80 text-sm sm:text-base max-w-lg mx-auto mb-10 font-normal">
+            Enter your booking reference or carrier AWB number to query live corridor milestones.
           </p>
 
           {/* Search bar */}
-          <form role="search" onSubmit={e => { e.preventDefault(); handleTrack(); }} className="glass-dark flex flex-col sm:flex-row rounded-2xl overflow-hidden p-2 max-w-xl mx-auto gap-2">
+          <form role="search" onSubmit={e => { e.preventDefault(); handleTrack(); }} className="bg-slate-900/90 border border-blue-400/30 backdrop-blur-xl flex flex-col sm:flex-row rounded-3xl p-2.5 max-w-xl mx-auto gap-2 shadow-2xl">
             <div className="flex-1 flex items-center px-4">
-              <Search size={20} className="text-emerald-200 shrink-0 mr-3" />
+              <Search size={20} className="text-amber-400 shrink-0 mr-3" />
               <label htmlFor="track-reference" className="sr-only">
                 Booking number or AWB
               </label>
@@ -210,21 +206,21 @@ function TrackContent() {
                 value={trackingId}
                 onChange={e => setTrackingId(e.target.value)}
                 placeholder="Enter booking number or AWB"
-                className="w-full py-3 text-base text-white bg-transparent focus:outline-none placeholder-emerald-100/60"
+                className="w-full py-3 text-base text-white bg-transparent focus:outline-none placeholder-slate-400 font-semibold"
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="bg-white hover:bg-emerald-50 disabled:opacity-60 text-[#0A1F0D] px-8 min-h-12 rounded-md font-medium text-sm flex items-center justify-center gap-2 transition-[background-color,transform] duration-150 active:scale-[0.98] shrink-0"
+              className="bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 px-8 min-h-12 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md shrink-0 cursor-pointer"
             >
-              {loading ? <Loader2 size={18} className="animate-spin text-brand" aria-hidden="true" /> : null}
+              {loading ? <Loader2 size={18} className="animate-spin text-slate-950" aria-hidden="true" /> : null}
               {loading ? 'Searching' : 'Track'}
             </button>
           </form>
 
           {error && (
-            <div role="alert" className="mt-4 max-w-xl mx-auto bg-red-950/60 backdrop-blur-xl border border-red-400/40 rounded-md px-5 py-3 text-red-100 text-xs font-normal">
+            <div role="alert" className="mt-4 max-w-xl mx-auto bg-red-950/80 backdrop-blur-xl border border-red-500/40 rounded-2xl px-5 py-3 text-red-200 text-xs font-semibold">
               {error}
             </div>
           )}
@@ -276,10 +272,10 @@ function TrackContent() {
             </div>
 
             {/* Support CTA */}
-            <div className="bg-[#0A1D0D] rounded-2xl p-7 text-center">
-              <p className="text-xs font-medium text-emerald-400 uppercase tracking-widest mb-2">Need Help?</p>
-              <h3 className="text-lg font-bold text-white mb-1 tracking-tight">Can&apos;t find your shipment?</h3>
-              <p className="text-sm text-emerald-100/80 mb-5 font-normal">Our support team is ready to help within minutes.</p>
+            <div className="bg-[#071328] rounded-3xl p-8 text-center border border-blue-500/20 shadow-xl">
+              <p className="text-xs font-bold text-amber-400 uppercase tracking-widest mb-2">Need Immediate Telemetry Assistance?</p>
+              <h3 className="text-lg font-bold text-white mb-1 tracking-tight font-display">Can&apos;t find your booking reference?</h3>
+              <p className="text-sm text-blue-100/75 mb-6 font-normal">Our 24/7 operations desk is standing by on WhatsApp.</p>
               <div className="flex flex-wrap justify-center gap-3">
                 <a
                   href="https://wa.me/919600879666"

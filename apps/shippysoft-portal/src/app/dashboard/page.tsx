@@ -516,7 +516,7 @@ function OnboardingModal({ onClose }: { onClose: () => void }) {
             <div className="w-12 h-12 bg-white/15 rounded-2xl flex items-center justify-center mb-4">
               <Sparkles size={22} strokeWidth={2} />
             </div>
-            <h2 className="text-2xl font-medium leading-tight">Welcome to UniEx!</h2>
+            <h2 className="text-2xl font-extrabold leading-tight font-display">Welcome to Shippy Soft!</h2>
             <p className="text-white/80 text-sm mt-1 font-normal">
               International shipping, made simple.
             </p>
@@ -2466,7 +2466,7 @@ export default function DashboardPage() {
           </h2>
           <div className="grid grid-cols-3 gap-3">
             <a
-              href="https://wa.me/919600879666?text=Hi%20UniEx!%20I%20need%20help%20with%20a%20shipment."
+              href="https://wa.me/919600879666?text=Hi%20Shippy%20Soft!%20I%20need%20help%20with%20a%20shipment."
               target="_blank"
               rel="noopener noreferrer"
               className="group flex flex-col items-center gap-2 bg-white rounded-2xl border border-gray-100 p-4 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-card-hover)] hover:-translate-y-0.5 transition-all text-center"

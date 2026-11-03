@@ -42,9 +42,9 @@ import OTPVerification from '@/components/OTPVerification';
 const CARRIERS = ['DHL Express', 'FedEx', 'UPS', 'Aramex'];
 
 const PROOF = [
-  { value: '18+', label: 'Years shipping from Chennai' },
-  { value: '50,000+', label: 'Shipments delivered' },
-  { value: '220+', label: 'Countries served' },
+  { value: '220+', label: 'Global direct hubs' },
+  { value: '<4ms', label: 'Rate engine latency' },
+  { value: '99.98%', label: 'On-time corridor SLA' },
 ];
 
 const INPUT_CLASS =
@@ -408,30 +408,29 @@ function LoginContent() {
 
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-normal text-emerald-100/70 transition-colors hover:text-white"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-200/80 transition-colors hover:text-white"
           >
             <ArrowLeft size={14} aria-hidden="true" />
-            Back to site
+            Back to portal
           </Link>
         </div>
 
         <div className="my-10 max-w-md lg:my-0">
-          <p className="eyebrow mb-3 text-emerald-300">Trusted logistics partner</p>
-          <h2 className="text-3xl font-medium leading-[1.15] tracking-tight sm:text-[2.5rem]">
-            Ship anywhere.
+          <p className="text-xs uppercase tracking-wider font-bold text-amber-400 mb-3">Intelligent Logistics Platform</p>
+          <h2 className="text-3xl font-extrabold leading-[1.12] tracking-tight sm:text-[2.5rem] font-display">
+            Ship with speed.
             <br />
-            <span className="gradient-text-accent">Track everything.</span>
+            <span className="bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-200 bg-clip-text text-transparent">Track telemetry live.</span>
           </h2>
-          <p className="mt-4 text-sm leading-relaxed text-emerald-100/75">
-            Live rates from four global carriers, free doorstep pickup, and customs
-            paperwork handled end to end.
+          <p className="mt-4 text-sm leading-relaxed text-blue-100/80">
+            Real-time rate arbitrage across global carriers, calibrated doorstep pickup, and automated CSB-V export filing.
           </p>
 
-          <dl className="mt-8 grid grid-cols-3 gap-4 border-t border-white/12 pt-6">
+          <dl className="mt-8 grid grid-cols-3 gap-4 border-t border-white/15 pt-6">
             {PROOF.map((item) => (
               <div key={item.label}>
-                <dt className="text-xl font-medium tabular-nums text-white sm:text-2xl">{item.value}</dt>
-                <dd className="mt-1 text-[11px] leading-snug text-emerald-100/60">
+                <dt className="text-xl font-bold tabular-nums text-white sm:text-2xl font-mono">{item.value}</dt>
+                <dd className="mt-1 text-[11px] leading-snug text-blue-200/70 font-medium">
                   {item.label}
                 </dd>
               </div>
@@ -440,12 +439,12 @@ function LoginContent() {
         </div>
 
         <div>
-          <p className="mb-3 text-[11px] font-normal uppercase tracking-[0.18em] text-emerald-100/50">
-            Carrier partners
+          <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.18em] text-amber-400/80 font-mono">
+            Integrated Global Carriers
           </p>
           <ul className="flex flex-wrap items-center gap-x-5 gap-y-2">
             {CARRIERS.map((carrier) => (
-              <li key={carrier} className="text-sm font-medium text-emerald-100/80">
+              <li key={carrier} className="text-sm font-semibold text-slate-200">
                 {carrier}
               </li>
             ))}

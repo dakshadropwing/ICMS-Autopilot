@@ -216,27 +216,27 @@ function RegisterContent() {
           className="scale-105 object-cover object-center opacity-40 blur-[2px]"
           priority
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#071709]/95 via-[#0C2510]/90 to-[#061408]/95" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#071328]/95 via-[#0B192C]/90 to-[#071328]/95" />
       </div>
 
       <div className="relative z-10 w-full max-w-md px-4 sm:px-6">
         <motion.div variants={fadeUp} initial="hidden" animate="show">
           <div className="mb-6 text-center">
-            <Link href="/" className="mb-4 inline-flex" aria-label="UniEx home">
+            <Link href="/" className="mb-4 inline-flex" aria-label="Shippy Soft home">
               <Logo size="md" variant="light" />
             </Link>
-            <p className="eyebrow mb-2 justify-center text-emerald-300">
-              {step === 'verify_otp' ? 'Step 2 of 2' : 'Join UniEx'}
+            <p className="text-xs uppercase tracking-wider font-bold text-amber-400 mb-2">
+              {step === 'verify_otp' ? 'Step 2 of 2' : 'Join Shippy Soft'}
             </p>
-            <h1 className="mb-2 text-3xl font-medium tracking-tight text-white">
+            <h1 className="mb-2 text-3xl font-extrabold tracking-tight text-white font-display">
               {step === 'verify_otp' ? 'Verify your account' : 'Create account'}
             </h1>
-            <p className="text-xs font-normal text-emerald-100/80">
+            <p className="text-xs font-normal text-blue-100/80">
               {step === 'verify_otp'
                 ? form.phone.trim()
                   ? 'We sent the same code to your email and your mobile. Enter it once to activate your account.'
                   : 'Confirm your email address to activate your account.'
-                : 'Ship to 220 countries with rates from DHL, FedEx, UPS and Aramex.'}
+                : 'Instant multi-carrier rate arbitrage across DHL, FedEx, UPS and Aramex.'}
             </p>
           </div>
 
@@ -273,9 +273,9 @@ function RegisterContent() {
                 </div>
 
                 {process.env.NODE_ENV === 'development' && devOtpHint && (
-                  <div className="flex items-center justify-between rounded-md bg-emerald-50 px-3.5 py-2.5 text-xs font-normal text-emerald-900 border border-emerald-200">
-                    <span className="font-medium">Dev Test Code:</span>
-                    <span className="rounded bg-white px-2.5 py-0.5 font-mono text-sm font-semibold tracking-widest text-emerald-800 shadow-sm border border-emerald-300">
+                  <div className="flex items-center justify-between rounded-xl bg-blue-50 px-3.5 py-2.5 text-xs font-normal text-blue-900 border border-blue-200">
+                    <span className="font-bold">Dev Test Code:</span>
+                    <span className="rounded-lg bg-white px-2.5 py-0.5 font-mono text-sm font-bold tracking-widest text-amber-600 shadow-sm border border-amber-300">
                       {devOtpHint}
                     </span>
                   </div>

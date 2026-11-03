@@ -1,38 +1,31 @@
 @import "tailwindcss";
 
-:root {
-  --font-outfit: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-jakarta: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-}
-
-/* ==========================================================================
-   Multi-Tenant Design Systems:
-   - UniEx: Original sharp brutalist corners, Outfit typography, Forest Green
-   - Shippy Soft: Modern rounded curves, Plus Jakarta & Space Grotesk, Blue & Yellow
-   ========================================================================== */
-
-/* UniEx Tenant Scoped Styles */
-[data-tenant="uniex"] *,
-[data-tenant="uniex"] *::before,
-[data-tenant="uniex"] *::after {
+/* Sharp, square corners everywhere: every element is pointy, no softened edges. */
+*,
+*::before,
+*::after {
   border-radius: 0 !important;
 }
 
-[data-tenant="uniex"] body {
-  font-family: var(--font-outfit), 'Inter', system-ui, sans-serif !important;
-}
+/* ==========================================================================
+   UNiEx Unified Portal
 
-[data-tenant="uniex"] h1,
-[data-tenant="uniex"] h2,
-[data-tenant="uniex"] h3,
-[data-tenant="uniex"] h4 {
-  font-family: var(--font-outfit), 'Inter', system-ui, sans-serif !important;
-}
+   Palette, fonts and light-only scheme are unchanged. The brand tokens below
+   were corrected rather than redesigned: the file previously declared
+   --brand-primary as #4ce460, a value used nowhere in the app, while every
+   page painted #2C6E35 as a hardcoded literal. The tokens now name the colour
+   the portal actually uses, so component code can start reading them.
+
+   New in this pass: a glass surface layer, a locked radius scale, and motion
+   that honours prefers-reduced-motion.
+
+   Note on naming: this is a web glassmorphism approximation. Apple's Liquid
+   Glass is an Apple-platform material with no public web package, so what is
+   below is backdrop-filter plus layered borders and highlights.
+   ========================================================================== */
 
 @theme {
-  --font-sans: var(--font-jakarta), 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-display: var(--font-display), 'Space Grotesk', system-ui, sans-serif;
+  --font-sans: var(--font-outfit), 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
   /* Clean standard font scale for high-density & responsive readability */
@@ -66,8 +59,6 @@
   --color-brand-secondary: var(--brand-dark);
   --color-brand-dark: var(--brand-dark);
   --color-brand-light: var(--brand-light);
-  --color-brand-accent: var(--brand-accent);
-  --color-brand-yellow: var(--brand-yellow);
 
   --color-neutral-slate: #64748b;
   --color-ink: var(--text-primary);
@@ -80,70 +71,47 @@
   --color-canvas: var(--bg-page);
 }
 
-/* ── Design tokens: UniEx (Forest Green & Gold) ────────────────────────── */
-:root,
-[data-tenant="uniex"] {
-  color-scheme: light;
-
-  /* Brand: Forest Green Primary & Gold Accent */
-  --brand-primary:      #2C6E35;   /* signature uniex forest green */
-  --brand-dark:         #1E4D25;   /* deep forest green */
-  --brand-light:        #EAF5EB;   /* clean soft green tint background */
-  --brand-tint-border:  #C6E6C9;   /* subtle green tint edge */
-  --brand-accent:       #F0C75E;   /* warm gold accent */
-  --brand-yellow:       #F0C75E;   /* warm gold accent */
-  --brand-yellow-dark:  #D4A838;
-  --brand-surface-dark: #0A1F0D;   /* deep pine surface */
-  --brand-surface-darker:#061408;  /* midnight pine background */
-  --ink-deep:           #0A1F0D;
-  --ink-deep-2:         #061408;
-
-  /* Button / Accent tokens */
-  --brand-blue:         #2C6E35;
-  --brand-blue-dark:    #1E4D25;
-  --brand-blue-text:    #ffffff;
-}
-
-/* ── Design tokens: Shippy Soft (Royal Blue & Yellow) ───────────────────── */
-[data-tenant="shippysoft"] {
-  color-scheme: light;
-
-  /* Brand: Royal Blue Primary & Energetic Yellow Accent */
-  --brand-primary:      #2563EB;   /* vibrant royal blue */
-  --brand-dark:         #1D4ED8;   /* deep blue for hover / pressed */
-  --brand-light:        #EFF6FF;   /* clean ice blue tint background */
-  --brand-tint-border:  #BFDBFE;   /* subtle blue tint edge */
-  --brand-accent:       #FACC15;   /* vibrant golden yellow */
-  --brand-yellow:       #FACC15;   /* vibrant golden yellow */
-  --brand-yellow-dark:  #EAB308;   /* warm gold yellow */
-  --brand-surface-dark: #081830;   /* deep navy surface for header strip / ticker */
-  --brand-surface-darker:#040C18;  /* midnight background */
-  --ink-deep:           #081830;
-  --ink-deep-2:         #040C18;
-
-  /* Button / Accent tokens */
-  --brand-blue:         #2563EB;
-  --brand-blue-dark:    #1D4ED8;
-  --brand-blue-text:    #ffffff;
-}
-
+/* ── Design tokens ───────────────────────────────────────────────────────── */
 :root {
+  color-scheme: light;
 
-  /* Surface */
-  --bg-page:            #F8FAFC;
-  --bg-alt:             #F1F5F9;
-  --bg-secondary:       #F8FAFC;
+  /* Brand. These are the values the portal actually renders. */
+  --brand-primary:      #2C6E35;   /* primary green */
+  --brand-dark:         #1A4A22;   /* hover / pressed */
+  --brand-light:        #EAF5EB;   /* tint background */
+  --brand-tint-border:  #C6E6C9;   /* tint edge */
+
+  /* Tenant Branding (set by TenantConfigContext, fallback to default brand colors) */
+  --brand-blue:         #2C6E35;   /* primary button color */
+  --brand-blue-dark:    #1A4A22;   /* button hover/active state */
+  --brand-blue-text:    #ffffff;   /* button text color (auto-adjusted for contrast) */
+
+  /* Surface.
+     --bg-page was #EAF5EB — the identical value to --brand-light, so the
+     page canvas was carrying the full-strength brand tint and every white
+     card sat on saturated mint. The tint now reads as a whisper of green
+     rather than a wash, which is what lets the brand green register as an
+     accent instead of the ambient colour of the whole page.
+     --bg-alt is the alternating section ground; the home page previously
+     hardcoded #F4F9F5 in five places. */
+  --bg-page:            #F8FBF8;
+  --bg-alt:             #F2F7F3;
+  --bg-secondary:       #F9FBF9;
   --bg-card:            #FFFFFF;
 
   /* Text */
-  --text-primary:       #0F172A;
-  --text-secondary:     #334155;
-  --text-muted:         #64748B;
+  --text-primary:       #0F1410;
+  --text-secondary:     #353B36;
+  --text-muted:         #636D64;
 
-  /* Border */
-  --border-default:     #E2E8F0;
-  --border-strong:      #CBD5E1;
-  --border-soft:        #F1F5F9;
+  /* Border.
+     The old hairline (#CBD2CB) was dark enough to read as a drawn line and
+     made every card look boxed-in. Hairlines are now light enough to imply
+     an edge and let the shadow do the separating; --border-strong is kept
+     near the old weight for the cases that genuinely need a visible rule. */
+  --border-default:     #E3EAE4;
+  --border-strong:      #C7D1C8;
+  --border-soft:        #EEF3EF;
 
   /* Status. Paired surface and text, each pair clearing 4.5:1.
      Single-hue by design: the lifecycle now reads as one green ramp that
@@ -157,26 +125,30 @@
      cancelled or undeliverable shipment for one merely early in the ramp,
      and a green-on-green distinction is exactly what gets missed under time
      pressure. */
-  --status-pending:     #D97706;  --status-pending-bg:     #FEF3C7;
-  --status-confirmed:   #2563EB;  --status-confirmed-bg:   #EFF6FF;
-  --status-picked:      #1D4ED8;  --status-picked-bg:      #DBEAFE;
-  --status-transit:     #4338CA;  --status-transit-bg:     #EEF2FF;
-  --status-delivered:   #059669;  --status-delivered-bg:   #ECFDF5;
-  --status-cancelled:   #DC2626;  --status-cancelled-bg:   #FEF2F2;
+  --status-pending:     #4C7A54;  --status-pending-bg:     #F1F8F2;
+  --status-confirmed:   #3A6E44;  --status-confirmed-bg:   #EAF5EB;
+  --status-picked:      #2C6E35;  --status-picked-bg:      #E3F2E5;
+  --status-transit:     #226028;  --status-transit-bg:     #D9EEDC;
+  --status-delivered:   #14501C;  --status-delivered-bg:   #CDE8D2;
+  --status-cancelled:   #B32E2E;  --status-cancelled-bg:   #FEF2F2;
 
-  /* Shadow, tinted to subtle royal navy rather than dirty grey */
+  /* Shadow, tinted to the page hue rather than pure black.
+     Three layers rather than two: a hairline contact shadow to seat the card
+     on the page, a short ambient layer, and a long soft one for depth. A
+     single wide blur reads as grey haze; the tight first layer is what makes
+     an edge look crisp. */
   --shadow-card:
-    0 0 0 1px rgb(15 23 42 / 0.04),
-    0 1px 3px -1px rgb(15 23 42 / 0.06),
-    0 8px 24px -8px rgb(37 99 235 / 0.08);
+    0 0 0 1px rgb(23 26 23 / 0.03),
+    0 1px 2px -1px rgb(23 26 23 / 0.06),
+    0 8px 24px -8px rgb(23 26 23 / 0.08);
   --shadow-card-hover:
-    0 0 0 1px rgb(37 99 235 / 0.12),
-    0 4px 12px -2px rgb(37 99 235 / 0.08),
-    0 20px 40px -12px rgb(15 23 42 / 0.12);
+    0 0 0 1px rgb(44 110 53 / 0.08),
+    0 2px 4px -2px rgb(23 26 23 / 0.06),
+    0 18px 40px -12px rgb(23 26 23 / 0.14);
   --shadow-elevated:
-    0 0 0 1px rgb(15 23 42 / 0.05),
-    0 12px 28px -8px rgb(15 23 42 / 0.12),
-    0 36px 72px -24px rgb(15 23 42 / 0.22);
+    0 0 0 1px rgb(23 26 23 / 0.04),
+    0 8px 16px -8px rgb(23 26 23 / 0.10),
+    0 32px 64px -24px rgb(23 26 23 / 0.20);
 
   /* Radius: modern balanced scale */
   --radius:      0.75rem;
@@ -197,27 +169,34 @@
 
   /* Glass. Opacity is held high because this portal shows booking numbers,
      prices and shipment statuses, and those must survive any backdrop. */
-  --glass-bg:           rgb(255 255 255 / 0.72);
-  --glass-bg-strong:    rgb(255 255 255 / 0.88);
-  --glass-border:       rgb(15 23 42 / 0.08);
-  --glass-highlight:    rgb(255 255 255 / 0.95);
-  --glass-shadow:       0 18px 44px -22px rgb(15 23 42 / 0.15);
+  --glass-bg:           rgb(255 255 255 / 0.66);
+  --glass-bg-strong:    rgb(255 255 255 / 0.84);
+  --glass-border:       rgb(23 26 23 / 0.07);
+  --glass-highlight:    rgb(255 255 255 / 0.90);
+  --glass-shadow:       0 18px 44px -22px rgb(23 26 23 / 0.26);
   --glass-blur:         20px;
 
-  /* Blue-tinted glass, for brand moments */
-  --glass-brand-bg:     rgb(239 246 255 / 0.75);
-  --glass-brand-border: rgb(37 99 235 / 0.20);
+  /* Green-tinted glass, for brand moments only. */
+  --glass-brand-bg:     rgb(234 245 235 / 0.72);
+  --glass-brand-border: rgb(44 110 53 / 0.14);
 
-  /* Deep surface — royal navy ground used behind dark hero panels and ticker */
-  --ink-deep:        #081830;
-  --ink-deep-2:      #040C18;
+  /* Deep surface — the near-black-green ground used behind dark hero panels,
+     the footer, and auth screens. Four near-identical literals (#171A17,
+     #0A1D0D, #0F2B13, #060E07) were doing this job independently; this is
+     the one token new dark sections should read instead of adding a fifth. */
+  --ink-deep:        #0F2B13;
+  --ink-deep-2:       #0A1D0D;  /* subtle gradient partner for --ink-deep */
 
-  /* Accent Gold / Yellow for high-contrast highlights */
-  --accent-gold:      #FACC15;
-  --accent-gold-soft: #FDE047;
+  /* Gold — the single sanctioned accent outside the green ramp, for the hero
+     headline emphasis. Deliberately a token rather than a literal so it stays
+     one edit wide and does not spread: everything else on the site remains
+     single-hue green. Tuned for the dark hero ground (--ink-deep), where it
+     clears 10:1 against #0B230F. */
+  --accent-gold:      #F0C75E;
+  --accent-gold-soft: #E0B44A;  /* underline / secondary marks */
 
   --background: #ffffff;
-  --foreground: #0F172A;
+  --foreground: #171a17;
 }
 
 /* ── Base ────────────────────────────────────────────────────────────────── */
@@ -294,36 +273,39 @@ body::before {
   z-index: -2;
   pointer-events: none;
   background-image:
-    radial-gradient(circle at 0% 0%,     hsl(217 90% 97%) 0px, transparent 50%),
-    radial-gradient(circle at 100% 0%,   hsl(210 100% 98%) 0px, transparent 50%),
-    radial-gradient(circle at 100% 100%, hsl(215 80% 96%) 0px, transparent 50%),
-    radial-gradient(circle at 0% 100%,   hsl(45 90% 97%) 0px, transparent 50%);
+    radial-gradient(circle at 0% 0%,     hsl(134 30% 96%) 0px, transparent 50%),
+    radial-gradient(circle at 100% 0%,   hsl(134 100% 99%) 0px, transparent 50%),
+    radial-gradient(circle at 100% 100%, hsl(134 20% 95%) 0px, transparent 50%),
+    radial-gradient(circle at 0% 100%,   hsl(134 40% 98%) 0px, transparent 50%);
 }
 
-/* Grain, calibrated for clean crisp readability */
+/* Grain, dropped from 0.4 to 0.18. At 0.4 the noise was competing with body
+   copy and muddying the glass blur underneath it. */
 body::after {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
-  opacity: 0.12;
+  opacity: 0.18;
   pointer-events: none;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-display), var(--font-jakarta), system-ui, sans-serif;
-  letter-spacing: -0.025em;
+  font-family: var(--font-outfit), 'Inter', system-ui, sans-serif;
+  letter-spacing: -0.02em;
   line-height: 1.2;
   font-weight: 700;
   text-wrap: balance;
 }
 
-/* Optical sizing for modern high-contrast typography */
-h1 { letter-spacing: -0.035em; font-weight: 800; }
-h2 { letter-spacing: -0.03em; font-weight: 700; }
+/* Optical sizing: large type needs negative tracking to avoid looking loose,
+   small type needs near-zero to stay legible. One rule per step beats
+   per-component overrides. */
+h1 { letter-spacing: -0.03em; font-weight: 750; }
+h2 { letter-spacing: -0.025em; font-weight: 700; }
 h3 { letter-spacing: -0.02em; font-weight: 650; }
-h4, h5, h6 { letter-spacing: -0.01em; line-height: 1.35; font-weight: 600; }
+h4, h5, h6 { letter-spacing: -0.01em; line-height: 1.3; font-weight: 650; }
 
 /* ── Glass surfaces ──────────────────────────────────────────────────────── */
 
@@ -659,8 +641,8 @@ button.card:hover,
 /* ── Scrollbar ───────────────────────────────────────────────────────────── */
 ::-webkit-scrollbar          { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track    { background: transparent; }
-::-webkit-scrollbar-thumb    { background: #CBD5E1; border-radius: 9999px; }
-::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+::-webkit-scrollbar-thumb    { background: #C5CCC5; border-radius: 0 !important; }
+::-webkit-scrollbar-thumb:hover { background: #9CA39C; }
 
 /* ── Motion ──────────────────────────────────────────────────────────────── */
 /* Every animation below is entry feedback, state feedback, or a deliberate
@@ -688,7 +670,7 @@ button.card:hover,
 .skeleton {
   background: linear-gradient(90deg, #F0F2F0 25%, #E8ECE8 50%, #F0F2F0 75%);
   background-size: 800px 100%;
-  border-radius: 0.75rem;
+  border-radius: 0 !important;
 }
 
 .animate-marquee {

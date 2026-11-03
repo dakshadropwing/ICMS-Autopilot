@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, Phone, Mail, MessageCircle, HelpCircle } from 'lucide-react';
+import { ChevronDown, Phone, Mail, MessageCircle, HelpCircle, Sparkles, Search, ArrowRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import Footer from '@/components/Footer';
@@ -16,111 +16,74 @@ interface FAQItem {
 }
 
 const FAQS: FAQItem[] = [
-  // Shipping & Delivery
+  // Multi-Carrier Routing & Rates
   {
-    category: 'Shipping & Delivery',
-    q: 'Which countries does UniEx ship to?',
-    a: 'UniEx ships to 220+ countries and territories worldwide via our partner couriers DHL, FedEx, UPS, and Aramex. Enter your destination in the rate calculator on the homepage to check availability and pricing.',
+    category: 'Rates & Multi-Carrier Arbitrage',
+    q: 'How does Shippy Soft calculate the lowest international shipping rate?',
+    a: 'Shippy Soft executes automated multi-carrier tariff arbitrage across tier-1 carriers including DHL Express, FedEx Priority, UPS Saver, and Aramex. Our rate matrix compares chargeable weight (actual vs volumetric L×W×H/5000) against daily published fuel surcharges and flight capacity to offer guaranteed lowest all-inclusive net tariffs.',
   },
   {
-    category: 'Shipping & Delivery',
-    q: 'How long does international shipping take?',
-    a: 'Delivery times vary by destination and courier. Typically: DHL Express 2–5 business days, FedEx International Priority 3–6 days, UPS Worldwide Express 3–5 days, Aramex Priority 4–7 days. Standard economy options can take 7–14 days. Exact estimates are shown when you book.',
+    category: 'Rates & Multi-Carrier Arbitrage',
+    q: 'Are there hidden destination surcharges or surprise billing?',
+    a: 'Zero hidden surprises. The rate rendered on our calculator includes base air freight, current carrier fuel index, and applicable 18% GST. Standard destination customs duties and local import VAT are determined by destination government border authorities and billed according to local regulations.',
   },
   {
-    category: 'Shipping & Delivery',
-    q: 'Do you offer doorstep pickup?',
-    a: 'Yes! We offer free doorstep pickup from anywhere in India. Once you complete your booking, our team will schedule a pickup at your preferred date and time. You will receive a confirmation call or WhatsApp message from your assigned pickup executive.',
+    category: 'Rates & Multi-Carrier Arbitrage',
+    q: 'What payment modes are accepted on Shippy Soft?',
+    a: 'We accept instant UPI (Google Pay, PhonePe, Paytm), corporate net banking, debit/credit cards (Visa, Mastercard, RuPay, Amex), and prepaid digital wallet balances. Commercial GST-compliant tax invoices with CSB-V export declarations are automatically generated upon booking confirmation.',
+  },
+  // Doorstep Dispatch & Pickup
+  {
+    category: 'Doorstep Pickup & Packaging',
+    q: 'How does doorstep pickup work across Indian cities?',
+    a: 'We offer free doorstep pickup across all major cities and PIN codes. Once your booking is verified, our field dispatch officer arrives with calibrated digital scales and mobile label printers. They verify the physical package weight and affix official carrier AWB barcode labels at your doorstep.',
   },
   {
-    category: 'Shipping & Delivery',
-    q: 'What is the University Express service?',
-    a: 'University Express is our specialised low-cost service for students shipping documents — transcripts, certificates, mark sheets, SOPs — to universities abroad. We offer discounted flat rates and priority handling for these urgent shipments. Contact us via WhatsApp for current rates.',
-  },
-  // Pricing & Payments
-  {
-    category: 'Pricing & Payments',
-    q: 'How is shipping price calculated?',
-    a: 'Price is calculated using: chargeable weight × per-kg rate × zone multiplier + 18% fuel surcharge + 18% GST. Chargeable weight is the higher of actual weight and volumetric weight (L × W × H in cm ÷ 5000). Our rate calculator shows the final all-inclusive price before booking.',
+    category: 'Doorstep Pickup & Packaging',
+    q: 'Can I schedule same-day international dispatch?',
+    a: 'Yes. Bookings confirmed prior to 1:00 PM IST qualify for same-day doorstep collection and direct transit to airport air cargo gateways (MAA, BOM, BLR, DEL) for evening international flight loading.',
   },
   {
-    category: 'Pricing & Payments',
-    q: 'What is volumetric weight?',
-    a: 'Volumetric weight accounts for bulky but light packages. It is calculated as: (Length × Width × Height in cm) ÷ 5000. If your volumetric weight exceeds the actual weight, couriers charge by the volumetric figure. Our calculator does this automatically.',
+    category: 'Doorstep Pickup & Packaging',
+    q: 'Do you offer specialized packaging for university documents and electronics?',
+    a: 'Yes. Our dispatch team provides tamper-evident waterproof document pouches for university transcripts, I-20s, and WES dossiers. Fragile items and industrial samples receive multi-layer bubble cushioning and reinforced double-wall corrugated packing.',
+  },
+  // Live Tracking & Milestones
+  {
+    category: 'Tracking & Telemetry',
+    q: 'How do I monitor my shipment in real time?',
+    a: 'Enter your Air Waybill (AWB) number on our Track Shipment page for sub-minute telemetry updates. You also receive proactive WhatsApp milestone alerts when your parcel departs origin airport, clears destination customs, and enters the final delivery vehicle.',
   },
   {
-    category: 'Pricing & Payments',
-    q: 'Are there any hidden charges?',
-    a: 'No hidden charges. The price shown in our rate calculator is the final amount you pay — it includes all courier fees, fuel surcharge, and 18% GST. Remote area surcharges or customs duties at the destination country are separate and charged by the courier/customs authority directly.',
+    category: 'Tracking & Telemetry',
+    q: 'What do the lifecycle status codes mean?',
+    a: '1. Booking Confirmed: Registered in system with assigned corridor. 2. Pickup Scheduled: Field executive assigned. 3. Picked Up: Weighed and verified. 4. Uplink Dispatch: Loaded onto direct international flight. 5. Customs Clearance: Destination border regulatory scan. 6. Out for Delivery: Local courier van dispatch. 7. Delivered: Secure sign-off complete.',
+  },
+  // Customs & CSB-V Automation
+  {
+    category: 'Customs & CSB-V Compliance',
+    q: 'How does automated CSB-V customs filing work for exporters?',
+    a: 'Shippy Soft automatically compiles required Harmonized System (HS) codes, commercial invoices, and exporter IEC credentials into compliant electronic shipping bills (CSB-V) submitted directly through Indian Customs EDI, enabling claimable GST refunds and zero paper delays.',
   },
   {
-    category: 'Pricing & Payments',
-    q: 'Do you accept cash payments?',
-    a: 'We accept UPI (GPay, PhonePe, Paytm), credit/debit cards (Visa, Mastercard, RuPay), and net banking. Cash on pickup is available in select areas — please contact us on WhatsApp to arrange. A GST invoice is provided for all bookings.',
-  },
-  // Tracking & Shipment Status
-  {
-    category: 'Tracking & Shipment Status',
-    q: 'How do I track my shipment?',
-    a: 'Use the Track Shipment page and enter your Air Waybill (AWB) number (format: AWB-YYMMDD-XXXXXX). You can also find the direct tracking link in your booking confirmation email or WhatsApp message. Your customer dashboard also shows real-time customs and linehaul status updates once you log in.',
-  },
-  {
-    category: 'Tracking & Shipment Status',
-    q: 'What do the shipment statuses mean?',
-    a: '1. Booking Confirmed: Your booking is logged and ready for dispatch. 2. Pickup Scheduled: A field executive has been assigned with a scheduled slot. 3. Picked Up: Package is collected and verified at the operations hub. 4. In Transit: Package is on international flight transit. 5. Customs Delay / Cleared: Processing through destination customs regulatory clearance. 6. Out for Delivery: Handed over to local courier courier for doorstep delivery. 7. Delivered: Package safely handed to the receiver.',
-  },
-  {
-    category: 'Tracking & Shipment Status',
-    q: 'What is an AWB number?',
-    a: 'AWB stands for Air Waybill — it\'s the tracking number assigned by the actual courier (DHL, FedEx, etc.). Once your package is dispatched, we will update your booking with the AWB number. You can then track directly on the courier\'s website for detailed in-country updates.',
-  },
-  {
-    category: 'Tracking & Shipment Status',
-    q: 'My shipment shows "In Transit" for many days — what should I do?',
-    a: 'International shipments can sometimes be delayed due to customs clearance, public holidays, or high-volume periods. If the package has been "In Transit" for more than the estimated delivery time, please contact us on WhatsApp (+91 96008 79666) with your booking number and we will follow up with the courier immediately.',
-  },
-  // Packaging & Restrictions
-  {
-    category: 'Packaging & Restrictions',
-    q: 'What items are prohibited for international shipping?',
-    a: 'Prohibited items include: currency/cash, firearms/weapons, narcotics, perishables (food without proper packaging), lithium batteries above airline limits, hazardous chemicals, and items banned by the destination country. When in doubt, contact us before booking.',
-  },
-  {
-    category: 'Packaging & Restrictions',
-    q: 'Do I need to pack my shipment before pickup?',
-    a: 'Yes, please pack your shipment securely before pickup. Use strong corrugated boxes with adequate cushioning. Fragile items should have at least 5 cm of bubble wrap on all sides. Documents can be in a hardback envelope or tube. We can advise on packaging if needed — just WhatsApp us.',
-  },
-  {
-    category: 'Packaging & Restrictions',
-    q: 'What documents are needed for international shipping?',
-    a: 'You will need: a commercial invoice (for goods), packing list, and in some cases a copy of your passport/ID. For document shipments, we will guide you on the specific customs declaration. All required documents can be submitted digitally through our platform.',
-  },
-  // Account & Support
-  {
-    category: 'Account & Support',
-    q: 'Do I need an account to ship?',
-    a: 'You need an account to complete a booking and track your shipments in your dashboard. Registration is free and takes less than a minute. You can get instant rate quotes without an account from the homepage.',
-  },
-  {
-    category: 'Account & Support',
-    q: 'How do I get a GST invoice?',
-    a: 'A GST invoice is automatically generated for every confirmed booking and can be downloaded from your dashboard under each shipment detail. You can also request a resend via WhatsApp with your booking number.',
-  },
-  {
-    category: 'Account & Support',
-    q: 'What if my shipment is lost or damaged?',
-    a: 'In the rare event of loss or damage, please contact us immediately on WhatsApp (+91 96008 79666). We will file a claim with the courier on your behalf. Claims must be reported within 7 days of the expected delivery date. For high-value shipments, we recommend purchasing shipping insurance at checkout.',
+    category: 'Customs & CSB-V Compliance',
+    q: 'What documents are required for university student shipments?',
+    a: 'For university dockets, only sender and university destination addresses with student identification copy are required. Flat 30% academic discounts are automatically applied with code STUDENT30.',
   },
 ];
 
-const CATEGORIES = Array.from(new Set(FAQS.map((f) => f.category)));
+const CATEGORIES = [
+  'Rates & Multi-Carrier Arbitrage',
+  'Doorstep Pickup & Packaging',
+  'Tracking & Telemetry',
+  'Customs & CSB-V Compliance',
+];
 
 export default function FAQPage() {
-  const [openIdx, setOpenIdx] = useState<number | null>(null);
+  const [openIdx, setOpenIdx] = useState<number | null>(0);
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [searchQ, setSearchQ] = useState('');
   const [visibleCount, setVisibleCount] = useState(6);
-  const itemsPerPage = 6;
 
   const filtered = FAQS.filter((f) => {
     const matchCat = activeCategory === 'All' || f.category === activeCategory;
@@ -131,39 +94,28 @@ export default function FAQPage() {
   const displayedFaqs = filtered.slice(0, visibleCount);
 
   return (
-    <div className="min-h-screen bg-white">
-      {/* Hero */}
-      <section className="relative overflow-hidden border-b border-[#E1E6E1] pb-24 pt-14 text-white lg:pt-16 fx fx-dark-mesh fx-grain fx-drift">
-        <div className="absolute inset-0 gradient-brand" />
-        <div className="absolute inset-0 opacity-30">
-          <Image
-            src="/images/contact_support_team.jpg"
-            alt="Customer Support"
-            fill
-            sizes="100vw"
-            className="object-cover object-center mix-blend-overlay"
-            priority
-          />
-        </div>
-        <div aria-hidden className="absolute -top-24 -left-24 h-96 w-96 rounded-full bg-white/10 blur-3xl" />
-        <div aria-hidden className="absolute top-10 right-0 h-72 w-72 rounded-full bg-[var(--accent-primary)]/20 blur-3xl" />
+    <div className="min-h-screen bg-white font-sans selection:bg-blue-600 selection:text-white">
+      {/* ── HERO ─────────────────────────────────────────────────── */}
+      <section className="relative overflow-hidden bg-[#071328] pb-24 pt-16 text-white lg:pt-20">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,#1E40AF40,transparent_50%),radial-gradient(circle_at_80%_80%,#F59E0B20,transparent_50%)]" />
 
         <div className="relative z-10 mx-auto max-w-4xl px-4 text-center sm:px-6">
           <motion.div variants={staggerContainer} initial="hidden" animate="show">
-            <motion.div variants={staggerItem} className="glass-dark-strong mb-6 inline-flex items-center gap-2 rounded-full px-4 py-1.5">
-              <HelpCircle size={14} className="text-[var(--accent-primary)]" />
-              <span className="text-[11px] font-medium uppercase tracking-widest text-white">FAQ Knowledge Base</span>
+            <motion.div variants={staggerItem} className="inline-flex items-center gap-2 rounded-full bg-blue-500/10 border border-blue-400/30 px-4 py-1.5 mb-6 backdrop-blur-md">
+              <Sparkles size={13} className="text-amber-400" />
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">Shippy Soft Knowledge Base</span>
             </motion.div>
-            <motion.h1 variants={staggerItem} className="h1-hero mb-6 text-white">
-              Frequently Asked <span className="gradient-text-accent">Questions</span>
+            
+            <motion.h1 variants={staggerItem} className="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[1.08] tracking-tight mb-6 font-display">
+              Frequently Asked <span className="bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-200 bg-clip-text text-transparent">Questions</span>
             </motion.h1>
-            <motion.p variants={staggerItem} className="mx-auto mb-10 max-w-2xl text-lg font-normal text-white/85">
-              Everything you need to know about shipping internationally, customs, packaging, and pricing with UniEx.
+
+            <motion.p variants={staggerItem} className="mx-auto mb-10 max-w-2xl text-base sm:text-lg font-normal text-blue-100/80 leading-relaxed">
+              Everything you need to know regarding multi-carrier arbitrage, doorstep dispatch, customs compliance, and real-time tracking with Shippy Soft.
             </motion.p>
 
-            {/* Search */}
+            {/* Search Input */}
             <motion.div variants={staggerItem} className="group relative mx-auto max-w-xl">
-              <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-[var(--accent-primary)]/30 to-white/20 opacity-25 blur transition duration-1000 group-hover:opacity-50 group-hover:duration-200"></div>
               <div className="relative">
                 <input
                   type="text"
@@ -172,39 +124,31 @@ export default function FAQPage() {
                     setSearchQ(e.target.value);
                     setVisibleCount(6);
                     setOpenIdx(null);
-                    if (e.target.value) {
-                      setTimeout(() => document.getElementById('faq-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
-                    }
                   }}
-                  placeholder="Search for an answer..."
-                  className="w-full rounded-xl border-2 border-white/30 bg-white py-4 pl-6 pr-12 text-base font-semibold text-slate-900 shadow-lg transition-all placeholder-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  placeholder="Search freight rates, customs, pickup rules..."
+                  className="w-full rounded-2xl border-2 border-blue-400/30 bg-white py-4 pl-6 pr-12 text-sm sm:text-base font-semibold text-slate-900 shadow-xl placeholder-slate-400 focus:border-amber-400 focus:outline-none focus:ring-4 focus:ring-amber-400/20"
                 />
-                {searchQ ? (
-                  <button onClick={() => { setSearchQ(''); setVisibleCount(6); setOpenIdx(null); }} className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center bg-gray-100 hover:bg-gray-200 rounded-full text-ink-soft transition-colors cursor-pointer">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                  </button>
-                ) : (
-                  <div className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                  </div>
-                )}
+                <div className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                  <Search size={18} />
+                </div>
               </div>
             </motion.div>
           </motion.div>
         </div>
       </section>
 
-      <div id="faq-results" className="max-w-4xl mx-auto px-4 py-12 -mt-16 relative z-20">
-        {/* Category tabs */}
-        <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="flex flex-wrap justify-center gap-2.5 mb-8 bg-white p-4 rounded-3xl shadow-sm border border-gray-100">
+      {/* ── CONTENT CONTAINER ────────────────────────────────────── */}
+      <div id="faq-results" className="max-w-4xl mx-auto px-4 py-12 -mt-12 relative z-20">
+        {/* Category Filter Pills */}
+        <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="flex flex-wrap justify-center gap-2 mb-8 bg-white p-3 rounded-3xl shadow-xl border border-slate-200/80">
           {['All', ...CATEGORIES].map((cat) => (
             <button
               key={cat}
               onClick={() => { setActiveCategory(cat); setOpenIdx(null); setVisibleCount(6); }}
-              className={`px-5 py-2.5 rounded-full text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
+              className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
                 activeCategory === cat
-                  ? 'bg-[var(--ink-deep)] text-white shadow-md'
-                  : 'bg-gray-50 text-slate-700 border border-transparent hover:border-gray-200 hover:bg-gray-100'
+                  ? 'bg-blue-600 text-amber-300 shadow-md'
+                  : 'bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
               {cat}
@@ -214,103 +158,74 @@ export default function FAQPage() {
 
         {/* Results count */}
         {searchQ && (
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm font-medium text-ink-muted uppercase tracking-wide text-center mb-6">
+          <p className="text-xs font-bold text-slate-500 uppercase tracking-wider text-center mb-6">
             Found {filtered.length} matching result{filtered.length !== 1 ? 's' : ''}
-          </motion.p>
+          </p>
         )}
 
-        {/* FAQ accordion */}
-        {filtered.length === 0 ? (
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center py-12 bg-[#F9FBF9] rounded-3xl border border-gray-100">
-            <HelpCircle size={48} className="text-gray-300 mx-auto mb-4" strokeWidth={1.5} />
-            <p className="text-xl font-medium text-ink tracking-wide mb-2">No answers found</p>
-            <p className="text-sm text-ink-soft font-normal">Try adjusting your search term or select a different category.</p>
-          </motion.div>
-        ) : (
-          <motion.div variants={fastStagger} initial="hidden" animate="show" className="space-y-4">
-            {displayedFaqs.map((faq) => {
-              const globalIdx = FAQS.indexOf(faq);
-              const isOpen = openIdx === globalIdx;
-              return (
-                <motion.div key={globalIdx} variants={staggerItem} className={`bg-white rounded-2xl border transition-all duration-300 ${isOpen ? 'border-brand shadow-lg shadow-green-900/5' : 'border-gray-100 shadow-sm hover:border-gray-300 hover:shadow-md'}`}>
-                  <button
-                    onClick={() => setOpenIdx(isOpen ? null : globalIdx)}
-                    className="w-full flex items-center justify-between p-6 text-left focus:outline-none rounded-2xl"
-                  >
-                    <span className="font-medium text-base pr-4 transition-colors text-ink">{faq.q}</span>
-                    <motion.div animate={{ rotate: isOpen ? 180 : 0 }} transition={{ duration: 0.3 }} className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors ${isOpen ? 'bg-brand-light' : 'bg-gray-50 group-hover:bg-gray-100'}`}>
-                      <ChevronDown
-                        size={16}
-                        className={isOpen ? 'text-brand' : 'text-ink-muted'}
-                        strokeWidth={3}
-                      />
+        {/* Accordions */}
+        <div className="space-y-4">
+          {displayedFaqs.map((faq, idx) => {
+            const isOpen = openIdx === idx;
+            return (
+              <div
+                key={faq.q}
+                className="bg-white rounded-3xl border border-slate-200/80 shadow-xs hover:border-blue-300 transition-all overflow-hidden"
+              >
+                <button
+                  onClick={() => setOpenIdx(isOpen ? null : idx)}
+                  className="w-full flex items-center justify-between p-6 text-left cursor-pointer transition-colors hover:bg-slate-50/50"
+                >
+                  <span className="text-base font-bold text-slate-900 pr-4 leading-snug">{faq.q}</span>
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-transform ${isOpen ? 'rotate-180 bg-blue-600 text-amber-400' : 'bg-slate-100 text-slate-500'}`}>
+                    <ChevronDown size={18} strokeWidth={2.5} />
+                  </div>
+                </button>
+                <AnimatePresence>
+                  {isOpen && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="border-t border-slate-100 px-6 pb-6 pt-4 text-sm text-slate-600 leading-relaxed bg-slate-50/40"
+                    >
+                      {faq.a}
                     </motion.div>
-                  </button>
-                  <AnimatePresence>
-                    {isOpen && (
-                      <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.3, ease: "easeInOut" }}
-                        className="px-6 pb-6 text-sm text-ink-soft font-normal leading-relaxed"
-                      >
-                        <div className="pt-4 border-t border-gray-100">{faq.a}</div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </motion.div>
-              );
-            })}
-          </motion.div>
-        )}
+                  )}
+                </AnimatePresence>
+              </div>
+            );
+          })}
+        </div>
 
-        {/* Load More UI */}
+        {/* Load More */}
         {visibleCount < filtered.length && (
-          <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="flex justify-center mt-10">
+          <div className="text-center mt-8">
             <button
-              onClick={() => setVisibleCount(prev => prev + itemsPerPage)}
-              className="px-8 py-3.5 rounded-full text-sm font-medium bg-white border-2 border-gray-100 shadow-sm text-ink-soft hover:text-ink hover:border-brand transition-all hover:shadow-md"
+              onClick={() => setVisibleCount((prev) => prev + 6)}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
             >
               Load More FAQs
             </button>
-          </motion.div>
+          </div>
         )}
 
-        {/* Still have questions CTA */}
-        <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={VIEW_ONCE} className="mt-10 bg-[var(--ink-deep)] rounded-none p-8 sm:p-10 text-center relative overflow-hidden shadow-2xl">
-          <div className="absolute right-0 top-0 w-64 h-64 bg-brand/20 blur-[80px] rounded-none pointer-events-none" />
-          <div className="absolute left-0 bottom-0 w-64 h-64 bg-brand-dark/20 blur-[80px] rounded-none pointer-events-none" />
-
-          <div className="relative z-10">
-            <h2 className="h2-section text-white mb-3">Still need help?</h2>
-            <p className="text-ink-muted text-base font-normal mb-6 max-w-md mx-auto">Our logistics experts are available Monday to Saturday, 9am to 7pm IST to assist you.</p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <a
-                href="https://wa.me/919600879666?text=Hi UniEx, I need help with my shipment"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center space-x-2 bg-[#25D366] hover:bg-[#20b558] text-white font-medium px-8 py-4 rounded-xl transition-all shadow-lg hover:shadow-xl hover:-translate-y-1 w-full sm:w-auto text-sm tracking-wide uppercase"
-              >
-                <WhatsAppIcon size={18} />
-                <span>WhatsApp Us</span>
-              </a>
-              <a href="tel:+919600879666"
-                className="flex items-center justify-center space-x-2 bg-white/10 hover:bg-white/20 text-white font-medium px-8 py-4 rounded-xl transition-all border border-white/10 hover:border-white/20 w-full sm:w-auto text-sm tracking-wide uppercase">
-                <Phone size={18} strokeWidth={2.5} />
-                <span>Call Us</span>
-              </a>
-              <a href="mailto:uniexam@gmail.com"
-                className="flex items-center justify-center space-x-2 bg-white/10 hover:bg-white/20 text-white font-medium px-8 py-4 rounded-xl transition-all border border-white/10 hover:border-white/20 w-full sm:w-auto text-sm tracking-wide uppercase">
-                <Mail size={18} strokeWidth={2.5} />
-                <span>Email Us</span>
-              </a>
-            </div>
+        {/* Support Help Banner */}
+        <div className="mt-14 rounded-3xl bg-gradient-to-r from-blue-900 to-indigo-950 p-8 text-white flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl">
+          <div>
+            <h3 className="text-xl font-bold font-display">Still have questions regarding your route?</h3>
+            <p className="text-sm text-blue-200/80 mt-1">Our dispatch team is ready to analyze your parcel dimensions and requirements.</p>
           </div>
-        </motion.div>
+          <Link
+            href="/contact"
+            className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm shrink-0 transition-all shadow-md"
+          >
+            Ask Operations Desk <ArrowRight size={15} strokeWidth={2.5} />
+          </Link>
+        </div>
       </div>
 
-      <WhatsAppButton />
       <Footer />
     </div>
   );

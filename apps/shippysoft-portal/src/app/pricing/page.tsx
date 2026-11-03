@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import PricingClient from './PricingClient';
 
 export const metadata: Metadata = {
-  title: 'Pricing & Tariffs — International Courier Rates | UniEx',
-  description: 'Calculate live international shipping rates from India to 220+ countries. Transparent tariffs with no hidden charges, free doorstep pickup and packaging.',
+  title: 'Global Tariffs & Rate Engine — International Air Courier | Shippy Soft',
+  description: 'Instant multi-carrier rate arbitrage for international shipping from India to 220+ countries. Guaranteed lowest tariffs, free doorstep pickup and automated CSB-V filing.',
 };
 
 export default function PricingPage() {

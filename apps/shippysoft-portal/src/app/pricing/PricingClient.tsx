@@ -226,17 +226,18 @@ export default function PricingClient() {
   return (
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)]">
       {/* Header Banner */}
-      <section className="bg-gradient-to-b from-[#0A1D0D] to-[#0F2B13] text-white py-12 sm:py-16 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 text-emerald-200 text-xs font-semibold mb-4 border border-emerald-400/20">
-            <Sparkles size={14} className="text-emerald-300" />
-            <span>Transparent International Freight Tariffs</span>
+      <section className="bg-gradient-to-b from-[#071328] to-[#0B192C] text-white py-14 sm:py-18 px-4 sm:px-6 relative overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,#1E40AF40,transparent_50%),radial-gradient(circle_at_80%_80%,#F59E0B20,transparent_50%)] pointer-events-none" />
+        <div className="max-w-6xl mx-auto text-center relative z-10">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-500/10 text-amber-400 text-xs font-bold mb-5 border border-blue-400/30 backdrop-blur-md">
+            <Sparkles size={14} className="text-amber-400" />
+            <span className="uppercase tracking-wider">Multi-Carrier Rate Arbitrage Engine</span>
           </div>
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight mb-4">
-            International Courier <span className="text-[var(--accent-gold)]">Rates &amp; Tariffs</span>
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight mb-5 font-display">
+            International Freight <span className="bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-200 bg-clip-text text-transparent">Rates &amp; Tariffs</span>
           </h1>
-          <p className="max-w-2xl mx-auto text-emerald-100/90 text-sm sm:text-base font-normal">
-            Direct, all-inclusive international door-to-door courier prices. Free doorstep pickup, multi-layer vacuum packaging, and real-time customs clearance assistance included.
+          <p className="max-w-2xl mx-auto text-blue-100/80 text-sm sm:text-base font-normal leading-relaxed">
+            Direct, all-inclusive international door-to-door courier prices. Free doorstep pickup, calibrated digital scales, and automated CSB-V export clearance included.
           </p>
         </div>
       </section>
@@ -274,7 +275,7 @@ export default function PricingClient() {
                       setDestination(e.target.value);
                       setResult(null);
                     }}
-                    className="w-full border border-[var(--border-strong)] rounded-xl px-4 py-3 bg-white text-sm sm:text-base text-ink font-semibold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 min-h-11"
+                    className="w-full border border-[var(--border-strong)] rounded-xl px-4 py-3 bg-white text-sm sm:text-base text-ink font-semibold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 min-h-11"
                   >
                     <optgroup label="Popular Lanes">
                       {RECOMMENDED_COUNTRIES.map((name) => (
@@ -339,7 +340,7 @@ export default function PricingClient() {
                   <select
                     value={itemType}
                     onChange={(e) => setItemType(e.target.value)}
-                    className="w-full border border-[var(--border-strong)] rounded-xl px-4 py-3 bg-white text-sm sm:text-base text-ink font-semibold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 min-h-11"
+                    className="w-full border border-[var(--border-strong)] rounded-xl px-4 py-3 bg-white text-sm sm:text-base text-ink font-semibold appearance-none pr-8 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 min-h-11"
                   >
                     {ITEM_TYPES.map((t) => (
                       <option key={t} value={t}>{t}</option>
@@ -509,8 +510,8 @@ export default function PricingClient() {
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-lg sm:text-xl font-bold text-ink">Popular International Shipping Tariffs</h2>
-                <span className="hidden sm:inline-flex text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-semibold px-2 py-0.5 rounded-full items-center gap-1">
-                  <Sparkles size={11} /> Live Synchronized
+                <span className="hidden sm:inline-flex text-[11px] bg-blue-50 text-blue-700 border border-blue-200/80 font-bold px-2.5 py-0.5 rounded-full items-center gap-1">
+                  <Sparkles size={11} className="text-amber-500" /> Live Synchronized
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-ink-soft">Estimated all-inclusive door-to-door courier rates starting from India</p>
@@ -687,7 +688,7 @@ export default function PricingClient() {
         {/* Transparent Packaging & Surcharge Notes */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
           <div className="p-5 rounded-2xl bg-white border border-[var(--border-default)] shadow-xs">
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-brand flex items-center justify-center mb-3">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center mb-3">
               <Package size={18} />
             </div>
             <h3 className="text-sm font-bold text-ink mb-1.5">Free Vacuum Packaging</h3>

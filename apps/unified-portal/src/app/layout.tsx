@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Outfit } from "next/font/google";
 import "./globals.css";
 import NavbarClient from "@/components/NavbarClient";
 import ScrollToTop from "@/components/ScrollToTop";
@@ -6,15 +7,25 @@ import MaintenanceGate from "@/components/MaintenanceGate";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { TenantConfigProvider } from "@/contexts/TenantConfigContext";
 import { FeatureFlagsProvider } from "@/contexts/FeatureFlagsContext";
-import { getApiBaseUrl } from "@/lib/api";
-import { Suspense } from "react";
-import ParticleBackground from '@/components/ParticleBackground';
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
 };
+
+const outfit = Outfit({
+  subsets: ["latin"],
+  variable: "--font-outfit",
+  weight: ["300", "400", "500", "600", "700", "800", "900"],
+  display: "swap",
+});
+
+
+
+import { getApiBaseUrl } from "@/lib/api";
+import { Suspense } from "react";
+import ParticleBackground from '@/components/ParticleBackground';
 
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -42,18 +53,15 @@ export async function generateMetadata(): Promise<Metadata> {
     }
   } catch (error) {}
 
-  const isShippy = process.env.NEXT_PUBLIC_TENANT_SLUG === 'shippysoft';
   return {
-    title: isShippy ? "Shippy Soft — Global Express & Logistics Management" : "UniEx Express — International Courier & Freight",
-    description: isShippy
-      ? "Ship worldwide with real-time rates, live tracking, and door-to-door automated pickup with Shippy Soft."
-      : "Ship worldwide with real-time rates, live tracking, and door-to-door pickup with UniEx.",
-    keywords: isShippy ? "shippy soft, international courier, parcel tracking, express logistics" : "uniex, international courier, air freight, customs clearance",
+    title: "Express — International Courier & Freight",
+    description: "Ship worldwide from India with real-time rates, live tracking, and door-to-door pickup.",
+    keywords: "international courier, shipping from India, parcel tracking",
     manifest: "/manifest.json",
     appleWebApp: {
       capable: true,
       statusBarStyle: "default",
-      title: isShippy ? "Shippy Soft" : "UniEx Express",
+      title: "Courier",
     },
     other: {
       "mobile-web-app-capable": "yes",
@@ -66,18 +74,17 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const tenantSlug = process.env.NEXT_PUBLIC_TENANT_SLUG || "uniex";
   return (
-    <html lang="en" data-tenant={tenantSlug} data-theme="light" data-scroll-behavior="smooth">
+    <html lang="en" data-theme="light" data-scroll-behavior="smooth" className={`${outfit.variable}`}>
       <head>
-        <meta name="theme-color" content="#2563EB" />
+        <meta name="theme-color" content="#1F7A3D" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
       </head>
       <body
         className="bg-[var(--bg-page)] text-[var(--text-primary)] antialiased font-normal text-base min-h-screen"
-        style={{ fontFamily: "var(--font-jakarta), 'Plus Jakarta Sans', system-ui, sans-serif" }}
+        style={{ fontFamily: "var(--font-outfit), 'Inter', system-ui, sans-serif" }}
       >
         <ThemeProvider>
           <TenantConfigProvider>
