@@ -43,7 +43,7 @@ from app.schemas.auth import (
     RefreshResponse,
 )
 from app.schemas.user import UserOut
-from app.services.auth_service import register_user, login_user
+from app.services.auth_service import register_user, login_user, resolve_email_account
 from app.services.otp_service import (
     generate_and_store_otp, verify_otp_and_activate,
     generate_and_store_phone_otp, verify_phone_otp_and_get_user,
@@ -62,7 +62,12 @@ class ChangePasswordRequest(BaseModel):
     new_password: str
 
 
-from app.core.deps import get_db, get_current_user, resolve_tenant_from_request
+from app.core.deps import (
+    get_db,
+    get_current_user,
+    resolve_tenant_from_request,
+    resolve_tenant_for_authentication,
+)
 
 # ... (rest stays the same until endpoints) ...
 
@@ -89,7 +94,7 @@ def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
         client_ip = _forwarded.split(",")[0].strip()
     else:
         client_ip = request.client.host if request.client else "unknown"
-    request_tenant_id = resolve_tenant_from_request(request, db)
+    request_tenant_id = resolve_tenant_for_authentication(request, db)
     token_response = login_user(db, req, client_ip=client_ip, request_tenant_id=request_tenant_id)
 
     # Track superadmin sessions for audit / revocation (only when MFA is not pending)
@@ -100,7 +105,7 @@ def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
     ):
         from app.models.superadmin import SuperAdminSession
         import datetime as _dt
-        _user = db.query(User).filter(User.email == req.email).first()
+        _user = db.query(User).filter(User.id == token_response.user_id).first()
         if _user:
             _session = SuperAdminSession(
                 user_id=_user.id,
@@ -168,7 +173,8 @@ def change_password(
 @limiter.limit(settings.AUTH_STRICT_RATE_LIMIT)
 def otp_send(request: Request, req: OTPSendRequest, db: Session = Depends(get_db)):
     """Send a 6-digit OTP to the given email for account verification."""
-    code = generate_and_store_otp(req.email, db)
+    tenant_id = resolve_tenant_for_authentication(request, db)
+    code = generate_and_store_otp(req.email, db, tenant_id=tenant_id)
     dev_code = code if (not settings.is_production and (getattr(settings, "ALLOW_DEV_OTP", False) or getattr(settings, "OTP_DEBUG_LOG", False))) else None
     return OTPSendResponse(
         message="If an account exists for that address, an OTP has been sent. Valid for 5 minutes.",
@@ -180,7 +186,8 @@ def otp_send(request: Request, req: OTPSendRequest, db: Session = Depends(get_db
 @limiter.limit(settings.AUTH_RATE_LIMIT)
 def otp_verify(request: Request, req: OTPVerifyRequest, db: Session = Depends(get_db)):
     """Verify the OTP and mark the user account as verified."""
-    user = verify_otp_and_activate(req.email, req.otp, db)
+    tenant_id = resolve_tenant_for_authentication(request, db)
+    user = verify_otp_and_activate(req.email, req.otp, db, tenant_id=tenant_id)
     return OTPVerifyResponse(
         message="Email verified successfully. Your account is now active.",
         is_verified=user.is_verified,
@@ -434,7 +441,8 @@ def forgot_password(request: Request, body: ForgotPasswordRequest, db: Session =
     registered" let anyone enumerate which emails have accounts.
     """
     generic = {"message": "If an account exists for that email, a password reset code has been sent."}
-    user = db.query(User).filter(User.email == body.email.lower()).first()
+    tenant_id = resolve_tenant_for_authentication(request, db)
+    user = resolve_email_account(db, body.email, tenant_id)
     if not user:
         return generic
 
@@ -445,11 +453,13 @@ def forgot_password(request: Request, body: ForgotPasswordRequest, db: Session =
     # Invalidate any existing reset OTPs for this email
     db.query(EmailOTP).filter(
         EmailOTP.email == body.email.lower(),
+        EmailOTP.user_id == user.id,
         EmailOTP.consumed_at.is_(None),
     ).delete(synchronize_session=False)
 
     db.add(EmailOTP(
         email=body.email.lower(),
+        user_id=user.id,
         code_hash=code_hash,
         expires_at=expires,
     ))
@@ -476,6 +486,7 @@ def reset_password(request: Request, body: ResetPasswordRequest, db: Session = D
     except PasswordStrengthError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
 
+    tenant_id = resolve_tenant_for_authentication(request, db)
     code_hash = _hash_token(body.token.upper())
     otp = db.query(EmailOTP).filter(
         EmailOTP.email == body.email.lower(),
@@ -487,9 +498,12 @@ def reset_password(request: Request, body: ResetPasswordRequest, db: Session = D
     if not otp:
         raise HTTPException(status_code=400, detail="Invalid or expired reset code.")
 
-    user = db.query(User).filter(User.email == body.email.lower()).first()
+    user_query = db.query(User).filter(User.id == otp.user_id, User.email == body.email.lower())
+    if tenant_id is not None:
+        user_query = user_query.filter(User.tenant_id == tenant_id)
+    user = user_query.first()
     if not user:
-        raise HTTPException(status_code=404, detail="User not found.")
+        raise HTTPException(status_code=400, detail="Invalid or expired reset code.")
 
     user.hashed_password = bcrypt.hashpw(
         body.new_password.encode(), bcrypt.gensalt(rounds=12)
@@ -609,7 +623,7 @@ def login_otp_resend(
         logger.info("2FA_TOTP_CODE email=%s code=%s", user.email, dev_code)
         return {"message": "Current 2FA code refreshed.", "dev_otp": dev_code}
 
-    dev_code = generate_login_otp(user.email, db)
+    dev_code = generate_login_otp(user.email, db, user_id=user.id)
     refreshed_mfa_token = create_access_token(
         {"sub": str(user.id), "mfa_pending": True, "mfa_method": "email_otp"},
         expires_delta=datetime.timedelta(minutes=30),
@@ -642,9 +656,10 @@ def login_otp_request(
     from app.services.otp_service import generate_login_otp
 
     email = body.email.lower().strip()
-    user = db.query(User).filter(User.email == email).first()
+    tenant_id = resolve_tenant_for_authentication(request, db)
+    user = resolve_email_account(db, email, tenant_id)
     eligible = bool(user and user.is_active and user.role == "customer" and not user.mfa_enabled)
-    dev_code = generate_login_otp(user.email, db) if eligible else None
+    dev_code = generate_login_otp(user.email, db, user_id=user.id) if eligible else None
     mfa_token = create_access_token(
         {"sub": str(user.id) if eligible else "0", "mfa_pending": True, "mfa_method": "email_otp"},
         expires_delta=datetime.timedelta(minutes=10),

@@ -631,7 +631,7 @@ def create_staff_user(
     # Normalise to match login_user()'s lookup, which lowercases.
     email = body.email.lower().strip()
 
-    existing = db.query(User).filter(User.email == email).first()
+    existing = db.query(User).filter(User.tenant_id == tenant_id, User.email == email).first()
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
 
@@ -752,7 +752,9 @@ def update_user(
     if body.email is not None:
         new_email = body.email.lower().strip()
         if new_email != user.email:
-            existing = db.query(User).filter(User.email == new_email).first()
+            existing = db.query(User).filter(
+                User.tenant_id == tenant_id, User.email == new_email
+            ).first()
             if existing and existing.id != user.id:
                 raise HTTPException(status_code=400, detail="Email already in use by another account")
             user.email = new_email

@@ -522,7 +522,7 @@ def create_hub_staff(
         raise HTTPException(status_code=422, detail="A phone number is required for pickup executives and riders.")
 
     email = body.email.lower().strip()
-    existing = db.query(User).filter(User.email == email).first()
+    existing = db.query(User).filter(User.tenant_id == tenant_id, User.email == email).first()
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
 

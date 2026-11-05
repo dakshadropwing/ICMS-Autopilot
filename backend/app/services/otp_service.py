@@ -121,10 +121,14 @@ def _deliver_sms(phone: str, code: str, fallback_email: Optional[str] = None, te
 # Email OTP Handlers
 # ---------------------------------------------------------------------------
 
-def generate_and_store_otp(email: str, db: Session) -> Optional[str]:
+def generate_and_store_otp(email: str, db: Session, tenant_id: Optional[int] = None) -> Optional[str]:
     """Issue an OTP for email verification and dispatch to user phone/WhatsApp if available."""
     key = _normalize_email(email)
-    user = db.query(User).filter(User.email == key).first()
+    query = db.query(User).filter(User.email == key)
+    if tenant_id is not None:
+        query = query.filter(User.tenant_id == tenant_id)
+    matches = query.all()
+    user = matches[0] if len(matches) == 1 else None
 
     if not user:
         logger.info("OTP requested for unknown address (no-op)")
@@ -133,12 +137,14 @@ def generate_and_store_otp(email: str, db: Session) -> Optional[str]:
     now = datetime.datetime.utcnow()
     db.query(EmailOTP).filter(
         EmailOTP.email == key,
+        EmailOTP.user_id == user.id,
         EmailOTP.consumed_at.is_(None),
     ).update({EmailOTP.consumed_at: now}, synchronize_session=False)
 
     code = _generate_code()
     db.add(EmailOTP(
         email=key,
+        user_id=user.id,
         code_hash=_hash_code(code),
         expires_at=now + datetime.timedelta(seconds=OTP_EXPIRY_SECONDS),
         attempts=0,
@@ -151,7 +157,7 @@ def generate_and_store_otp(email: str, db: Session) -> Optional[str]:
     return code
 
 
-def verify_otp_and_activate(email: str, otp: str, db: Session) -> User:
+def verify_otp_and_activate(email: str, otp: str, db: Session, tenant_id: Optional[int] = None) -> User:
     """Verify email OTP and activate user account."""
     key = _normalize_email(email)
     now = datetime.datetime.utcnow()
@@ -161,9 +167,17 @@ def verify_otp_and_activate(email: str, otp: str, db: Session) -> User:
         detail="Invalid or expired OTP. Please request a new one.",
     )
 
+    user_query = db.query(User).filter(User.email == key)
+    if tenant_id is not None:
+        user_query = user_query.filter(User.tenant_id == tenant_id)
+    matching_users = user_query.all()
+    if len(matching_users) != 1:
+        raise generic_failure
+    target_user = matching_users[0]
+
     challenge = (
         db.query(EmailOTP)
-        .filter(EmailOTP.email == key, EmailOTP.consumed_at.is_(None))
+        .filter(EmailOTP.email == key, EmailOTP.user_id == target_user.id, EmailOTP.consumed_at.is_(None))
         .order_by(EmailOTP.id.desc())
         .first()
     )
@@ -187,7 +201,7 @@ def verify_otp_and_activate(email: str, otp: str, db: Session) -> User:
         logger.warning("OTP_FAIL email=%s attempt=%d", key, challenge.attempts)
         raise generic_failure
 
-    user = db.query(User).filter(User.email == key).first()
+    user = target_user if challenge.user_id == target_user.id else None
     if not user:
         raise generic_failure
 
@@ -286,7 +300,7 @@ def generate_and_store_phone_otp(phone: str, db: Session) -> tuple[str, str]:
 # Login OTP (email 2FA for staff login)
 # ---------------------------------------------------------------------------
 
-def generate_login_otp(email: str, db: Session) -> Optional[str]:
+def generate_login_otp(email: str, db: Session, user_id: Optional[int] = None) -> Optional[str]:
     """Issue a 6-digit email OTP as the second factor for staff login.
 
     Stored with key ``login:{email}`` to avoid colliding with account-
@@ -299,12 +313,14 @@ def generate_login_otp(email: str, db: Session) -> Optional[str]:
     # Invalidate any outstanding login OTPs for this address
     db.query(EmailOTP).filter(
         EmailOTP.email == key,
+        EmailOTP.user_id == user_id,
         EmailOTP.consumed_at.is_(None),
     ).update({EmailOTP.consumed_at: now}, synchronize_session=False)
 
     code = _generate_code()
     db.add(EmailOTP(
         email=key,
+        user_id=user_id,
         code_hash=_hash_code(code),
         expires_at=now + datetime.timedelta(seconds=OTP_EXPIRY_SECONDS),
         attempts=0,
@@ -312,7 +328,7 @@ def generate_login_otp(email: str, db: Session) -> Optional[str]:
     db.commit()
 
     _deliver(_normalize_email(email), code)
-    user = db.query(User).filter(User.email == _normalize_email(email)).first()
+    user = db.query(User).filter(User.email == _normalize_email(email), User.id == user_id).first()
     if user and user.phone:
         _deliver_sms(user.phone, code, tenant_id=user.tenant_id)
 
@@ -322,7 +338,7 @@ def generate_login_otp(email: str, db: Session) -> Optional[str]:
     return None
 
 
-def verify_login_otp(email: str, otp: str, db: Session) -> None:
+def verify_login_otp(email: str, otp: str, db: Session, user_id: Optional[int] = None) -> None:
     """Verify a login OTP.  Raises HTTPException on any failure."""
     key = f"login:{_normalize_email(email)}"
     now = datetime.datetime.utcnow()
@@ -334,7 +350,7 @@ def verify_login_otp(email: str, otp: str, db: Session) -> None:
 
     challenge = (
         db.query(EmailOTP)
-        .filter(EmailOTP.email == key, EmailOTP.consumed_at.is_(None))
+        .filter(EmailOTP.email == key, EmailOTP.user_id == user_id, EmailOTP.consumed_at.is_(None))
         .order_by(EmailOTP.id.desc())
         .first()
     )

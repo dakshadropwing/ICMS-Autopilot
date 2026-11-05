@@ -236,3 +236,28 @@ def resolve_tenant_from_request(request, db: Session) -> Optional[int]:
     # Do not force tenant 1 on unmapped localhost/direct logins so multi-tenant accounts can authenticate.
     return None
 
+
+def resolve_tenant_for_authentication(request, db: Session) -> Optional[int]:
+    """Resolve login tenant context only from a mapped request host.
+
+    Tenant ID/slug and Origin headers are caller-controlled and remain useful
+    for public tenant bootstrap endpoints, but they must not override a
+    branded host when deciding whether credentials belong to that domain.
+    Unmapped hosts retain the generic/direct API login behavior (no domain
+    constraint).
+    """
+    from app.models.tenant import Tenant, TenantDomain
+
+    host = (request.headers.get("host") or "").split(":")[0].strip().lower()
+    if not host or host in ("localhost", "127.0.0.1", "testclient", "testserver"):
+        return None
+
+    domain = db.query(TenantDomain).filter(TenantDomain.domain == host).first()
+    if not domain:
+        return None
+    tenant = db.query(Tenant).filter(
+        Tenant.id == domain.tenant_id,
+        Tenant.is_active.is_(True),
+    ).first()
+    return tenant.id if tenant else None
+

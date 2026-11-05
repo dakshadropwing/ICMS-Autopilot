@@ -521,7 +521,7 @@ def internal_invite_tenant_user(tenant_id: int, body: TenantUserInviteIn, db: Se
     allowed_roles = {"admin", "pickup_executive", "customer"}
     if body.role not in allowed_roles:
         raise HTTPException(status_code=422, detail=f"Role must be one of: {allowed_roles}")
-    if db.query(User).filter(User.email == body.email).first():
+    if db.query(User).filter(User.tenant_id == tenant_id, User.email == body.email.lower().strip()).first():
         raise HTTPException(status_code=409, detail="A user with this email already exists")
 
     if body.role != "customer":
@@ -636,7 +636,7 @@ def internal_list_operators(db: Session = Depends(get_db)):
 
 @router.post("/operators/invite", dependencies=[Depends(require_internal_secret)])
 def internal_invite_operator(body: OperatorInviteIn, db: Session = Depends(get_db)):
-    if db.query(User).filter(User.email == body.email).first():
+    if db.query(User).filter(User.tenant_id.is_(None), User.email == body.email.lower().strip()).first():
         raise HTTPException(status_code=409, detail="A user with this email already exists")
     raw_password = body.password or _secrets.token_urlsafe(16)
     new_op = User(
