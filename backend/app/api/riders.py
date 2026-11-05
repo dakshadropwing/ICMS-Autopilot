@@ -4,11 +4,11 @@ Rider Application & Onboarding Router (BE2).
 import datetime
 import secrets
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_db, get_current_user, get_current_user_optional, require_role
+from app.core.deps import get_db, get_current_user, get_current_user_optional, require_role, resolve_tenant_from_request
 from app.models.user import User
 from app.models.rider_application import RiderApplication
 from app.services import audit_service
@@ -35,16 +35,23 @@ class RiderApplicationReview(BaseModel):
 
 @router.post("/applications", status_code=201)
 def submit_rider_application(
+    request: Request,
     req: RiderApplicationSubmit,
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     """Submit a new rider hiring application."""
     user_id = current_user.id if current_user else None
+    tenant_id = current_user.tenant_id if current_user else resolve_tenant_from_request(request, db)
+    if tenant_id is None:
+        from app.services.auth_service import ensure_default_tenant
+        tenant_id = ensure_default_tenant(db)
     
     # If unauthenticated, check if user exists by email or create
     if not user_id:
-        existing_user = db.query(User).filter(User.email == req.email.lower()).first()
+        existing_user = db.query(User).filter(
+            User.tenant_id == tenant_id, User.email == req.email.lower().strip()
+        ).first()
         if existing_user:
             user_id = existing_user.id
         else:
@@ -62,6 +69,7 @@ def submit_rider_application(
                 full_name=req.full_name,
                 phone=req.phone,
                 role="customer",
+                tenant_id=tenant_id,
                 vehicle_type=req.vehicle_type,
                 vehicle_number=req.vehicle_number,
                 licence_number=req.licence_number,

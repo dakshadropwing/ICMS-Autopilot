@@ -177,15 +177,17 @@ def _resolve_user(db: Session, tenant_id: int, app: str, google_user: dict) -> U
 
     if app == "superadmin":
         # Superadmins are global across tenants and typically have tenant_id == None
-        user = db.query(User).filter(User.email == email, User.role == "superadmin").first()
+        user = db.query(User).filter(
+            User.email == email, User.role == "superadmin", User.tenant_id.is_(None)
+        ).first()
+        if user is None:
+            user = db.query(User).filter(User.email == email, User.role == "superadmin").first()
     elif app == "admin":
-        # Admin / staff accounts may be bound to this tenant or global
-        user = (
-            db.query(User)
-            .filter(User.email == email)
-            .filter((User.tenant_id == tenant_id) | (User.tenant_id.is_(None)))
-            .first()
-        )
+        # Prefer a tenant-bound account when the same email also has a legacy
+        # global staff account; only fall back to the global account if needed.
+        user = db.query(User).filter(User.email == email, User.tenant_id == tenant_id).first()
+        if user is None:
+            user = db.query(User).filter(User.email == email, User.tenant_id.is_(None)).first()
     else:
         # Customer portal
         user = db.query(User).filter(User.email == email, User.tenant_id == tenant_id).first()

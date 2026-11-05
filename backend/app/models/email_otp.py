@@ -19,6 +19,9 @@ class EmailOTP(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     email = Column(String, nullable=False, index=True)
+    # Bind account-bound email challenges to one account so repeated emails in
+    # different tenants cannot verify or reset the wrong user's credentials.
+    user_id = Column(Integer, nullable=True, index=True)
 
     # HMAC-SHA256 of the code, keyed with JWT_SECRET. Never the code itself.
     code_hash = Column(String, nullable=False)

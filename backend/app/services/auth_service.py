@@ -31,6 +31,25 @@ from app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse
 
 logger = logging.getLogger("icms.auth")
 
+
+def resolve_email_account(db: Session, email: str, tenant_id: int | None) -> User | None:
+    """Resolve an email without choosing arbitrarily between tenant accounts."""
+    normalized = email.lower().strip()
+    matches = db.query(User).filter(User.email == normalized).all()
+    if tenant_id is not None:
+        exact = [u for u in matches if u.tenant_id == tenant_id]
+        if exact:
+            return exact[0]
+        # Platform operators are intentionally tenantless and remain globally
+        # reachable through the operator login flow.
+        return next((u for u in matches if u.role == "superadmin" and u.tenant_id is None), None)
+    platform_operator = [
+        u for u in matches if u.role == "superadmin" and u.tenant_id is None
+    ]
+    if len(platform_operator) == 1:
+        return platform_operator[0]
+    return matches[0] if len(matches) == 1 else None
+
 # ---------------------------------------------------------------------------
 # Login-attempt lockout store.
 # ---------------------------------------------------------------------------
@@ -208,7 +227,12 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
     # address stored with different casing could never be logged into again.
     email = req.email.lower().strip()
 
-    existing = db.query(User).filter(User.email == email).first()
+    # Registration without a resolved domain retains the established default
+    # tenant behavior, but duplicate checks are always scoped to that tenant.
+    resolved_tenant_id = request_tenant_id or ensure_default_tenant(db)
+    existing = db.query(User).filter(
+        User.tenant_id == resolved_tenant_id, User.email == email
+    ).first()
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -229,10 +253,6 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="This mobile number is already registered. Please sign in instead.",
                 )
-
-    # No tenant context (mobile app / direct API) → fall back to the default
-    # tenant so the customer is not locked out of tenant-scoped routes.
-    resolved_tenant_id = request_tenant_id or ensure_default_tenant(db)
 
     from app.core.tenant import check_tenant_customer_quota
     from app.models.tenant import Tenant
@@ -276,7 +296,7 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
         )
 
     from app.services.otp_service import generate_login_otp
-    dev_code = generate_login_otp(user.email, db)
+    dev_code = generate_login_otp(user.email, db, user_id=user.id)
     mfa_token = create_access_token(
         {"sub": str(user.id), "mfa_pending": True, "mfa_method": "email_otp"},
         expires_delta=timedelta(minutes=10),
@@ -330,7 +350,7 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
         )
 
     # 2. Fetch user (always, so timing is consistent)
-    user = db.query(User).filter(User.email == email).first()
+    user = resolve_email_account(db, email, request_tenant_id)
 
     # 3. Verify credentials
     credentials_valid = (
@@ -436,7 +456,7 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
     # and bypassed in development / when ALLOW_DEV_OTP is enabled.
     if user.role == "customer" and (settings.is_production and not getattr(settings, "ALLOW_DEV_OTP", False)):
         from app.services.otp_service import generate_login_otp
-        dev_code = generate_login_otp(user.email, db)
+        dev_code = generate_login_otp(user.email, db, user_id=user.id)
         mfa_token = create_access_token(
             {"sub": str(user.id), "mfa_pending": True, "mfa_method": "email_otp"},
             expires_delta=timedelta(minutes=30),
