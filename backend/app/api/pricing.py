@@ -1,9 +1,10 @@
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, require_role, get_current_user, get_current_user_optional, get_tenant_id
+from app.core.tenant import assert_tenant_feature_enabled, require_tenant_feature
 from app.schemas.pricing import PricingRequest, PricingResponse, RateSlabAuditSummary
 from app.services.pricing_service import (
     calculate_pricing,
@@ -62,7 +63,12 @@ class CountryRateCreate(BaseModel):
 _STAFF_ROLES = ("superadmin", "admin", "finance", "operations", "staff")
 
 
-def _scope_customer_id(req: PricingRequest, current_user: Optional[User]) -> None:
+def _scope_customer_id(
+    req: PricingRequest,
+    current_user: Optional[User],
+    db: Session,
+    tenant_id: Optional[int],
+) -> None:
     """Bind `customer_id` to the caller unless they are staff.
 
     Two reasons: (1) `customer_id` selects `CustomerPricingRule` discounts, and
@@ -75,33 +81,66 @@ def _scope_customer_id(req: PricingRequest, current_user: Optional[User]) -> Non
         req.customer_id = None
     elif current_user.role not in _STAFF_ROLES:
         req.customer_id = current_user.id
+    elif req.customer_id is not None:
+        customer = db.query(User).filter(
+            User.id == req.customer_id,
+            User.role == "customer",
+        ).first()
+        if not customer or (
+            current_user.role != "superadmin" or tenant_id is not None
+        ) and customer.tenant_id != tenant_id:
+            raise HTTPException(status_code=404, detail="Customer not found")
 
 
 @router.post("/calculate", response_model=PricingResponse)
 def calculate_rate(
     req: PricingRequest,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
+    x_tenant_id: Optional[str] = Header(default=None, alias="X-Tenant-ID"),
 ):
     """Quote calculation: If staff (admin, superadmin, finance, ops) is authenticated,
     return full internal breakdown (base_rate, fuel_surcharge, margins).
     For public customer quotes, return sanitized final prices without internal costs."""
-    _scope_customer_id(req, current_user)
-    tenant_id = getattr(current_user, "tenant_id", None) if current_user else None
+    if current_user:
+        tenant_id = getattr(current_user, "tenant_id", None)
+    else:
+        # Public quotes use only a mapped request host to identify the tenant;
+        # caller-controlled tenant headers cannot select another tenant's gate.
+        from app.core.deps import resolve_tenant_for_authentication
+        tenant_id = resolve_tenant_for_authentication(request, db)
+    if current_user and current_user.role == "superadmin" and x_tenant_id:
+        try:
+            tenant_id = int(x_tenant_id)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="X-Tenant-ID header must be a valid integer.")
+    if tenant_id is not None and not (
+        current_user and current_user.role == "superadmin" and not x_tenant_id and not current_user.tenant_id
+    ):
+        assert_tenant_feature_enabled(db, tenant_id, "pricing")
+    _scope_customer_id(req, current_user, db, tenant_id)
     if current_user and current_user.role in _STAFF_ROLES:
         return calculate_pricing(req, db, tenant_id=tenant_id)
     return calculate_pricing_for_customer(req, db, tenant_id=tenant_id)
 
 
-@router.post("/calculate/breakdown")
+@router.post("/calculate/breakdown", dependencies=[Depends(require_tenant_feature("pricing"))])
 def calculate_rate_with_breakdown(
     req: PricingRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*_STAFF_ROLES)),
+    x_tenant_id: Optional[str] = Header(default=None, alias="X-Tenant-ID"),
 ):
     """Staff-only quote: full per-courier cost split — vendor cost, fuel, GST,
     margin, and the pickup-executive payout rule."""
     tenant_id = getattr(current_user, "tenant_id", None)
+    if current_user.role == "superadmin" and x_tenant_id:
+        try:
+            tenant_id = int(x_tenant_id)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="X-Tenant-ID header must be a valid integer.")
+    _scope_customer_id(req, current_user, db, tenant_id)
     response = calculate_pricing(req, db, tenant_id=tenant_id)
     return {
         "quote": response,
@@ -122,7 +161,7 @@ def list_supported_countries():
     return {"count": len(countries), "countries": countries}
 
 
-@router.get("/config")
+@router.get("/config", dependencies=[Depends(require_tenant_feature("pricing"))])
 def get_pricing_config_endpoint(
     include_inactive: bool = False,
     db: Session = Depends(get_db),
@@ -168,7 +207,7 @@ def get_pricing_config_endpoint(
     return payload
 
 
-@router.patch("/config")
+@router.patch("/config", dependencies=[Depends(require_tenant_feature("pricing"))])
 def update_pricing_config(
     req: PricingConfigUpdate,
     db: Session = Depends(get_db),
@@ -219,7 +258,7 @@ def update_pricing_config(
     return cfg
 
 
-@router.get("/country-overrides")
+@router.get("/country-overrides", dependencies=[Depends(require_tenant_feature("pricing"))])
 def list_country_overrides(
     include_inactive: bool = True,
     search: Optional[str] = None,
@@ -243,8 +282,8 @@ def list_country_overrides(
     return query.order_by(CountryRateOverride.country_name).all()
 
 
-@router.post("/rate-override")
-@router.post("/country-overrides")
+@router.post("/rate-override", dependencies=[Depends(require_tenant_feature("pricing"))])
+@router.post("/country-overrides", dependencies=[Depends(require_tenant_feature("pricing"))])
 def create_or_update_rate_override(
     req: CountryRateCreate,
     db: Session = Depends(get_db),
@@ -278,8 +317,8 @@ def create_or_update_rate_override(
     return override
 
 
-@router.delete("/rate-override/{override_id}")
-@router.delete("/country-overrides/{override_id}")
+@router.delete("/rate-override/{override_id}", dependencies=[Depends(require_tenant_feature("pricing"))])
+@router.delete("/country-overrides/{override_id}", dependencies=[Depends(require_tenant_feature("pricing"))])
 def delete_rate_override(
     override_id: int,
     db: Session = Depends(get_db),
@@ -301,7 +340,7 @@ def delete_rate_override(
     return {"message": "Rate override deleted successfully"}
 
 
-@router.post("/refresh-cache")
+@router.post("/refresh-cache", dependencies=[Depends(require_tenant_feature("pricing"))])
 def refresh_pricing_cache(
     current_user: User = Depends(require_role(*_STAFF_ROLES)),
 ):
@@ -312,8 +351,8 @@ def refresh_pricing_cache(
     return {"message": "Pricing cache cleared and refreshed successfully.", "tenant_id": tenant_id}
 
 
-@router.get("/audit/slabs", response_model=RateSlabAuditSummary)
-@router.post("/audit/slabs", response_model=RateSlabAuditSummary)
+@router.get("/audit/slabs", response_model=RateSlabAuditSummary, dependencies=[Depends(require_tenant_feature("pricing"))])
+@router.post("/audit/slabs", response_model=RateSlabAuditSummary, dependencies=[Depends(require_tenant_feature("pricing"))])
 def audit_rate_slabs_endpoint(
     country: str = "United States",
     min_margin_floor_pct: float = 20.0,

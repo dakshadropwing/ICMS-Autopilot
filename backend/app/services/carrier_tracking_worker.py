@@ -252,6 +252,7 @@ def ingest_carrier_tracking_milestone(
                     booking_number=shipment.booking_number,
                     new_status=canonical_status,
                     location=location or "",
+                    tenant_id=shipment.tenant_id,
                 )
         except Exception as notif_err:
             logger.warning("Failed to trigger automated notification: %s", notif_err)
@@ -299,7 +300,8 @@ def poll_carrier_shipment(db: Session, carrier_shipment_id: int) -> Dict[str, An
         db.commit()
         return {"success": True, "skipped": True, "reason": "Shipment in terminal status"}
 
-    adapter = carrier_registry.get(carrier_shipment.carrier_code)
+    tenant_id = carrier_shipment.shipment.tenant_id if carrier_shipment.shipment else None
+    adapter = carrier_registry.get_for_tenant(db, tenant_id, carrier_shipment.carrier_code)
     if not adapter:
         carrier_shipment.last_sync_status = "UNSUPPORTED"
         carrier_shipment.last_sync_at = datetime.datetime.utcnow()

@@ -107,6 +107,7 @@ def issue_pickup_otp(db: Session, shipment: Shipment, requester: Optional[User] 
         otp_code=code,
         booking_number=shipment.booking_number,
         fallback_email=recipient_email,
+        tenant_id=shipment.tenant_id,
     )
 
     # 6. Record Audit Log (NEVER store code)

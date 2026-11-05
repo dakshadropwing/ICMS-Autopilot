@@ -234,6 +234,12 @@ def register_user(db: Session, req: RegisterRequest, request_tenant_id: int = 1)
     # tenant so the customer is not locked out of tenant-scoped routes.
     resolved_tenant_id = request_tenant_id or ensure_default_tenant(db)
 
+    from app.core.tenant import check_tenant_customer_quota
+    from app.models.tenant import Tenant
+    tenant = db.query(Tenant).filter(Tenant.id == resolved_tenant_id).first()
+    if tenant:
+        check_tenant_customer_quota(tenant, db)
+
     # A passwordless account gets a random secret nobody knows, so the password
     # sign-in can never succeed; the owner signs in with an emailed code.
     hashed = get_password_hash(req.password if not passwordless else secrets.token_urlsafe(32))

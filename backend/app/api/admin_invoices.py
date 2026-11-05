@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_, desc
 
 from app.core.deps import get_current_user, get_db, get_tenant_id, require_role
+from app.core.tenant import require_tenant_feature
 from app.models.invoice import Invoice
 from app.models.shipment import Shipment
 from app.models.user import User
@@ -22,7 +23,11 @@ from app.models.audit_log import AuditLog
 from app.services.document_service import generate_proforma_invoice_pdf, num_to_words_inr
 
 logger = logging.getLogger("icms.admin.invoices")
-router = APIRouter(prefix="/invoices", tags=["Admin Invoices"])
+router = APIRouter(
+    prefix="/invoices",
+    tags=["Admin Invoices"],
+    dependencies=[Depends(require_tenant_feature("invoices"))],
+)
 
 ALLOWED_INVOICE_ROLES = ["admin", "superadmin", "operations", "finance", "hub_manager"]
 ADMIN_ONLY_ROLES = ["admin", "superadmin"]

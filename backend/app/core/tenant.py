@@ -88,54 +88,79 @@ def require_superadmin(current_user: User = Depends(get_current_user)) -> User:
 
 def require_tenant_feature(feature_key: str):
     def checker(
-        tenant: Tenant = Depends(get_current_tenant),
+        current_user: User = Depends(get_current_user),
         db: Session = Depends(get_db),
-    ) -> Tenant:
-        import json
-        from app.core.feature_flags import DEFAULT_OFF
+        x_tenant_id: Optional[str] = Header(default=None, alias="X-Tenant-ID"),
+    ) -> Optional[Tenant]:
+        # An unscoped platform superadmin keeps platform-wide access. When it
+        # explicitly selects a tenant, that tenant's subscription and feature
+        # flags apply just like they do for a tenant user.
+        if current_user.role == "superadmin" and not x_tenant_id and not current_user.tenant_id:
+            return None
 
-        feat = db.query(TenantFeature).filter(
-            TenantFeature.tenant_id == tenant.id,
-            TenantFeature.feature_key == feature_key,
-        ).first()
-
-        # 1. Explicit tenant override takes precedence
-        if feat is not None:
-            if not feat.is_enabled:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail=f"Module '{feature_key}' is not enabled for your organization.",
-                )
-            return tenant
-
-        # 2. Check tenant base plan features
-        plan_features = {}
-        if tenant.plan and tenant.plan.features:
+        if current_user.role == "superadmin" and x_tenant_id:
             try:
-                plan_features = json.loads(tenant.plan.features) if isinstance(tenant.plan.features, str) else tenant.plan.features
-            except Exception:
-                plan_features = {}
-        elif tenant.plan_id:
-            from app.models.tenant import Plan
-            p = db.query(Plan).filter(Plan.id == tenant.plan_id).first()
-            if p and p.features:
-                try:
-                    plan_features = json.loads(p.features) if isinstance(p.features, str) else p.features
-                except Exception:
-                    plan_features = {}
+                tenant_id = int(x_tenant_id)
+            except ValueError:
+                raise HTTPException(status_code=400, detail="X-Tenant-ID header must be a valid integer.")
+        else:
+            tenant_id = current_user.tenant_id
+        if not tenant_id:
+            raise HTTPException(status_code=400, detail="User account is not associated with a tenant organisation.")
 
-        if plan_features.get(feature_key) is True:
-            return tenant
+        tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+        if not tenant:
+            raise HTTPException(status_code=404, detail="Tenant organization not found")
 
-        # 3. If in DEFAULT_OFF and not enabled by plan, deny access
-        if feature_key in DEFAULT_OFF:
+        from app.core.tenant_gate import lock_state
+        locked_status, message = lock_state(db, tenant.id)
+        if locked_status != "ok":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Module '{feature_key}' is an optional software add-on not active for your organization. Please enable it in Settings -> Plugins & Add-ons.",
+                detail=message,
+                headers={"X-Tenant-Locked": locked_status},
             )
 
+        assert_tenant_feature_enabled(db, tenant.id, feature_key)
         return tenant
     return checker
+
+
+def assert_tenant_feature_enabled(db: Session, tenant_id: int, feature_key: str) -> None:
+    """Enforce explicit feature overrides and the plan's default-off modules."""
+    import json
+    from app.core.feature_flags import DEFAULT_OFF
+
+    feat = db.query(TenantFeature).filter(
+        TenantFeature.tenant_id == tenant_id,
+        TenantFeature.feature_key == feature_key,
+    ).first()
+    if feat is not None:
+        if not feat.is_enabled:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"FEATURE_DISABLED: Module '{feature_key}' is not enabled for your organization.",
+            )
+        return
+
+    from app.models.tenant import Plan
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    plan = tenant.plan if tenant else None
+    if not plan and tenant and tenant.plan_id:
+        plan = db.query(Plan).filter(Plan.id == tenant.plan_id).first()
+    plan_features = {}
+    if plan and plan.features:
+        try:
+            plan_features = json.loads(plan.features) if isinstance(plan.features, str) else plan.features
+        except (TypeError, ValueError):
+            plan_features = {}
+    if plan_features.get(feature_key) is True:
+        return
+    if feature_key in DEFAULT_OFF:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"FEATURE_DISABLED: Module '{feature_key}' is an optional add-on not active for your organization.",
+        )
 
 
 def _trigger_quota_threshold_alert(tenant: Tenant, db: Session, threshold: int, current_count: int, max_shipments: int, month_start: datetime.datetime) -> None:
@@ -267,4 +292,31 @@ def check_tenant_user_quota(tenant: Tenant, db: Session) -> None:
                 f"Staff user account limit reached ({current_count}/{max_users} users active). "
                 "Please upgrade your organization plan to invite more staff members."
             ),
+        )
+
+
+def check_tenant_customer_quota(tenant: Tenant, db: Session) -> None:
+    """Enforce the tenant's total customer account cap before creating a customer.
+
+    Locking the tenant row serializes concurrent registrations on databases
+    that support row locks so two simultaneous signups cannot both consume the
+    last available slot.
+    """
+    if not tenant or not tenant.plan:
+        return
+    limit = tenant.plan.max_customers or 0
+    if limit <= 0:
+        return
+
+    locked_tenant = db.query(Tenant).filter(Tenant.id == tenant.id).with_for_update().first()
+    if not locked_tenant:
+        return
+    current_count = db.query(User).filter(
+        User.tenant_id == tenant.id,
+        User.role == "customer",
+    ).count()
+    if current_count >= limit:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=f"Customer account limit reached ({current_count}/{limit}). Please upgrade your organization plan to continue.",
         )

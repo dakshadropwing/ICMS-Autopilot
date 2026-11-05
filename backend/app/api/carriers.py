@@ -54,12 +54,20 @@ def list_registered_carriers():
 
 
 @router.post("/{carrier_code}/test-connection")
-def test_carrier_connection(carrier_code: str, current_user: User = Depends(get_current_user)):
+def test_carrier_connection(
+    carrier_code: str,
+    x_tenant_id: Optional[int] = Header(default=None, alias="X-Tenant-ID"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     """Health check for external carrier API pipe (Operations / Superadmin)."""
     if current_user.role not in ("superadmin", "operations", "admin"):
         raise HTTPException(status_code=403, detail="Not authorized to test carrier connections")
 
-    adapter = carrier_registry.get(carrier_code)
+    tenant_id = current_user.tenant_id
+    if current_user.role == "superadmin" and x_tenant_id is not None:
+        tenant_id = x_tenant_id
+    adapter = carrier_registry.get_for_tenant(db, tenant_id, carrier_code)
     if not adapter:
         raise HTTPException(status_code=404, detail=f"Carrier '{carrier_code}' is not registered")
 
@@ -91,7 +99,7 @@ def get_eligible_carrier_options(
         currency=shipment.currency or "INR",
     )
 
-    quotes = carrier_registry.get_quotes_for_all_carriers(req)
+    quotes = carrier_registry.get_quotes_for_all_carriers(req, db=db, tenant_id=shipment.tenant_id)
     existing_cs = db.query(CarrierShipment).filter(CarrierShipment.shipment_id == shipment_id).first()
 
     return {
@@ -138,7 +146,7 @@ def allocate_carrier(
             detail=f"Carrier allocation can only be performed after pickup (current status: '{shipment.status}')",
         )
 
-    adapter = carrier_registry.get(body.carrier_code)
+    adapter = carrier_registry.get_for_tenant(db, current_user.tenant_id, body.carrier_code)
     if not adapter:
         raise HTTPException(status_code=400, detail=f"Unsupported carrier code '{body.carrier_code}'")
 
@@ -211,7 +219,7 @@ def create_carrier_shipment(
     if not carrier_code:
         carrier_code = "shiprocket"
 
-    adapter = carrier_registry.get(carrier_code)
+    adapter = carrier_registry.get_for_tenant(db, shipment.tenant_id, carrier_code)
     if not adapter:
         raise HTTPException(status_code=400, detail=f"No carrier adapter available for '{shipment.courier_name or carrier_code}'")
 
@@ -290,6 +298,8 @@ def create_carrier_shipment(
             carrier_code=carrier_code,
             request=req,
             fallback_to_shiprocket=False,
+            db=db,
+            tenant_id=shipment.tenant_id,
         )
     except Exception as exc:
         logger.warning("carrier_request_failed carrier=%s operation=create_shipment failure_type=%s shipment_id=%s", carrier_code, type(exc).__name__, shipment.id)
@@ -398,7 +408,7 @@ def get_carrier_label(
             carrier_code = code
             break
 
-    adapter = carrier_registry.get(carrier_code) or carrier_registry.get("dhl")
+    adapter = carrier_registry.get_for_tenant(db, shipment.tenant_id, carrier_code) or carrier_registry.get_for_tenant(db, shipment.tenant_id, "dhl")
     label_resp = adapter.generate_label(carrier_awb, format=format)
 
     return {
@@ -818,6 +828,8 @@ def bulk_create_carrier_shipment(
                 carrier_code=target_carrier.lower().replace(" ", ""),
                 request=req,
                 fallback_to_shiprocket=False,
+                db=db,
+                tenant_id=shipment.tenant_id,
             )
         except Exception as exc:
             logger.warning("carrier_request_failed carrier=%s operation=create_shipment failure_type=%s shipment_id=%s", target_carrier, type(exc).__name__, shipment.id)

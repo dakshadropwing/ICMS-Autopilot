@@ -131,7 +131,11 @@ def track_shipment(
     10,000 combinations per day) and this endpoint needs no authentication.
     """
     from app.core.deps import resolve_tenant_from_request
-    tenant_id = resolve_tenant_from_request(request, db)
+    tenant_id = (
+        current_user.tenant_id
+        if current_user and current_user.tenant_id is not None
+        else resolve_tenant_from_request(request, db)
+    )
     if tenant_id is None:
         host = (request.headers.get("host") or "").split(":")[0].strip().lower()
         if host in ("localhost", "127.0.0.1", "testclient", "testserver", "") and not settings.is_production:
@@ -140,6 +144,11 @@ def track_shipment(
     if tenant_id is None:
         # Unknown or invalid domain
         raise HTTPException(status_code=404, detail="Shipment not found")
+
+    from app.services.usage_service import record_usage_event
+    request_id = getattr(request.state, "request_id", None)
+    if request_id:
+        record_usage_event(tenant_id, "tracking_queries", request_id)
 
     return get_public_tracking(db, query, tenant_id=tenant_id, current_user=current_user)
 

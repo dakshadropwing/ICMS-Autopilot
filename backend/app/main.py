@@ -47,6 +47,7 @@ from app.middleware import (
     limiter,
     rate_limit_handler,
 )
+from app.middleware.usage_metering import UsageMeteringMiddleware
 
 # Import all models so SQLAlchemy can create tables
 from app.models import (
@@ -233,6 +234,7 @@ async def request_context_middleware(request, call_next):
         session_service.request_path.reset(path_token)
 
 
+app.add_middleware(UsageMeteringMiddleware)
 app.add_middleware(MaintenanceMiddleware)
 
 # 2. Structured audit logging — wraps everything, adds X-Request-ID

@@ -4,40 +4,37 @@ Verifies:
 - require_tenant_feature blocks access with 403 Forbidden when module flag is disabled for the tenant.
 - require_tenant_feature permits access when module flag is enabled or default-allowed.
 """
-from unittest.mock import MagicMock
 import pytest
 from fastapi import HTTPException, status
 
-from app.core.tenant import require_tenant_feature
-from app.models.tenant import Tenant, TenantFeature
+from app.core.tenant import assert_tenant_feature_enabled
+from app.models.tenant import TenantFeature
 
 
-def test_require_tenant_feature_guard_enforcement():
-    mock_tenant = MagicMock(spec=Tenant)
-    mock_tenant.id = 100
+def test_feature_disable_is_scoped_to_owning_tenant(db):
+    from app.models.tenant import Tenant
 
-    # 1. Explicitly disabled feature -> 403 Forbidden
-    mock_db = MagicMock()
-    disabled_feature = MagicMock(spec=TenantFeature)
-    disabled_feature.is_enabled = False
-    mock_db.query().filter().first.return_value = disabled_feature
-
-    guard = require_tenant_feature("module_courier_aggregation")
+    tenant_a = Tenant(company_name="Tenant A", slug="feature-a")
+    tenant_b = Tenant(company_name="Tenant B", slug="feature-b")
+    db.add_all([tenant_a, tenant_b])
+    db.flush()
+    db.add(TenantFeature(tenant_id=tenant_a.id, feature_key="invoices", is_enabled=False))
+    db.commit()
 
     with pytest.raises(HTTPException) as exc_info:
-        guard(tenant=mock_tenant, db=mock_db)
+        assert_tenant_feature_enabled(db, tenant_a.id, "invoices")
     assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
-    assert "module_courier_aggregation" in exc_info.value.detail
+    assert "FEATURE_DISABLED" in exc_info.value.detail
 
-    # 2. Explicitly enabled feature -> passes through
-    enabled_feature = MagicMock(spec=TenantFeature)
-    enabled_feature.is_enabled = True
-    mock_db.query().filter().first.return_value = enabled_feature
+    # An explicit disabled row for A has no effect on B, which remains enabled
+    # by default when it has no feature override.
+    assert_tenant_feature_enabled(db, tenant_b.id, "invoices")
 
-    result = guard(tenant=mock_tenant, db=mock_db)
-    assert result == mock_tenant
 
-    # 3. Absent feature row (default enabled) -> passes through
-    mock_db.query().filter().first.return_value = None
-    result_default = guard(tenant=mock_tenant, db=mock_db)
-    assert result_default == mock_tenant
+def test_unscoped_superadmin_feature_guard_exception():
+    from app.core.tenant import require_tenant_feature
+    from app.models.user import User
+
+    guard = require_tenant_feature("pricing")
+    superadmin = User(role="superadmin", tenant_id=None)
+    assert guard(current_user=superadmin, db=None, x_tenant_id=None) is None

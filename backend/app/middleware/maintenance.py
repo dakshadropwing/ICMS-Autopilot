@@ -92,7 +92,48 @@ def ip_is_bypassed(ip: Optional[str], allowed: List[str]) -> bool:
 
 
 def get_maintenance_state(use_cache: bool = True) -> dict:
-    return _with_activity(_get_raw_state(use_cache))
+    state = _with_activity(_get_raw_state(use_cache))
+    state["expires_at"] = state.get("scheduled_end") if state["active"] else None
+    return state
+
+
+def get_request_maintenance_state(request: Request) -> dict:
+    """Global maintenance wins; otherwise apply an active setting for the resolved domain tenant."""
+    global_state = get_maintenance_state()
+    if global_state["active"]:
+        return global_state
+
+    from app.database import SessionLocal
+    from app.core.deps import resolve_tenant_from_request
+    from app.models.maintenance_state import TenantMaintenanceState
+
+    db = SessionLocal()
+    try:
+        tenant_id = resolve_tenant_from_request(request, db)
+        if tenant_id is None:
+            return global_state
+        row = db.query(TenantMaintenanceState).filter(
+            TenantMaintenanceState.tenant_id == tenant_id,
+            TenantMaintenanceState.enabled.is_(True),
+        ).first()
+        if row is None:
+            return global_state
+        now = datetime.datetime.utcnow()
+        expiry = row.expires_at
+        if expiry is not None:
+            if expiry.tzinfo is not None:
+                expiry = expiry.astimezone(datetime.timezone.utc).replace(tzinfo=None)
+            if expiry <= now:
+                return global_state
+        return {
+            **global_state,
+            "active": True,
+            "message": row.message or _DEFAULT_MESSAGE,
+            "expires_at": _iso(row.expires_at),
+            "tenant_id": tenant_id,
+        }
+    finally:
+        db.close()
 
 
 def _get_raw_state(use_cache: bool = True) -> dict:

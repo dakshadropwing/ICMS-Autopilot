@@ -34,7 +34,7 @@ router = APIRouter(tags=["Usage Metering"])
 
 class UsageIncrementIn(BaseModel):
     tenant_id: int
-    metric: str   # "shipments" | "customers" | "users"
+    metric: str   # source-data and request/delivery usage metrics
     delta: int = 1
 
 
@@ -50,6 +50,10 @@ class TenantUsageOut(BaseModel):
     customers_limit: int
     users_used: int
     users_limit: int
+    api_requests_used: int = 0
+    tracking_queries_used: int = 0
+    sms_notifications_used: int = 0
+    whatsapp_notifications_used: int = 0
 
 
 # ---------------------------------------------------------------------------
@@ -66,7 +70,10 @@ def increment_usage(
     if not hmac.compare_digest(x_internal_secret, settings.INTERNAL_SERVICE_SECRET):
         raise HTTPException(status_code=403, detail="Forbidden")
 
-    allowed_metrics = {"shipments", "customers", "users"}
+    allowed_metrics = {
+        "shipments", "customers", "users", "api_requests", "tracking_queries",
+        "sms_notifications", "whatsapp_notifications",
+    }
     if body.metric not in allowed_metrics:
         raise HTTPException(status_code=400, detail=f"metric must be one of {allowed_metrics}")
 
@@ -211,6 +218,10 @@ def list_tenant_usage(
             "customers_limit": plan.max_customers if plan else 0,
             "users_used": _used("users"),
             "users_limit": plan.max_users if plan else 0,
+            "api_requests_used": _used("api_requests"),
+            "tracking_queries_used": _used("tracking_queries"),
+            "sms_notifications_used": _used("sms_notifications"),
+            "whatsapp_notifications_used": _used("whatsapp_notifications"),
         })
 
     return result

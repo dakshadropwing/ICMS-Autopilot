@@ -327,7 +327,7 @@ def sync_vendor_bill_from_carrier(
     aggregate dispatched consignments and carrier AWBs, and generate a persistent Vendor Bill.
     """
     c_code = carrier_code.lower().strip()
-    adapter = carrier_registry.get(c_code)
+    adapter = carrier_registry.get_for_tenant(db, tenant_id, c_code)
     if not adapter:
         raise HTTPException(status_code=404, detail=f"Carrier adapter '{carrier_code}' not found.")
 

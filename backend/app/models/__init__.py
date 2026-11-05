@@ -29,7 +29,7 @@ from app.models.rbac import Role, Permission
 from app.models.live_support import SupportConversation, SupportMessage
 from app.models.superadmin import SuperAdminSession
 from app.models.delivery_partner import DeliveryPartner, PartnerZone, PartnerRateSlab
-from app.models.maintenance_state import MaintenanceState
+from app.models.maintenance_state import MaintenanceState, TenantMaintenanceState
 from app.models.mfa_backup_code import MFABackupCode
 from app.models.rider_application import RiderApplication
 from app.models.device import DeviceToken
@@ -132,3 +132,4 @@ from app.models.auth_event import AuthEvent  # noqa: F401
 from app.models.user_security_preferences import UserSecurityPreferences  # noqa: F401
 from app.models.tenant_settings import TenantSetting, UserSetting  # noqa: F401
 from app.models.shipment_assignment_alert import ShipmentAssignmentAlert  # noqa: F401
+from app.models.usage_event import TenantUsageEvent  # noqa: F401

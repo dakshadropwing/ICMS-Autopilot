@@ -280,6 +280,11 @@ def book_shipment(
                 target_customer_id = existing_cust.id
             else:
                 # Auto-create walk-in customer
+                from app.core.tenant import check_tenant_customer_quota
+                from app.models.tenant import Tenant
+                t_obj = db.query(Tenant).filter(Tenant.id == tenant_id).first() if tenant_id else None
+                if t_obj:
+                    check_tenant_customer_quota(t_obj, db)
                 new_cust = User(
                     tenant_id=tenant_id,
                     email=search_email or f"walkin_{uuid.uuid4().hex[:8]}@uniex.local",
@@ -309,6 +314,7 @@ def book_shipment(
             booking_number=shipment.booking_number,
             receiver_name=shipment.receiver_name,
             receiver_country=shipment.receiver_country,
+            tenant_id=shipment.tenant_id,
             courier_name=shipment.courier_name,
             estimated_days=shipment.estimated_days,
             total_price=shipment.total_price,

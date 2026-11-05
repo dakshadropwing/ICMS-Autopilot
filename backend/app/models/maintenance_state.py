@@ -12,6 +12,18 @@ from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text
 from app.base_class import Base
 
 
+class TenantMaintenanceState(Base):
+    """Optional maintenance override for one tenant."""
+    __tablename__ = "tenant_maintenance_state"
+
+    tenant_id = Column(Integer, primary_key=True)
+    enabled = Column(Boolean, nullable=False, default=False, server_default="false")
+    message = Column(Text, nullable=True)
+    expires_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+    updated_by = Column(String, nullable=True)
+
+
 class MaintenanceState(Base):
     __tablename__ = "maintenance_state"
 

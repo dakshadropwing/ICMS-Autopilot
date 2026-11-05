@@ -838,6 +838,8 @@ def dispatch_manifest_shipments(
                     carrier_code=c_code,
                     request=req_carrier,
                     fallback_to_shiprocket=True,
+                    db=db,
+                    tenant_id=s.tenant_id,
                 )
                 if carrier_resp and carrier_resp.success and carrier_resp.carrier_awb:
                     s.carrier_awb = carrier_resp.carrier_awb

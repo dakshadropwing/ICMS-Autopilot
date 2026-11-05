@@ -1,5 +1,6 @@
 """Universal Carrier Layer — Centralized Carrier Registry."""
 import logging
+import copy
 from typing import Dict, List, Optional
 
 from app.carriers.aramex import AramexAdapter
@@ -74,6 +75,57 @@ class CarrierRegistry:
             return None
         return self._adapters.get(carrier_code.lower().strip())
 
+    def get_for_tenant(self, db, tenant_id: Optional[int], carrier_code: str) -> Optional[CarrierAdapter]:
+        """Return a per-request adapter using only this tenant's credential override.
+
+        A platform configured account remains the default when no tenant secret
+        is configured. An explicit disabled or malformed tenant override fails
+        closed and cannot fall through to another tenant or platform credentials.
+        """
+        adapter = self.get(carrier_code)
+        if not adapter or not tenant_id or adapter.carrier_code not in {"dhl", "fedex", "ups", "aramex"}:
+            return adapter
+
+        from app.core.integration_credentials import tenant_carrier_credentials
+        exists, enabled, configured, raw = tenant_carrier_credentials(db, tenant_id, adapter.carrier_code)
+        if not exists:
+            return adapter
+        if not enabled or (configured and not raw):
+            credentials = {}
+        elif not configured:
+            return adapter
+        elif adapter.carrier_code == "dhl":
+            credentials = {
+                "api_key": raw.get("api_key", ""),
+                "api_secret": raw.get("api_secret", ""),
+                "account_number": raw.get("account_number", ""),
+            }
+        elif adapter.carrier_code == "fedex":
+            credentials = {
+                "api_key": raw.get("api_key", ""),
+                "secret_key": raw.get("api_secret", ""),
+                "account_number": raw.get("account_number", ""),
+            }
+        elif adapter.carrier_code == "ups":
+            credentials = {
+                "client_id": raw.get("api_key", ""),
+                "client_secret": raw.get("api_secret", ""),
+                "account_number": raw.get("account_number", ""),
+            }
+        else:
+            credentials = {
+                "username": raw.get("api_key", ""),
+                "password": raw.get("api_secret", ""),
+                "account_number": raw.get("account_number", ""),
+                "account_pin": raw.get("account_pin", ""),
+                "account_entity": raw.get("account_entity", ""),
+                "account_country_code": raw.get("account_country_code", ""),
+            }
+
+        scoped = copy.copy(adapter)
+        scoped._tenant_credentials = credentials
+        return scoped
+
     def list_carriers(self) -> List[Dict]:
         """Return summary of all registered carriers with dynamic capabilities and status."""
         result = []
@@ -111,13 +163,14 @@ class CarrierRegistry:
                 return code
         return None
 
-    def get_quotes_for_all_carriers(self, request: CarrierQuoteRequest) -> List[CarrierQuoteResponse]:
+    def get_quotes_for_all_carriers(self, request: CarrierQuoteRequest, db=None, tenant_id: Optional[int] = None) -> List[CarrierQuoteResponse]:
         """Retrieve normalized quotes from all registered carriers, excluding
         Shiprocket — quotes now come from UniEx's own imported rate cards
         (see app/services/pricing_service.py), not Shiprocket's panel."""
         all_quotes: List[CarrierQuoteResponse] = []
 
-        for code, adapter in self._adapters.items():
+        for code, base_adapter in self._adapters.items():
+            adapter = self.get_for_tenant(db, tenant_id, code) if db is not None else base_adapter
             if code == "shiprocket":
                 continue
 
@@ -147,6 +200,8 @@ class CarrierRegistry:
         carrier_code: str,
         request: "CarrierShipmentRequest",
         fallback_to_shiprocket: bool = False,
+        db=None,
+        tenant_id: Optional[int] = None,
     ) -> "CarrierShipmentResponse":
         """Book a shipment with the given carrier.
 
@@ -159,7 +214,7 @@ class CarrierRegistry:
         """
         from app.carriers.base import CarrierShipmentResponse
 
-        primary = self._adapters.get(carrier_code)
+        primary = self.get_for_tenant(db, tenant_id, carrier_code) if db is not None else self._adapters.get(carrier_code)
         sr_adapter = self._adapters.get("shiprocket") if fallback_to_shiprocket else None
 
         def _try(adapter) -> "CarrierShipmentResponse":

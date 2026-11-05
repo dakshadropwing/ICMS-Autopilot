@@ -1,5 +1,5 @@
 from typing import Optional
-from fastapi import Depends, HTTPException, Header, status
+from fastapi import Depends, HTTPException, Header, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from app.database import SessionLocal
@@ -19,6 +19,7 @@ def get_db():
 
 
 def get_current_user(
+    request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
     x_api_key: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
@@ -47,6 +48,9 @@ def get_current_user(
         user.tenant_id = api_key_obj.tenant_id
         from app.core import tenant_gate
         tenant_gate.enforce(db, user)
+        from app.core import tenant_context
+        tenant_context.set_db_tenant_context(db, tenant_id=user.tenant_id, is_superadmin=False)
+        request.state.authenticated_tenant_id = user.tenant_id
         return user
 
     if not raw_token:
@@ -99,17 +103,19 @@ def get_current_user(
         tenant_id=user.tenant_id,
         is_superadmin=(user.role == "superadmin"),
     )
+    request.state.authenticated_tenant_id = user.tenant_id
     return user
 
 
 def get_current_user_optional(
+    request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
     x_api_key: Optional[str] = Header(default=None),
     db: Session = Depends(get_db),
 ) -> Optional[User]:
     """Optional user dependency: returns User if valid Bearer token provided, else None."""
     try:
-        return get_current_user(credentials=credentials, x_api_key=x_api_key, db=db)
+        return get_current_user(request=request, credentials=credentials, x_api_key=x_api_key, db=db)
     except HTTPException as exc:
         if exc.status_code == 403 and (exc.headers or {}).get("X-Tenant-Locked"):
             raise  # a locked organisation is not "anonymous"

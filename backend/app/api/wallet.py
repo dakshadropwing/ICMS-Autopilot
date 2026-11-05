@@ -10,13 +10,18 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, get_current_user, get_tenant_id, require_role
+from app.core.tenant import require_tenant_feature
 from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
 from app.models.user import User
 from app.models.shipment import Shipment
 from app.services import wallet_service, audit_service, payment_service
 from app.services.shipment_service import auto_assign_pickup
 
-router = APIRouter(prefix="/wallet", tags=["wallet"])
+router = APIRouter(
+    prefix="/wallet",
+    tags=["wallet"],
+    dependencies=[Depends(require_tenant_feature("wallet"))],
+)
 
 
 class WalletTransactionOut(BaseModel):
@@ -311,6 +316,7 @@ def pay_with_wallet(
                 courier_name=shipment.courier_name or "TBD",
                 total_price=shipment.total_price or 0.0,
                 receiver_country=shipment.receiver_country,
+                tenant_id=shipment.tenant_id,
             )
         except Exception:
             pass

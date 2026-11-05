@@ -124,6 +124,25 @@ def _f(value, fallback: float) -> float:
     return float(value) if value is not None else float(fallback)
 
 
+def _tenant_customer_rule_scope(tenant_id: Optional[int], db: Session):
+    """Tenant rules stay tenant-bound; NULL rules apply only to platform users.
+
+    A legacy NULL row keyed to a tenant-owned customer is not a safe global
+    fallback, so it must not affect a tenant quote or an unscoped platform quote.
+    """
+    if tenant_id is not None:
+        return CustomerPricingRule.tenant_id == tenant_id
+    from app.models.user import User
+    platform_customer_ids = db.query(User.id).filter(
+        User.tenant_id.is_(None), User.role == "customer"
+    )
+    from sqlalchemy import and_
+    return and_(
+        CustomerPricingRule.tenant_id.is_(None),
+        CustomerPricingRule.customer_id.in_(platform_customer_ids),
+    )
+
+
 def resolve_lane(db: Session, country: str) -> Optional[object]:
     """Check whether a destination country resolves to a serviceable zone or active lane."""
     if not country:
@@ -659,14 +678,9 @@ def calculate_pricing(
         # 3. Customer Level Overrides
         customer_discount = 0.0
         if req.customer_id:
-            # Build tenant filter: match tenant_id exactly, or NULL-tenant rules
-            # as platform-wide fallback (created before tenant isolation).
-            from sqlalchemy import or_
-            tenant_filter = (
-                or_(CustomerPricingRule.tenant_id == tenant_id, CustomerPricingRule.tenant_id.is_(None))
-                if tenant_id is not None
-                else CustomerPricingRule.tenant_id.is_(None)
-            )
+            # NULL-tenant customer rules are platform-only legacy defaults.
+            # A tenant quote must never inherit another tenant's customer rule.
+            tenant_filter = _tenant_customer_rule_scope(tenant_id, db)
 
             # Check for customer override specifically for this partner+zone, or just partner
             cust_rule = db.query(CustomerPricingRule).filter(

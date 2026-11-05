@@ -119,6 +119,7 @@ def issue_cash_otp(db: Session, shipment: Shipment, requester: Optional[User] = 
         booking_number=shipment.booking_number,
         amount=authoritative_amount,
         fallback_email=recipient_email,
+        tenant_id=shipment.tenant_id,
     )
 
     # 6. Record Audit Log (NEVER store code)

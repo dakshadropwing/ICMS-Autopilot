@@ -669,6 +669,12 @@ def create_staff_user(
         t_obj = db.query(Tenant).filter(Tenant.id == tenant_id).first()
         if t_obj:
             check_tenant_user_quota(t_obj, db)
+    elif body.role == "customer" and tenant_id:
+        from app.core.tenant import check_tenant_customer_quota
+        from app.models.tenant import Tenant
+        t_obj = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+        if t_obj:
+            check_tenant_customer_quota(t_obj, db)
 
     hashed_password = get_password_hash(body.password)
 
@@ -788,7 +794,7 @@ def update_user(
     return user
 
 
-@router.get("/users/{user_id}/pricing-rules")
+@router.get("/users/{user_id}/pricing-rules", dependencies=[Depends(require_tenant_feature("pricing"))])
 def list_customer_pricing_rules(
     user_id: int,
     db: Session = Depends(get_db),
@@ -800,11 +806,14 @@ def list_customer_pricing_rules(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
-    rules = db.query(CustomerPricingRule).filter(CustomerPricingRule.customer_id == user_id).all()
+    rules = db.query(CustomerPricingRule).filter(
+        CustomerPricingRule.customer_id == user_id,
+        CustomerPricingRule.tenant_id == tenant_id,
+    ).all()
     return rules
 
 
-@router.post("/users/{user_id}/pricing-rules")
+@router.post("/users/{user_id}/pricing-rules", dependencies=[Depends(require_tenant_feature("pricing"))])
 def create_customer_pricing_rule(
     user_id: int,
     req: CustomerPricingRuleCreate,
@@ -830,7 +839,7 @@ def create_customer_pricing_rule(
     return rule
 
 
-@router.patch("/users/{user_id}/pricing-rules/{rule_id}")
+@router.patch("/users/{user_id}/pricing-rules/{rule_id}", dependencies=[Depends(require_tenant_feature("pricing"))])
 def update_customer_pricing_rule(
     user_id: int,
     rule_id: int,
@@ -845,7 +854,8 @@ def update_customer_pricing_rule(
         
     rule = db.query(CustomerPricingRule).filter(
         CustomerPricingRule.id == rule_id,
-        CustomerPricingRule.customer_id == user_id
+        CustomerPricingRule.customer_id == user_id,
+        CustomerPricingRule.tenant_id == tenant_id,
     ).first()
     if not rule:
         raise HTTPException(404, "Rule not found")
@@ -858,7 +868,7 @@ def update_customer_pricing_rule(
     return rule
 
 
-@router.delete("/users/{user_id}/pricing-rules/{rule_id}")
+@router.delete("/users/{user_id}/pricing-rules/{rule_id}", dependencies=[Depends(require_tenant_feature("pricing"))])
 def delete_customer_pricing_rule(
     user_id: int,
     rule_id: int,
@@ -872,7 +882,8 @@ def delete_customer_pricing_rule(
         
     rule = db.query(CustomerPricingRule).filter(
         CustomerPricingRule.id == rule_id,
-        CustomerPricingRule.customer_id == user_id
+        CustomerPricingRule.customer_id == user_id,
+        CustomerPricingRule.tenant_id == tenant_id,
     ).first()
     if not rule:
         raise HTTPException(404, "Rule not found")

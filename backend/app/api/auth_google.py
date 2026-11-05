@@ -192,6 +192,11 @@ def _resolve_user(db: Session, tenant_id: int, app: str, google_user: dict) -> U
 
     if app == "portal":
         if not user:
+            from app.core.tenant import check_tenant_customer_quota
+            from app.models.tenant import Tenant
+            tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+            if tenant:
+                check_tenant_customer_quota(tenant, db)
             full_name = google_user.get("name") or f"{google_user.get('given_name', '')} {google_user.get('family_name', '')}".strip()
             user = User(
                 email=email,

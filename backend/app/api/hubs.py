@@ -652,7 +652,7 @@ def assign_rider_to_hub_shipment(
 
     try:
         from app.services.notification_service import send_rider_assigned_notification
-        send_rider_assigned_notification(shipment.sender_phone, shipment.booking_number, rider.full_name or "Rider", rider.phone)
+        send_rider_assigned_notification(shipment.sender_phone, shipment.booking_number, rider.full_name or "Rider", rider.phone, tenant_id=shipment.tenant_id)
     except Exception:
         pass
 

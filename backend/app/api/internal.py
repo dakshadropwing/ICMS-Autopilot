@@ -529,6 +529,11 @@ def internal_invite_tenant_user(tenant_id: int, body: TenantUserInviteIn, db: Se
         t_obj = db.query(Tenant).filter(Tenant.id == tenant_id).first()
         if t_obj:
             check_tenant_user_quota(t_obj, db)
+    else:
+        from app.core.tenant import check_tenant_customer_quota
+        t_obj = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+        if t_obj:
+            check_tenant_customer_quota(t_obj, db)
 
     raw_password = body.password or _secrets.token_urlsafe(12)
     new_user = User(
@@ -911,12 +916,15 @@ def internal_monthly_usage(month: str, tenant_ids: str, db: Session = Depends(ge
                 User.is_active.is_(True), User.created_at < end)
         .group_by(User.tenant_id).all()
     )
+    from app.services.usage_service import monthly_usage_counts
+    event_counts = monthly_usage_counts(db, ids, start, end)
     return {
         str(tid): {
             "shipments": shipments.get(tid, 0),
             "shipments_total": shipments_total.get(tid, 0),
             "customers": customers.get(tid, 0),
             "users": staff.get(tid, 0),
+            **event_counts.get(tid, {}),
         }
         for tid in ids
     }

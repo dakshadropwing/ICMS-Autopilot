@@ -87,6 +87,9 @@ class Settings(BaseSettings):
     # a key is derived from JWT_SECRET -- set this explicitly in production so
     # rotating JWT_SECRET doesn't also silently re-key (and lock out) MFA secrets.
     MFA_ENCRYPTION_KEY: Optional[str] = None
+    # Shared with superadmin-backend so tenant carrier integration overrides
+    # can be decrypted by the service that makes the carrier request.
+    INTEGRATION_ENCRYPTION_KEY: str = ""
     # Reduced from 30 days → 8 hours for tighter session security.
     # Staff / ops sessions should not persist for a month.
     JWT_EXPIRE_MINUTES: int = 480

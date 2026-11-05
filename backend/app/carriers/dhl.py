@@ -32,6 +32,8 @@ class DHLAdapter(CarrierAdapter):
         super().__init__(carrier_code="dhl", display_name="DHL")
 
     def _get_credentials(self):
+        if hasattr(self, "_tenant_credentials"):
+            return self._tenant_credentials
         return {
             "api_key": settings.DHL_API_KEY,
             "api_secret": settings.DHL_API_SECRET,

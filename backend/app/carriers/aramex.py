@@ -31,6 +31,8 @@ class AramexAdapter(CarrierAdapter):
         super().__init__(carrier_code="aramex", display_name="Aramex")
 
     def _get_credentials(self):
+        if hasattr(self, "_tenant_credentials"):
+            return self._tenant_credentials
         return {
             "username": settings.ARAMEX_USERNAME,
             "password": settings.ARAMEX_PASSWORD,

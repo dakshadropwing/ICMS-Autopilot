@@ -368,6 +368,7 @@ def issue_delivery_otp(
             booking_number=shipment.booking_number,
             amount=shipment.total_price or 0.0,
             fallback_email=shipment.receiver_email or shipment.sender_email,
+            tenant_id=shipment.tenant_id,
         )
     except Exception as exc:
         logger.warning("Delivery OTP notification failed for %s: %s", shipment.booking_number, exc)
@@ -958,6 +959,7 @@ def complete_pickup(
         phone=recipient_phone,
         booking_number=shipment.booking_number,
         pickup_time_str=pickup_time_str,
+        tenant_id=shipment.tenant_id,
     )
 
     # Update notification delivery tracking on shipment
@@ -1002,6 +1004,7 @@ def retry_notification(
         phone=recipient_phone,
         booking_number=shipment.booking_number,
         pickup_time_str=pickup_time_str,
+        tenant_id=shipment.tenant_id,
     )
 
     shipment.whatsapp_pickup_status = notif_res.get("status", "NOT_CONFIGURED")

@@ -409,6 +409,7 @@ def verify_and_capture(
                     courier_name=shipment.courier_name or "TBD",
                     total_price=shipment.total_price or 0.0,
                     receiver_country=shipment.receiver_country,
+                    tenant_id=shipment.tenant_id,
                 )
             except Exception:
                 pass
@@ -479,6 +480,7 @@ def verify_and_capture(
                 courier_name=shipment.courier_name or "TBD",
                 total_price=shipment.total_price or 0.0,
                 receiver_country=shipment.receiver_country,
+                tenant_id=shipment.tenant_id,
             )
         except Exception:
             pass

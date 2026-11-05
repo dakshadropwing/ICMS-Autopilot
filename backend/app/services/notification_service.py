@@ -31,6 +31,16 @@ from app.core.celery_app import celery_app
 
 logger = logging.getLogger("icms.notifications")
 
+
+def _record_delivery_usage(tenant_id: Optional[int], channel: str, message_id: Optional[str]) -> None:
+    # Provider IDs make delivery usage idempotent across request/provider
+    # retries. Do not record when a successful response lacks a stable ID.
+    if not tenant_id or not message_id:
+        return
+    from app.services.usage_service import record_usage_event
+    metric = "whatsapp_notifications" if channel == "whatsapp" else "sms_notifications"
+    record_usage_event(tenant_id, metric, f"{channel}:{message_id}")
+
 def _run_in_background(fn, *args, **kwargs):
     """
     Execute notification call in background worker via Celery.
@@ -128,7 +138,7 @@ def is_sms_configured() -> bool:
     return bool((sid and token and from_sms) or key_2fa)
 
 
-def send_twilio_sms(to_phone: str, message: str) -> Dict[str, Any]:
+def send_twilio_sms(to_phone: str, message: str, tenant_id: Optional[int] = None) -> Dict[str, Any]:
     """Send a plain SMS via Twilio (distinct from send_twilio_whatsapp — SMS
     and WhatsApp are sent from different Twilio sender identities).
 
@@ -169,6 +179,7 @@ def send_twilio_sms(to_phone: str, message: str) -> Dict[str, Any]:
             if resp.is_success:
                 data = resp.json()
                 msg_sid = data.get("sid")
+                _record_delivery_usage(tenant_id, "sms", msg_sid)
                 logger.info("TWILIO_SMS_SENT to=%s message_id=%s", masked_phone, msg_sid)
                 return {
                     "success": True,
@@ -197,7 +208,7 @@ def send_twilio_sms(to_phone: str, message: str) -> Dict[str, Any]:
         }
 
 
-def send_twilio_whatsapp(to_phone: str, message: str) -> Dict[str, Any]:
+def send_twilio_whatsapp(to_phone: str, message: str, tenant_id: Optional[int] = None) -> Dict[str, Any]:
     """Send a WhatsApp message via Twilio.
 
     Returns structured delivery dict:
@@ -236,6 +247,7 @@ def send_twilio_whatsapp(to_phone: str, message: str) -> Dict[str, Any]:
             if resp.is_success:
                 data = resp.json()
                 msg_sid = data.get("sid")
+                _record_delivery_usage(tenant_id, "whatsapp", msg_sid)
                 logger.info(f"WhatsApp successfully sent to {norm_phone}: sid={msg_sid}")
                 return {
                     "success": True,
@@ -276,7 +288,12 @@ def _mask_phone(phone: str) -> str:
     return "****"
 
 
-def send_twofactor_sms(to_phone: str, message: str, otp_code: Optional[str] = None) -> Dict[str, Any]:
+def send_twofactor_sms(
+    to_phone: str,
+    message: str,
+    otp_code: Optional[str] = None,
+    tenant_id: Optional[int] = None,
+) -> Dict[str, Any]:
     """Send an OTP SMS through the 2Factor SMS OTP API — SMS endpoint only.
 
     An OTP code must be explicitly supplied; this function will not guess one
@@ -372,6 +389,7 @@ def send_twofactor_sms(to_phone: str, message: str, otp_code: Optional[str] = No
 
         if provider_status == "success":
             session_id = data.get("Details")
+            _record_delivery_usage(tenant_id, "sms", session_id)
             logger.info(
                 "2FACTOR_NOTIFICATION provider=2Factor channel=SMS to=%s message_id=%s",
                 masked_phone,
@@ -429,14 +447,19 @@ def send_twofactor_sms(to_phone: str, message: str, otp_code: Optional[str] = No
         }
 
 
-def send_sms(to_phone: str, message: str, otp_code: Optional[str] = None) -> Dict[str, Any]:
+def send_sms(
+    to_phone: str,
+    message: str,
+    otp_code: Optional[str] = None,
+    tenant_id: Optional[int] = None,
+) -> Dict[str, Any]:
     """Send an OTP SMS via 2Factor with Twilio SMS fallback (login, pickup, cash)."""
-    res_2fa = send_twofactor_sms(to_phone, message, otp_code=otp_code)
+    res_2fa = send_twofactor_sms(to_phone, message, otp_code=otp_code, tenant_id=tenant_id)
     if res_2fa.get("success"):
         return res_2fa
 
     # Twilio SMS fallback if 2Factor fails or is not configured
-    res_twilio = send_twilio_sms(to_phone, message)
+    res_twilio = send_twilio_sms(to_phone, message, tenant_id=tenant_id)
     if res_twilio.get("success"):
         logger.info("SMS delivered via Twilio fallback to %s", _mask_phone(to_phone))
         return res_twilio
@@ -466,12 +489,13 @@ def send_multichannel_notification(
     message: str,
     sms_fallback_text: Optional[str] = None,
     otp_code: Optional[str] = None,
+    tenant_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Attempts WhatsApp first; if WhatsApp is unconfigured or fails, falls back to SMS.
 
     `otp_code` is forwarded to the SMS provider explicitly (not extracted from body).
     """
-    wa_result = send_twilio_whatsapp(to_phone, message)
+    wa_result = send_twilio_whatsapp(to_phone, message, tenant_id=tenant_id)
     if isinstance(wa_result, bool):
         if wa_result:
             return {"success": True, "status": "SENT", "channel": "whatsapp", "message_id": None, "error": None}
@@ -481,7 +505,7 @@ def send_multichannel_notification(
 
     if is_sms_configured():
         sms_text = sms_fallback_text or message
-        sms_result = send_sms(to_phone, sms_text, otp_code=otp_code)
+        sms_result = send_sms(to_phone, sms_text, otp_code=otp_code, tenant_id=tenant_id)
         if isinstance(sms_result, bool):
             if sms_result:
                 return {"success": True, "status": "SENT", "channel": "sms", "message_id": None, "error": None}
@@ -514,7 +538,7 @@ def _send_otp_email_fallback(email: Optional[str], otp_code: str) -> Dict[str, A
         return {"success": False, "status": "FAILED", "channel": "email", "message_id": None, "error": str(exc)}
 
 
-def send_pickup_otp_notification(phone: Optional[str], otp_code: str, booking_number: str, fallback_email: Optional[str] = None) -> Dict[str, Any]:
+def send_pickup_otp_notification(phone: Optional[str], otp_code: str, booking_number: str, fallback_email: Optional[str] = None, tenant_id: Optional[int] = None) -> Dict[str, Any]:
     """Sends the Pickup Authorization OTP to the customer via SMS (2Factor), falling back to email."""
     if not phone:
         if fallback_email:
@@ -523,13 +547,13 @@ def send_pickup_otp_notification(phone: Optional[str], otp_code: str, booking_nu
         return {"success": False, "status": "FAILED", "channel": "none", "message_id": None, "error": "No customer phone provided"}
 
     sms_text = f"UniEx Pickup OTP: {otp_code}. Share this code with your pickup executive for booking {booking_number}."
-    result = send_sms(phone, sms_text, otp_code=otp_code)
+    result = send_sms(phone, sms_text, otp_code=otp_code, tenant_id=tenant_id)
     if not result.get("success") and fallback_email:
         return _send_otp_email_fallback(fallback_email, otp_code)
     return result
 
 
-def send_cash_otp_notification(phone: Optional[str], otp_code: str, booking_number: str, amount: float, fallback_email: Optional[str] = None) -> Dict[str, Any]:
+def send_cash_otp_notification(phone: Optional[str], otp_code: str, booking_number: str, amount: float, fallback_email: Optional[str] = None, tenant_id: Optional[int] = None) -> Dict[str, Any]:
     """Sends the Cash Collection Confirmation OTP to the customer via SMS (2Factor), falling back to email."""
     if not phone:
         if fallback_email:
@@ -538,13 +562,13 @@ def send_cash_otp_notification(phone: Optional[str], otp_code: str, booking_numb
         return {"success": False, "status": "FAILED", "channel": "none", "message_id": None, "error": "No customer phone provided"}
 
     sms_text = f"UniEx Cash OTP: {otp_code}. Share only to confirm cash payment of Rs.{amount:.0f} for booking {booking_number}."
-    result = send_sms(phone, sms_text, otp_code=otp_code)
+    result = send_sms(phone, sms_text, otp_code=otp_code, tenant_id=tenant_id)
     if not result.get("success") and fallback_email:
         return _send_otp_email_fallback(fallback_email, otp_code)
     return result
 
 
-def send_pickup_confirmed_notification(phone: Optional[str], booking_number: str, pickup_time_str: Optional[str] = None) -> Dict[str, Any]:
+def send_pickup_confirmed_notification(phone: Optional[str], booking_number: str, pickup_time_str: Optional[str] = None, tenant_id: Optional[int] = None) -> Dict[str, Any]:
     """Sends post-transaction Pickup Confirmation to customer via WhatsApp."""
     if not phone:
         return {"success": False, "status": "FAILED", "channel": "none", "message_id": None, "error": "No customer phone provided"}
@@ -557,7 +581,7 @@ def send_pickup_confirmed_notification(phone: Optional[str], booking_number: str
         f"Track live: https://uniex.in/track/{booking_number}"
     )
     sms_text = f"UniEx: Pickup Confirmed for booking {booking_number} at {t_str}. Track: uniex.in/track/{booking_number}"
-    return send_multichannel_notification(phone, message, sms_text)
+    return send_multichannel_notification(phone, message, sms_text, tenant_id=tenant_id)
 
 
 def send_booking_confirmation(
@@ -566,6 +590,7 @@ def send_booking_confirmation(
     courier_name: str,
     total_price: float,
     receiver_country: str,
+    tenant_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Send booking confirmation via WhatsApp + SMS."""
     if not phone:
@@ -586,7 +611,7 @@ def send_booking_confirmation(
         f"Courier: {courier_name}. Total: Rs.{total_price:.0f}. "
         f"Track: uniex.in/track/{booking_number}"
     )
-    return send_multichannel_notification(phone, message, sms_message)
+    return send_multichannel_notification(phone, message, sms_message, tenant_id=tenant_id)
 
 
 def send_payment_confirmation(
@@ -594,6 +619,7 @@ def send_payment_confirmation(
     booking_number: str,
     payment_id: str,
     amount: float,
+    tenant_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Send payment success notification."""
     if not phone:
@@ -610,7 +636,7 @@ def send_payment_confirmation(
         f"UniEx: Payment of Rs.{amount:.0f} received for booking {booking_number}. "
         f"Payment ID: {payment_id}."
     )
-    return send_multichannel_notification(phone, message, sms_message)
+    return send_multichannel_notification(phone, message, sms_message, tenant_id=tenant_id)
 
 
 def send_status_update(
@@ -618,6 +644,7 @@ def send_status_update(
     booking_number: str,
     new_status: str,
     location: Optional[str] = None,
+    tenant_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Send shipment status update notification."""
     if not phone:
@@ -642,7 +669,7 @@ def send_status_update(
         f"UniEx Update: Booking {booking_number} status is now {new_status.replace('_', ' ').title()}."
         f"{' Location: ' + location if location else ''} Track at uniex.in/track/{booking_number}"
     )
-    return send_multichannel_notification(phone, message, sms_message)
+    return send_multichannel_notification(phone, message, sms_message, tenant_id=tenant_id)
 
 
 # ── Tenant-branded notification wrapper ───────────────────────────────────────
@@ -731,22 +758,22 @@ def send_branded_shipment_notification(
         logger.warning("send_branded_shipment_notification: invalid phone %s", to_phone)
         return
 
-    _run_in_background(_send_branded_notification, phone, message)
+    _run_in_background(_send_branded_notification, phone, message, tenant_id)
 
 
-def _send_branded_notification(phone: str, message: str) -> None:
+def _send_branded_notification(phone: str, message: str, tenant_id: Optional[int] = None) -> None:
     """Send via WhatsApp if configured, else SMS, else log."""
     if is_whatsapp_configured():
         try:
             from app.services.notification_service import send_twilio_whatsapp
-            send_twilio_whatsapp(phone, message)
+            send_twilio_whatsapp(phone, message, tenant_id=tenant_id)
             return
         except Exception as exc:
             logger.warning("WhatsApp delivery failed, falling back to SMS: %s", exc)
 
     if is_sms_configured():
         try:
-            send_twilio_sms(phone, message)
+            send_twilio_sms(phone, message, tenant_id=tenant_id)
             return
         except Exception as exc:
             logger.warning("SMS delivery failed: %s", exc)
@@ -758,6 +785,7 @@ def send_rider_assigned_notification(
     booking_number: str,
     rider_name: str,
     rider_phone: Optional[str] = None,
+    tenant_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Send pickup executive assignment alert via SMS and WhatsApp."""
     if not phone:
@@ -771,5 +799,5 @@ def send_rider_assigned_notification(
         f"Rider: *{rider_name}*{contact_str}\n\n"
         f"Your pickup executive will arrive shortly. Track: https://uniex.in/track/{booking_number}"
     )
-    return send_multichannel_notification(phone, message, sms_text)
+    return send_multichannel_notification(phone, message, sms_text, tenant_id=tenant_id)
 

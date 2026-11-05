@@ -79,7 +79,7 @@ def _deliver_email(email: str, code: str) -> None:
 _deliver = _deliver_email
 
 
-def _deliver_sms(phone: str, code: str, fallback_email: Optional[str] = None) -> None:
+def _deliver_sms(phone: str, code: str, fallback_email: Optional[str] = None, tenant_id: Optional[int] = None) -> None:
     """Send OTP code via WhatsApp (Twilio) and SMS (2Factor), falling back to email if delivery fails."""
     from app.services.notification_service import send_sms, send_twilio_whatsapp
 
@@ -93,14 +93,14 @@ def _deliver_sms(phone: str, code: str, fallback_email: Optional[str] = None) ->
             f"⏱ Valid for 5 minutes.\n"
             f"⚠️ Do not share this code with anyone."
         )
-        wa_result = send_twilio_whatsapp(phone, wa_text)
+        wa_result = send_twilio_whatsapp(phone, wa_text, tenant_id=tenant_id)
         if wa_result.get("success"):
             logger.info("WhatsApp OTP dispatched to %s via Twilio", phone)
     except Exception as exc:
         logger.warning("WhatsApp OTP attempt failed for %s: %s", phone, exc)
 
     # 2. Dispatch via SMS (2Factor with Twilio SMS fallback)
-    result = send_sms(phone, message, otp_code=code)
+    result = send_sms(phone, message, otp_code=code, tenant_id=tenant_id)
     delivered = bool(result.get("success"))
     if delivered:
         logger.info("SMS OTP dispatched to %s via %s", phone, result.get("channel", "sms"))
@@ -147,7 +147,7 @@ def generate_and_store_otp(email: str, db: Session) -> Optional[str]:
 
     _deliver(key, code)
     if user.phone:
-        _deliver_sms(user.phone, code)
+        _deliver_sms(user.phone, code, tenant_id=user.tenant_id)
     return code
 
 
@@ -278,7 +278,7 @@ def generate_and_store_phone_otp(phone: str, db: Session) -> tuple[str, str]:
     ))
     db.commit()
 
-    _deliver_sms(clean_p, code, fallback_email=user.email)
+    _deliver_sms(clean_p, code, fallback_email=user.email, tenant_id=user.tenant_id)
     return clean_p, code
 
 
@@ -314,7 +314,7 @@ def generate_login_otp(email: str, db: Session) -> Optional[str]:
     _deliver(_normalize_email(email), code)
     user = db.query(User).filter(User.email == _normalize_email(email)).first()
     if user and user.phone:
-        _deliver_sms(user.phone, code)
+        _deliver_sms(user.phone, code, tenant_id=user.tenant_id)
 
     if not settings.is_production:
         logger.warning("LOGIN_OTP_DEV email=%s code=%s", email, code)

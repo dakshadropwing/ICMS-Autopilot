@@ -31,6 +31,8 @@ class UPSAdapter(CarrierAdapter):
         super().__init__(carrier_code="ups", display_name="UPS")
 
     def _get_credentials(self):
+        if hasattr(self, "_tenant_credentials"):
+            return self._tenant_credentials
         return {
             "client_id": settings.UPS_CLIENT_ID,
             "client_secret": settings.UPS_CLIENT_SECRET,

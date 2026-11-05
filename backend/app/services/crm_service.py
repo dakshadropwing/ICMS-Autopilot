@@ -257,6 +257,11 @@ def convert_lead_to_customer(tenant_id: int, lead_id: int, convert_in: LeadConve
             customer = db.query(User).filter(User.tenant_id == tenant_id, User.phone == search_phone).first()
 
         if not customer:
+            from app.core.tenant import check_tenant_customer_quota
+            from app.models.tenant import Tenant
+            tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+            if tenant:
+                check_tenant_customer_quota(tenant, db)
             auto_email = search_email or f"customer_{lead.id}_{uuid.uuid4().hex[:6]}@uniex.in"
             customer = User(
                 tenant_id=tenant_id,
