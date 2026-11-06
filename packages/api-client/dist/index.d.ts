@@ -6,8 +6,8 @@
  * This is the main export file. All API methods and types are re-exported here
  * for easy importing across all frontend applications.
  */
-export { getApiBaseUrl, getSuperadminApiBaseUrl, BASE_URL, SUPERADMIN_BASE_URL, isDevelopmentEnvironment, request, onMaintenance, onTenantLocked, fetchMaintenanceStatus, setTenantId, getTenantId, setTenantSlug, getTenantSlug, initApiClient, getToken, setToken, getRefreshToken, setRefreshToken, } from './core';
-export type { MaintenanceNotice, TenantLock } from './core';
+export { getApiBaseUrl, getSuperadminApiBaseUrl, BASE_URL, SUPERADMIN_BASE_URL, isDevelopmentEnvironment, request, onMaintenance, onTenantLocked, fetchMaintenanceStatus, setTenantId, getTenantId, setTenantSlug, getTenantSlug, initApiClient, setAppId, getAppId, setCsrfToken, getCsrfToken, clearSession, hasSession, installErrorReporting, reportClientError, sanitizeClientText, restoreSession, ensureCsrfToken, withCookieAuth, MaintenanceError, isMaintenanceError, MAINTENANCE_EVENT, MAINTENANCE_CLEARED_EVENT, } from './core';
+export type { MaintenanceNotice, TenantLock, MaintenanceInfo, AppId, ClientErrorKind } from './core';
 export { authApi, usersApi } from './auth';
 export { settingsApi } from './settings';
 export type { OrganizationSettings, OpsDefaultsSettings, IpAllowlistSettings, WebhookSettings, ProfilePrefsSettings, NotificationChannelsSettings, WebhookTestResult, } from './settings';

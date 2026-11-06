@@ -2,17 +2,18 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authApi, TokenResponse, RegisterPayload, LoginPayload, UserOut } from '@/lib/api';
+import { clearSession, restoreSession } from '@uniex/api-client';
 
 interface AuthState {
   user: UserOut | null;
-  token: string | null;
   loading: boolean;
 }
 
 interface AuthContextValue extends AuthState {
   login: (data: LoginPayload) => Promise<void>;
   loginWithPhoneOtp: (phone: string, otp: string) => Promise<TokenResponse>;
-  applyToken: (token: string) => Promise<void>;
+  /** Pick up the session the backend just established (httpOnly cookies) and load the signed-in user. */
+  applySession: () => Promise<boolean>;
   register: (data: RegisterPayload) => Promise<void>;
   logout: () => void;
   /** Re-fetch the signed-in user, e.g. after they edit their own profile. */
@@ -23,27 +24,30 @@ interface AuthContextValue extends AuthState {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<AuthState>({ user: null, token: null, loading: true });
+  const [state, setState] = useState<AuthState>({ user: null, loading: true });
 
-  const applyToken = useCallback(async (token: string) => {
-    localStorage.setItem('icms_token', token);
+  const applySession = useCallback(async () => {
     try {
-      const user = await authApi.me();
-      setState({ user, token, loading: false });
+      const { user } = await authApi.session();
+      setState({ user, loading: false });
+      return true;
     } catch {
-      localStorage.removeItem('icms_token');
-      setState({ user: null, token: null, loading: false });
+      clearSession();
+      setState({ user: null, loading: false });
+      return false;
     }
   }, []);
 
   useEffect(() => {
-    const saved = localStorage.getItem('icms_token');
-    if (saved) {
-      applyToken(saved);
-    } else {
-      setState(s => ({ ...s, loading: false }));
-    }
-  }, [applyToken]);
+    // Session restoration: the httpOnly cookies are the credential; there is nothing to read from storage.
+    let cancelled = false;
+    restoreSession<UserOut>().then((restored) => {
+      if (!cancelled) setState({ user: restored ? restored.user : null, loading: false });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const login = async (data: LoginPayload) => {
     const res: TokenResponse = await authApi.login(data);
@@ -51,25 +55,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Caller (login page) handles the MFA step; do not apply a null token.
       throw Object.assign(new Error('mfa_required'), { mfa_required: true, mfa_token: res.mfa_token });
     }
-    if (!res.access_token) throw new Error('Login failed: no access token returned.');
-    await applyToken(res.access_token);
+    if (!res.csrf_token) throw new Error('Login failed: no access token returned.');
+    await applySession();
   };
 
   const loginWithPhoneOtp = async (phone: string, otp: string) => {
     const res: TokenResponse = await authApi.phoneOtpVerify(phone, otp);
-    if (!res.access_token) throw new Error('Phone OTP login failed: no token returned.');
-    await applyToken(res.access_token);
+    if (!res.csrf_token) throw new Error('Phone OTP login failed: no token returned.');
+    await applySession();
     return res;
   };
 
   const register = async (data: RegisterPayload) => {
     const res: TokenResponse = await authApi.register(data);
-    if (!res.access_token) throw new Error('Registration failed: no token returned.');
-    await applyToken(res.access_token);
+    if (!res.csrf_token) throw new Error('Registration failed: no token returned.');
+    await applySession();
   };
 
   const refreshUser = useCallback(async () => {
-    if (!localStorage.getItem('icms_token')) return;
     try {
       const user = await authApi.me();
       setState(s => ({ ...s, user }));
@@ -80,12 +83,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = () => {
-    localStorage.removeItem('icms_token');
-    setState({ user: null, token: null, loading: false });
+    // Revokes the session server-side and clears the httpOnly cookies.
+    authApi.logout().catch(() => { /* already signed out */ });
+    setState({ user: null, loading: false });
   };
 
   return (
-    <AuthContext.Provider value={{ ...state, login, loginWithPhoneOtp, applyToken, register, logout, refreshUser, isLoggedIn: !!state.user }}>
+    <AuthContext.Provider value={{ ...state, login, loginWithPhoneOtp, applySession, register, logout, refreshUser, isLoggedIn: !!state.user }}>
       {children}
     </AuthContext.Provider>
   );

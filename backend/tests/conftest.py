@@ -181,6 +181,20 @@ def seeded_rates(_schema):
 
 
 @pytest.fixture()
+def make_hub(db):
+    """Create a hub in the given tenant (default 1) and return it."""
+    def _make(name=None, tenant_id=1, active=True):
+        from app.models.hub import Hub
+        tag = uuid.uuid4().hex[:6].upper()
+        hub = Hub(tenant_id=tenant_id, name=name or f"Hub {tag}", code=f"H-{tag}", is_active=active)
+        db.add(hub)
+        db.commit()
+        db.refresh(hub)
+        return hub
+    return _make
+
+
+@pytest.fixture()
 def db():
     from app.database import SessionLocal
     session = SessionLocal()

@@ -52,7 +52,7 @@ const stubs = {
       const names = needed.get(a.path) ?? new Set();
       const lines = [...names].map((n) => (n === 'default'
         ? `export default ${implementations.default};`
-        : `export const ${n} = ${implementations[n] ?? (n.endsWith('Api') ? "new Proxy({}, { get: () => () => Promise.resolve([]) })" : '(...args) => undefined')};`));
+        : `export const ${n} = ${implementations[n] ?? (n.endsWith('Api') ? "new Proxy({}, { get: (target, key) => (key in target ? target[key] : () => Promise.resolve([])) })" : '(...args) => undefined')};`));
       return { contents: `import React from 'react';\n${lines.join('\n') || 'export {};'}`, loader: 'js' };
     });
     b.onResolve({ filter: /^@\// }, (a) => b.resolve(path.join(SRC, a.path.slice(2)), { kind: a.kind, resolveDir: ADMIN }));

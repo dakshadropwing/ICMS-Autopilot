@@ -39,10 +39,8 @@ export default function ShipmentProformaInvoicePage() {
     setLoading(true);
     setError(null);
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
       const baseUrl = getApiBaseUrl();
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
 
       const res = await fetch(`${baseUrl}/api/shipments/${shipmentId}/proforma-data`, { headers });
       if (!res.ok) throw new Error('Could not fetch invoice details');

@@ -39,7 +39,7 @@ class CustomerPricingRuleUpdate(BaseModel):
     margin_override_percentage: Optional[float] = None
     discount_percentage: Optional[float] = None
 
-from app.services import audit_service
+from app.services import audit_service, assignment_alert_service
 from app.services.shipment_service import validate_status_transition
 from app.services.document_service import check_shipment_has_kyc
 from app.services.status_guard import check_advancement_prerequisites
@@ -366,6 +366,7 @@ def assign_pickup(
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
 
+    assignment_before = assignment_alert_service.snapshot_assignment(shipment)
     rider_user = None
     if body.rider_id:
         rider_user = db.query(User).filter(
@@ -414,6 +415,8 @@ def assign_pickup(
         timestamp=datetime.datetime.utcnow(),
     )
     db.add(event)
+    assignment_alert_service.record_assignment_change(db, shipment, assignment_before, "admin_assign_pickup", current_user)
+    assignment_alert_service.queue_assignment_check(db, shipment, source="admin_assign_pickup")
     db.commit()
     db.refresh(shipment)
 

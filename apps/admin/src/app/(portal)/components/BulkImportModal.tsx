@@ -78,10 +78,8 @@ export default function BulkImportModal({
   };
 
   const handleDownloadTemplate = async () => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     try {
       const res = await fetch(shipmentsApi.getBulkTemplateUrl(), {
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
       if (!res.ok) throw new Error('Could not download the template. Please try again.');
       const objectUrl = URL.createObjectURL(await res.blob());

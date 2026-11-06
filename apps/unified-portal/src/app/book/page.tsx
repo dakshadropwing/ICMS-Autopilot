@@ -40,6 +40,7 @@ import {
 } from '@/lib/pincode';
 import { RECOMMENDED_COUNTRIES, COUNTRY_NAMES } from '@/lib/countries';
 import { isDomesticDestination } from '@/lib/validation';
+import { getPostalInputStatus, mergeLookupIntoAddress } from '@/lib/postalStatus';
 import { errorMessage } from '@/lib/errorMessage';
 import { validateKycFile } from '@/lib/kycUpload';
 
@@ -1153,7 +1154,16 @@ function BookContent() {
   };
 
   useEffect(() => {
-    fetchRates();
+    // Re-quote (serviceability, remote-area surcharge, vendor options) for the postal code the customer
+    // has settled on. While it is incomplete or invalid, wait; the form blocks submission until it is valid.
+    const typed = (destinationPostal || '').trim();
+    if (typed && getPostalInputStatus(typed, destinationCountry).status !== 'valid') {
+      latestReqIdRef.current += 1; // a quote still in flight belongs to the previous postal code
+      setLoadingRates(false);
+      return;
+    }
+    const timer = setTimeout(fetchRates, typed ? 350 : 0);
+    return () => clearTimeout(timer);
   }, [destinationCountry, destinationPostal, actualWeight, isMultiBox, multiBoxes, totalActualWeight, weightPending, lengthCm, widthCm, heightCm, category, categories]);
 
   // Fetch KYC status and saved addresses on user login
@@ -1232,6 +1242,30 @@ function BookContent() {
   // ─── Destination Postal Code Auto-Resolution (Step 1 Package Specs) ─────────
   const destPostalDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
   const destPostalRequestId = useRef(0);
+  // City/state that the last postal lookup wrote into the receiver, so a later lookup may refresh
+  // them but never overwrite something the customer typed or changed.
+  const lastAutoFilled = useRef({ city: '', state: '' });
+  const receiverRef = useRef(receiver);
+  receiverRef.current = receiver;
+  const [destAddressNote, setDestAddressNote] = useState('');
+
+  const destinationPostalStatus = getPostalInputStatus(destinationPostal, destinationCountry);
+
+  // The destination postal code is edited from the Package section and from Receiver Details; both
+  // write the same value, which drives the lookup, the serviceability check, the rate refresh and
+  // the receiver_pincode that is saved with the booking.
+  const handleDestinationPostalChange = (raw: string) => {
+    const value = raw.toUpperCase();
+    setDestinationPostal(value);
+    setReceiver(r => ({ ...r, postal_code: value.trim() }));
+    setDestAddressNote('');
+    setFieldErrors(fe => {
+      const c = { ...fe };
+      delete c.destinationPostal;
+      delete c.receiver_postal_code;
+      return c;
+    });
+  };
 
   useEffect(() => {
     const cleanPostal = (destinationPostal || '').trim();
@@ -1239,7 +1273,9 @@ function BookContent() {
 
     if (destPostalDebounce.current) clearTimeout(destPostalDebounce.current);
 
-    if (!cleanPostal || cleanPostal.length < 2 || !cleanCountry) {
+    // Look up only a complete, well-formed code; incomplete or invalid input gets format feedback instead.
+    if (!cleanPostal || !cleanCountry || getPostalInputStatus(cleanPostal, cleanCountry).status !== 'valid') {
+      destPostalRequestId.current += 1; // drop any lookup still in flight for an earlier value
       setDestLocationMsg('');
       setDestLocationType('idle');
       setDestLocationLoading(false);
@@ -1257,39 +1293,43 @@ function BookContent() {
           const locationDisplay = locParts.join(', ');
           setDestLocationMsg(`✓ Verified: ${locationDisplay}`);
           setDestLocationType('success');
+          const current = receiverRef.current;
+          const merged = mergeLookupIntoAddress(
+            { city: current.city || '', state: current.state || '' },
+            lastAutoFilled.current,
+            { city: res.city, state: res.state },
+          );
+          lastAutoFilled.current = {
+            city: merged.keptCity ? lastAutoFilled.current.city : (res.city || lastAutoFilled.current.city),
+            state: merged.keptState ? lastAutoFilled.current.state : (res.state || lastAutoFilled.current.state),
+          };
+          setDestAddressNote(
+            merged.keptCity || merged.keptState
+              ? `Your entered ${[merged.keptCity && 'city', merged.keptState && 'state'].filter(Boolean).join(' and ')} was kept. This postal code is listed as ${locationDisplay}.`
+              : '',
+          );
           setReceiver(prev => ({
             ...prev,
             postal_code: cleanPostal,
-            // Always overwrite with verified data so the locked display stays
-            // consistent with the postal code the user entered in Step 1.
-            city: res.city || prev.city,
-            state: res.state || prev.state,
+            city: merged.city,
+            state: merged.state,
           }));
           setFieldErrors(fe => {
             const copy = { ...fe };
             delete copy.destinationPostal;
-            delete copy.receiver_city;
-            delete copy.receiver_state;
+            if (merged.city) delete copy.receiver_city;
+            if (merged.state) delete copy.receiver_state;
             delete copy.receiver_postal_code;
             return copy;
           });
         } else {
-          if (cleanPostal.length >= 4) {
-            setDestLocationMsg(`Unrecognized ZIP / Postal code for ${cleanCountry}`);
-            setDestLocationType('warning');
-          } else {
-            setDestLocationMsg('');
-            setDestLocationType('idle');
-          }
-        }
-      } catch {
-        if (cleanPostal.length >= 4) {
           setDestLocationMsg(`Unrecognized ZIP / Postal code for ${cleanCountry}`);
           setDestLocationType('warning');
-        } else {
-          setDestLocationMsg('');
-          setDestLocationType('idle');
         }
+      } catch {
+        if (requestId !== destPostalRequestId.current) return;
+        setDestLocationMsg(`Unrecognized ZIP / Postal code for ${cleanCountry}`);
+        setDestLocationType('warning');
       } finally {
         if (requestId === destPostalRequestId.current) {
           setDestLocationLoading(false);
@@ -1301,23 +1341,6 @@ function BookContent() {
       if (destPostalDebounce.current) clearTimeout(destPostalDebounce.current);
     };
   }, [destinationPostal, destinationCountry]);
-
-  // Receiver pincode and the package card's Dest. ZIP are one value: the rate
-  // quote, remote-area surcharge and city/state resolution all key off
-  // destinationPostal, so both inputs write here and receiver.postal_code is
-  // kept in step immediately (not only after a successful lookup), otherwise an
-  // unresolvable edit would submit the previous pincode.
-  const handleDestinationPostalChange = (raw: string) => {
-    const value = raw.toUpperCase();
-    setDestinationPostal(value);
-    setReceiver(prev => ({ ...prev, postal_code: value.trim() }));
-    setFieldErrors(fe => {
-      const c = { ...fe };
-      delete c.destinationPostal;
-      delete c.receiver_postal_code;
-      return c;
-    });
-  };
 
   // ─── Receiver International Postal Code Auto-Resolution (Country-Aware) ─────
   const receiverPostalDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1374,6 +1397,8 @@ function BookContent() {
       prevDestinationCountry.current = destinationCountry;
       setDestLocationMsg('');
       setReceiver(prev => ({ ...prev, city: '', state: '', postal_code: '' }));
+      lastAutoFilled.current = { city: '', state: '' };
+      setDestAddressNote('');
     }
   }, [destinationCountry]);
 
@@ -1768,12 +1793,11 @@ function BookContent() {
     postal_code: string;
     country: string;
   }): Promise<{ is_valid: boolean; message: string } | null> => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
-    if (!token) return null;
+    if (!isLoggedIn) return null;
     try {
       const res = await fetch(`${API_URL}/api/address/validate`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(fields),
       });
       if (!res.ok) return null;
@@ -1975,7 +1999,7 @@ function BookContent() {
             address_line1: receiver.address,
             city: receiver.city,
             state: receiver.state,
-            postal_code: receiver.postal_code || destinationPostal,
+            postal_code: destinationPostal || receiver.postal_code,
             country: destinationCountry,
           }).then(result => ({ type: 'receiver', result }))
         );
@@ -2049,6 +2073,15 @@ function BookContent() {
       return;
     }
 
+    // Never book against a postal code that is incomplete or invalid for the destination country.
+    if (destinationPostalStatus.status !== 'valid') {
+      setFieldErrors(fe => ({ ...fe, destinationPostal: destinationPostalStatus.message }));
+      setError('Enter a valid destination postal / ZIP code before booking.');
+      setStep(1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     setSubmitting(true);
     setError('');
 
@@ -2090,7 +2123,7 @@ function BookContent() {
         receiver_address: receiver.address || (receiverAddressPending ? 'Address details pending - to be updated by operations' : ''),
         receiver_city: receiver.city || (receiverAddressPending ? '' : ''),
         receiver_state: receiver.state || receiver.city || (receiverAddressPending ? '' : ''),
-        receiver_pincode: receiver.postal_code || destinationPostal || (receiverAddressPending ? undefined : ''),
+        receiver_pincode: destinationPostal.trim() || receiver.postal_code || (receiverAddressPending ? undefined : ''),
         receiver_country: destinationCountry,
         receiver_lat: receiver.lat,
         receiver_lng: receiver.lng,
@@ -2843,32 +2876,43 @@ function BookContent() {
                           </div>
                           <input
                             id="receiver-postal-code"
+                            data-testid="receiver-postal-code"
                             type="text"
                             required
                             autoComplete="postal-code"
                             value={destinationPostal}
                             onChange={e => handleDestinationPostalChange(e.target.value)}
                             onBlur={() => handleFieldBlur('receiver_postal_code')}
+                            aria-invalid={destinationPostalStatus.status === 'invalid' || Boolean(fieldErrors.destinationPostal || fieldErrors.receiver_postal_code)}
+                            aria-describedby="receiver-postal-feedback"
+                            className={`${fieldErrors.destinationPostal || fieldErrors.receiver_postal_code || destinationPostalStatus.status === 'invalid' ? INPUT_ERROR : INPUT_VALID} font-mono`}
                             placeholder="e.g. 90210, SW1A 1AA"
-                            aria-invalid={Boolean(fieldErrors.receiver_postal_code || fieldErrors.destinationPostal) || undefined}
-                            className={`font-mono ${fieldErrors.receiver_postal_code || fieldErrors.destinationPostal ? INPUT_ERROR : INPUT_VALID}`}
                           />
-                          {(fieldErrors.receiver_postal_code || fieldErrors.destinationPostal) && (
-                            <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
-                              <AlertCircle size={11} /> {fieldErrors.receiver_postal_code || fieldErrors.destinationPostal}
-                            </p>
-                          )}
-                          {destLocationMsg && !destLocationLoading && (
-                            <p className={`text-xs font-semibold mt-1.5 flex items-center gap-1.5 px-2.5 py-1 rounded-md border w-fit ${
-                              destLocationType === 'success'
-                                ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
-                                : 'text-amber-850 bg-amber-50 border-amber-200'
-                            }`}>
-                              <CheckCircle2 size={13} className="shrink-0" />
-                              <span>{destLocationMsg.replace(/^✓\s*/, '')}</span>
-                            </p>
-                          )}
-                          <p className="text-xs text-gray-500 mt-1 font-medium">Synced with Dest. ZIP in Package Specs · changing it re-checks serviceability, rate &amp; City/State</p>
+                          <div id="receiver-postal-feedback" aria-live="polite">
+                            {(fieldErrors.destinationPostal || fieldErrors.receiver_postal_code || destinationPostalStatus.status === 'invalid') && (
+                              <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
+                                <AlertCircle size={11} /> {fieldErrors.destinationPostal || fieldErrors.receiver_postal_code || destinationPostalStatus.message}
+                              </p>
+                            )}
+                            {!fieldErrors.destinationPostal && destinationPostalStatus.status === 'incomplete' && (
+                              <p className="text-[11px] text-amber-700 font-medium mt-1">{destinationPostalStatus.message}</p>
+                            )}
+                            {destinationPostalStatus.status === 'valid' && !destLocationLoading && destLocationMsg && (
+                              <p className={`text-xs font-semibold mt-1.5 flex items-center gap-1.5 px-2.5 py-1 rounded-md border w-fit ${
+                                destLocationType === 'success'
+                                  ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
+                                  : 'text-amber-850 bg-amber-50 border-amber-200'
+                              }`}>
+                                {destLocationType === 'success' ? <CheckCircle2 size={13} className="shrink-0" /> : <AlertCircle size={13} className="shrink-0" />}
+                                <span>{destLocationMsg.replace(/^✓\s*/, '')}</span>
+                              </p>
+                            )}
+                            {destinationPostalStatus.status === 'valid' && !destLocationMsg && !destLocationLoading && (
+                              <p className="text-[11px] text-emerald-700 font-medium mt-1">Postal code format is valid.</p>
+                            )}
+                            {destAddressNote && <p className="text-[11px] text-gray-600 font-medium mt-1">{destAddressNote}</p>}
+                          </div>
+                          <p className="text-xs text-gray-500 mt-1 font-medium">Changing it refreshes the city / state suggestion and the rates. City and state you have typed are kept.</p>
                         </div>
                       </div>
 
@@ -2957,12 +3001,16 @@ function BookContent() {
                               value={destinationPostal}
                               onChange={e => handleDestinationPostalChange(e.target.value)}
                               placeholder="e.g. 90210"
-                              className={fieldErrors.destinationPostal ? INPUT_ERROR : INPUT_VALID}
+                              aria-invalid={destinationPostalStatus.status === 'invalid' || Boolean(fieldErrors.destinationPostal)}
+                              className={fieldErrors.destinationPostal || destinationPostalStatus.status === 'invalid' ? INPUT_ERROR : INPUT_VALID}
                             />
-                            {fieldErrors.destinationPostal && (
+                            {(fieldErrors.destinationPostal || destinationPostalStatus.status === 'invalid') && (
                               <p className="text-[11px] text-red-600 font-medium mt-1 flex items-center gap-1">
-                                <AlertCircle size={11} /> {fieldErrors.destinationPostal}
+                                <AlertCircle size={11} /> {fieldErrors.destinationPostal || destinationPostalStatus.message}
                               </p>
+                            )}
+                            {!fieldErrors.destinationPostal && destinationPostalStatus.status === 'incomplete' && (
+                              <p className="text-[11px] text-amber-700 font-medium mt-1">{destinationPostalStatus.message}</p>
                             )}
                             {destLocationMsg && !destLocationLoading && (
                               <p className={`text-[10px] font-medium mt-1 flex items-center gap-1 px-2 py-0.5 rounded-md border w-fit ${

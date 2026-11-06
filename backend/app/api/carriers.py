@@ -15,6 +15,7 @@ from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.models.user import User
 from app.services.carrier_sync_service import ingest_checkpoint, verify_signature
+from app.services.vendor_assignment_service import assign_vendor, vendor_assigned
 
 logger = logging.getLogger("icms.carrier.api")
 router = APIRouter(prefix="/carriers", tags=["Carriers"])
@@ -150,9 +151,14 @@ def allocate_carrier(
     if not adapter:
         raise HTTPException(status_code=400, detail=f"Unsupported carrier code '{body.carrier_code}'")
 
-    shipment.carrier_code = adapter.carrier_code
-    shipment.courier_name = adapter.display_name
-    shipment.service_name = body.service_code or adapter.display_name
+    # Explicit admin/ops allocation: validated, persisted, status-advanced and audited by the service.
+    assign_vendor(
+        db, shipment, adapter.carrier_code, current_user,
+        courier_name=adapter.display_name,
+        service_name=body.service_code or adapter.display_name,
+        source="allocate",
+        advance_status=False,  # status advances when the carrier booking succeeds
+    )
     db.commit()
     db.refresh(shipment)
 
@@ -214,10 +220,14 @@ def create_carrier_shipment(
         code_cand = getattr(shipment, "carrier_code", None)
         if code_cand and str(code_cand).lower() not in ("uniex", "internal"):
             carrier_code = carrier_registry.resolve_carrier_code(code_cand)
-    if not carrier_code and shipment.courier_name:
+    if not carrier_code and vendor_assigned(shipment) and shipment.courier_name:
         carrier_code = carrier_registry.resolve_carrier_code(shipment.courier_name)
     if not carrier_code:
-        carrier_code = "shiprocket"
+        # Never default to a vendor: someone must assign one first.
+        raise HTTPException(
+            status_code=409,
+            detail="No vendor is assigned to this shipment. Assign a vendor before creating a carrier shipment.",
+        )
 
     adapter = carrier_registry.get_for_tenant(db, shipment.tenant_id, carrier_code)
     if not adapter:

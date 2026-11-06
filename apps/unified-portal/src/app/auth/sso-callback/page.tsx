@@ -7,13 +7,12 @@ import { useAuth } from '@/contexts/AuthContext';
 
 /**
  * Landing point for Google OAuth2 (see backend/app/api/auth_google.py).
- * The backend redirects here with the JWT in the URL *fragment* (never sent
- * to a server, never logged) rather than a query param:
- *   /auth/sso-callback#token=<jwt>&tenant_id=<id>&provider=google
+ * By the time the browser arrives here the backend has already set the httpOnly session cookies; the URL carries
+ * no credential (only `provider` and `tenant_id`). This page just loads the session and continues.
  */
 export default function SSOCallbackPage() {
   const router = useRouter();
-  const { applyToken, user } = useAuth();
+  const { applySession, user } = useAuth();
   const [error, setError] = useState('');
   const ran = useRef(false);
 
@@ -21,22 +20,10 @@ export default function SSOCallbackPage() {
     if (ran.current) return;
     ran.current = true;
 
-    const hash = typeof window !== 'undefined' ? window.location.hash.replace(/^#/, '') : '';
-    const params = new URLSearchParams(hash);
-    const token = params.get('token');
-
-    if (!token) {
-      setError('Sign-in did not complete — no token was returned. Please try again.');
-      return;
-    }
-
-    applyToken(token)
-      .then(() => {
-        // Clear the token out of the URL/history before navigating away.
-        window.history.replaceState(null, '', '/auth/sso-callback');
-      })
-      .catch(() => setError('Could not complete sign-in. Please try again.'));
-  }, [applyToken]);
+    applySession().then((ok) => {
+      if (!ok) setError('Could not complete sign-in. Please try again.');
+    });
+  }, [applySession]);
 
   useEffect(() => {
     if (user) {

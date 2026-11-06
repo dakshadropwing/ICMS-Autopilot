@@ -4,7 +4,8 @@ set -a
 ALLOW_SQLITE_FALLBACK=true
 SQLITE_FALLBACK_URL="sqlite:////home/ashwin/Beyawned/Uniex/backend/icms.db"
 ENV=development
-JWT_SECRET="local-dev-only-not-for-production-00000000000000000000000000000000"
+# Development only: a fresh random value per run unless you export your own. Never reuse it anywhere else.
+JWT_SECRET="${JWT_SECRET:-dev-only-not-for-production-$(od -An -N24 -tx1 /dev/urandom | tr -d '[:space:]')}"
 DEFAULT_TENANT_ID=1
 set +a
 

@@ -16,8 +16,8 @@ export declare const tenantLiveSupportApi: {
     assignAgent: (id: number, agent_id: number) => Promise<LiveConversation>;
 };
 /**
- * Build the WebSocket URL for a live-support conversation room (Tenant/Customer),
- * carrying the caller's JWT as a query param.
+ * Build the WebSocket URL for a live-support conversation room (Tenant/Customer). The session travels in the
+ * httpOnly cookie the browser attaches to the handshake; the URL carries only the app id, never a token.
  */
 export declare function tenantSupportWsUrl(conversationId: number): string;
 //# sourceMappingURL=live-support.d.ts.map

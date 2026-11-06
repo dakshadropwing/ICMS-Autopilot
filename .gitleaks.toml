@@ -1,0 +1,33 @@
+# Secret scanning configuration (gitleaks). CI runs it with --redact: values are never printed.
+#
+# Policy: real credentials never live in the repository. This file only silences values that are
+# demonstrably NOT credentials, each with a reason. Do not add the path of a real secret here.
+title = "UniEx secret scanning"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated and vendored output"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)\.next/''',
+  '''(^|/)dist/''',
+  '''pnpm-lock\.yaml$''',
+  '''package-lock\.json$''',
+]
+
+# Dummy fixtures used by the test suites: fake idempotency keys, mock API secrets, sample tokens. They exist only
+# so tests can run and are not accepted by production (the backends refuse to start with placeholder secrets).
+[[rules]]
+id = "generic-api-key"
+[[rules.allowlists]]
+description = "Non-production test fixtures"
+paths = ['''(^|/)tests?/''', '''(^|/)test_[^/]*\.py$''']
+
+[[rules]]
+id = "curl-auth-header"
+[[rules.allowlists]]
+description = "Documentation placeholder shown in the developer panel"
+regexTarget = "line"
+regexes = ['''unx_live_your_key_here''']

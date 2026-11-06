@@ -520,4 +520,4 @@ def get_customer_360(
     current_user: User = Depends(require_role(*_CRM_ROLES)),
     db: Session = Depends(get_db),
 ):
-    return crm_service.get_customer_360(tenant_id=tenant_id, customer_id=customer_id, db=db)
+    return crm_service.get_customer_360(tenant_id=tenant_id, customer_id=customer_id, db=db, viewer=current_user)

@@ -783,14 +783,11 @@ def internal_view_kyc_document(doc_id: int, db: Session = Depends(get_db)):
         except Exception:
             pass
 
-    file_path = doc.storage_path
-    if not file_path or not os.path.isabs(file_path):
-        clean_url = (doc.file_url or "").lstrip("/").replace("\\", "/")
-        if clean_url.startswith("uploads/"):
-            clean_url = clean_url[len("uploads/"):]
-        file_path = os.path.join(settings.UPLOAD_DIR, clean_url)
+    # Only a file that really lies inside the upload root is streamed (no traversal or symlink escape).
+    from app.api.kyc import _contained_file
+    file_path = _contained_file(doc)
 
-    if not os.path.exists(file_path):
+    if file_path is None:
         from app.api.kyc import generate_kyc_pdf
         pdf_bytes = generate_kyc_pdf(kyc_doc=doc, user=doc.user)
         return Response(content=pdf_bytes, media_type="application/pdf")
@@ -1070,6 +1067,41 @@ def internal_set_maintenance_bypass(payload: dict):
     if not isinstance(ips, list):
         raise HTTPException(status_code=422, detail="ips must be a list")
     return set_maintenance_bypass([str(i) for i in ips], payload.get("updated_by"))
+@router.get("/maintenance/tenants", dependencies=[Depends(require_internal_secret)])
+def internal_list_tenant_maintenance():
+    from app.middleware.maintenance import list_tenant_maintenance
+    return list_tenant_maintenance()
+
+
+@router.post("/maintenance/tenants/{tenant_id}", dependencies=[Depends(require_internal_secret)])
+def internal_set_tenant_maintenance(tenant_id: int, payload: dict, db: Session = Depends(get_db)):
+    """Enable/disable maintenance for one tenant. `expires_at` is an optional ISO-8601 time (UTC if no offset)."""
+    import datetime as _dt
+    from app.models.tenant import Tenant
+    from app.middleware.maintenance import set_tenant_maintenance
+
+    if not db.query(Tenant.id).filter(Tenant.id == tenant_id).first():
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    enabled = bool(payload.get("enabled", False))
+    expires_at = None
+    raw_expiry = payload.get("expires_at")
+    if enabled and raw_expiry:
+        try:
+            parsed = _dt.datetime.fromisoformat(str(raw_expiry).replace("Z", "+00:00"))
+        except ValueError:
+            raise HTTPException(status_code=422, detail="expires_at must be an ISO-8601 datetime")
+        if parsed.tzinfo is not None:
+            parsed = parsed.astimezone(_dt.timezone.utc).replace(tzinfo=None)
+        if parsed <= _dt.datetime.utcnow():
+            raise HTTPException(status_code=422, detail="expires_at must be in the future")
+        expires_at = parsed
+    return set_tenant_maintenance(
+        tenant_id=tenant_id,
+        enabled=enabled,
+        message=payload.get("message"),
+        expires_at=expires_at,
+        updated_by=payload.get("updated_by"),
+    )
 
 
 @router.post("/kyc/{doc_id}/review", dependencies=[Depends(require_internal_secret)])

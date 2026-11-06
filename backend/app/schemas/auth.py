@@ -28,16 +28,20 @@ class TokenResponse(BaseModel):
     mfa_token: Optional[str] = None
     mfa_method: Optional[str] = None
     dev_otp: Optional[str] = None
+    # Cookie clients (X-UniEx-App) get their tokens as httpOnly cookies, not here; this is the CSRF token the app
+    # must send back as X-CSRF-Token on state-changing requests.
+    csrf_token: Optional[str] = None
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str
+    refresh_token: Optional[str] = None
 
 
 class RefreshResponse(BaseModel):
-    access_token: str
-    refresh_token: str
+    access_token: Optional[str] = None
+    refresh_token: Optional[str] = None
     token_type: str = "bearer"
+    csrf_token: Optional[str] = None
 
 
 class OTPSendRequest(BaseModel):

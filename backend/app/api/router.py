@@ -21,6 +21,7 @@ from app.api import devices
 from app.api import legal
 from app.api import version
 from app.api import auth_google
+from app.api import client_errors
 from app.api import vendor_bills
 from app.api import manifest
 from app.api import address_validation
@@ -81,6 +82,9 @@ api_router.include_router(legal.router)
 api_router.include_router(version.router)
 # Google OAuth2 — customer portal social login
 api_router.include_router(auth_google.router)
+
+# Browser error intake (sanitized, rate-limited) - see app/api/client_errors.py
+api_router.include_router(client_errors.router)
 # Vendor Bill Management — Third-party dealer billings & payment tracking
 api_router.include_router(vendor_bills.router)
 # Dispatch Manifest — Carrier handover document & PDF generation

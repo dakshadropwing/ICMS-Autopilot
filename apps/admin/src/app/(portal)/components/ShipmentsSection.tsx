@@ -140,7 +140,6 @@ export const getStatusTone = (status: string): Tone => {
 // ── API Fetch Helper ─────────────────────────────────────────────────────────
 
 async function fetchAdminShipments(userRole: string, status?: string): Promise<AdminShipment[]> {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
   const baseUrl = getApiBaseUrl();
   const isAdminRole = !userRole || ['superadmin', 'admin', 'operations', 'hub_manager', 'finance', 'crm', 'marketing'].includes(userRole);
 
@@ -155,7 +154,6 @@ async function fetchAdminShipments(userRole: string, status?: string): Promise<A
       const res = await fetch(url, {
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
       });
 
@@ -222,12 +220,10 @@ export function AddTrackingScanModal({
     setError('');
     setNotice('');
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
       const res = await fetch(`${getApiBaseUrl()}/api/shipments/${shipmentId}/tracking`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           status: form.status,
@@ -358,10 +354,8 @@ function ShipmentPrintMenu({ shipment }: { shipment: AdminShipment }) {
   }, [open]);
 
   const downloadFile = async (url: string, filename: string) => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     const fullUrl = url.startsWith('http') ? url : `${getApiBaseUrl()}${url.startsWith('/') ? '' : '/'}${url}`;
     const res = await fetch(fullUrl, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!res.ok) throw new Error(`Download failed (${res.status})`);
     const blob = await res.blob();
@@ -584,6 +578,22 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  // Deep link from an alert: /shipments?awb=<AWB>&focus=<id> filters to the shipment and opens it.
+  const focusId = useRef<number | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const awb = params.get('awb');
+    const focus = Number(params.get('focus'));
+    if (awb) setSearchQ(awb);
+    if (Number.isInteger(focus) && focus > 0) focusId.current = focus;
+  }, []);
+  useEffect(() => {
+    if (focusId.current === null || shipments.length === 0) return;
+    const target = shipments.find((s) => s.id === focusId.current);
+    focusId.current = null;
+    if (target) setSelectedShipmentForDetail(target);
+  }, [shipments]);
 
   // Reset pagination when any filter changes
   useEffect(() => {
@@ -890,12 +900,10 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
     setBulkDispatching(true);
     setBulkMessage(null);
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
       const res = await fetch(`${getApiBaseUrl()}/api/carriers/shipments/bulk/create`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           shipment_ids: selectedIds,
@@ -945,12 +953,11 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
     const selectedShipments = sortedShipments.filter(s => selectedIds.includes(s.id));
     setBulkDownloadingAWB(true);
     setBulkMessage(null);
-    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     let successCount = 0;
     for (const s of selectedShipments) {
       try {
         const url = `${getApiBaseUrl()}/api/shipments/${s.id}/awb?booking_number=${encodeURIComponent(s.booking_number)}`;
-        const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+        const res = await fetch(url);
         if (!res.ok) continue;
         const blob = await res.blob();
         const objUrl = URL.createObjectURL(blob);

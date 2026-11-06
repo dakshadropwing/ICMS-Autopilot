@@ -71,7 +71,7 @@ function GoogleSSOButton() {
 }
 
 function AdminLoginContent() {
-  const { login, applyToken, user } = useAuth();
+  const { login, applySession, user } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -205,8 +205,8 @@ function AdminLoginContent() {
     setLoading(true);
     try {
       const res = await authApi.phoneOtpVerify(phone.trim(), phoneOtp.trim());
-      if (res.access_token) {
-        await applyToken(res.access_token, res.refresh_token || undefined);
+      if (res.csrf_token) {
+        await applySession();
         const profile = await authApi.me();
         const dest = landingPathFor(profile.role);
         if (dest) {
@@ -220,7 +220,7 @@ function AdminLoginContent() {
     } finally {
       setLoading(false);
     }
-  }, [phone, phoneOtp, applyToken, router]);
+  }, [phone, phoneOtp, applySession, router]);
 
   const handleOtpSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
@@ -237,8 +237,8 @@ function AdminLoginContent() {
           )
         : await authApi.loginOtpComplete(mfaToken, cleanCode);
 
-      if (res.access_token) {
-        await applyToken(res.access_token, res.refresh_token || undefined);
+      if (res.csrf_token) {
+        await applySession();
         const profile = await authApi.me();
         const dest = landingPathFor(profile.role);
         if (dest) {
@@ -252,7 +252,7 @@ function AdminLoginContent() {
     } finally {
       setOtpLoading(false);
     }
-  }, [mfaToken, otpCode, mfaMethod, applyToken, router]);
+  }, [mfaToken, otpCode, mfaMethod, applySession, router]);
 
   const handleOtpResend = useCallback(async () => {
     if (otpResendCooldown > 0) return;

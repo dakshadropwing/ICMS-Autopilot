@@ -99,6 +99,18 @@ export const shipmentsApi = {
   switchToCod: (shipmentId: number) =>
     request<ShipmentOut>(`/api/shipments/${shipmentId}/switch-to-cod`, { method: 'POST' }),
 
+  getVendorOptions: (shipmentId: number) =>
+    request<any>(`/api/shipments/${shipmentId}/vendor-options`),
+
+  confirmVendor: (
+    shipmentId: number,
+    data: { carrier_code: string; service_name: string; reviewed_vendor_cost?: number | null; acknowledge_stale?: boolean },
+  ) =>
+    request<ShipmentOut>(`/api/shipments/${shipmentId}/confirm-vendor`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
   assignCarrier: (shipmentId: number, data: { carrier_code: string; courier_name?: string; service_name?: string }) =>
     request<ShipmentOut>(`/api/shipments/${shipmentId}/assign-carrier`, {
       method: 'POST',
@@ -235,12 +247,10 @@ export const shipmentsApi = {
 
   /** Generate and download a consolidated 4x6 thermal PDF roll for multiple selected shipments. */
   batchLabels: async (shipmentIds: number[]): Promise<Blob> => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     const res = await fetch(`${getApiBaseUrl()}/api/shipments/batch-labels`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({ shipment_ids: shipmentIds }),
     });
@@ -563,12 +573,10 @@ export const fieldApi = {
 
   /** Generate and download a consolidated 4x6 thermal PDF roll for multiple selected shipments. */
   batchLabels: async (shipmentIds: number[]): Promise<Blob> => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     const res = await fetch(`${getApiBaseUrl()}/api/shipments/batch-labels`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({ shipment_ids: shipmentIds }),
     });

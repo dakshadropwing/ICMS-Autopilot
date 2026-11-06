@@ -29,7 +29,7 @@ from app.models.vendor_bill import VendorBill, VendorBillPayment
 def _create_candidate_shipment(
     db, user_id, tenant_id=1, courier_name="DHL Express", status="received_hub",
     actual_weight=3.5, chargeable_weight=3.5, awb="UX-1002", base_price=1400.0,
-    boxes=None,
+    boxes=None, hub_id=None,
 ):
     """Seed a candidate shipment in the database."""
     boxes_data = boxes or [
@@ -40,6 +40,7 @@ def _create_candidate_shipment(
         awb_number=awb,
         customer_id=user_id,
         tenant_id=tenant_id,
+        hub_id=hub_id,
         sender_name="NAMMA EXPORTS CHENNAI",
         sender_phone="+919840011223",
         sender_address="10 Guindy Industrial Estate",
@@ -75,7 +76,7 @@ def _create_candidate_shipment(
     return shp
 
 
-def test_manifest_generation_and_carrier_dispatch_advancement(client, make_user, db):
+def test_manifest_generation_and_carrier_dispatch_advancement(client, make_user, db, make_hub):
     """
     Scenario: Dispatch Manifest generation and carrier status advancement.
     Given 5 shipments assigned to carrier 'DHL' with status 'received_at_hub'
@@ -88,10 +89,11 @@ def test_manifest_generation_and_carrier_dispatch_advancement(client, make_user,
     user_id = ops["user_id"]
 
     # 1. Seed 5 shipments assigned to carrier DHL with status 'received_hub' (received_at_hub)
+    hub = make_hub()
     shipments = []
     for i in range(1, 6):
         shp = _create_candidate_shipment(
-            db, user_id=user_id, courier_name="DHL", status="received_hub",
+            db, user_id=user_id, courier_name="DHL", status="received_hub", hub_id=hub.id,
             awb=f"DHL-E2E-{i:03d}", actual_weight=2.0 + i * 0.5, chargeable_weight=2.0 + i * 0.5,
         )
         shipments.append(shp)
@@ -101,7 +103,7 @@ def test_manifest_generation_and_carrier_dispatch_advancement(client, make_user,
 
     # 2. Test filtering candidate shipments via GET and POST
     get_cand_resp = client.get(
-        "/api/manifest/shipments?carrier_code=DHL&status=received_at_hub",
+        f"/api/manifest/shipments?carrier_code=DHL&status=received_at_hub&hub_id={hub.id}",
         headers=headers,
     )
     assert get_cand_resp.status_code == 200, get_cand_resp.text
@@ -110,7 +112,7 @@ def test_manifest_generation_and_carrier_dispatch_advancement(client, make_user,
 
     post_filter_resp = client.post(
         "/api/manifest/filter",
-        json={"carrier_code": "DHL", "status_filter": "received_at_hub"},
+        json={"carrier_code": "DHL", "status_filter": "received_at_hub", "hub_id": hub.id},
         headers=headers,
     )
     assert post_filter_resp.status_code == 200, post_filter_resp.text
@@ -123,6 +125,7 @@ def test_manifest_generation_and_carrier_dispatch_advancement(client, make_user,
         json={
             "manifest_no": manifest_no,
             "carrier_code": "DHL",
+            "hub_id": hub.id,
             "shipment_ids": shp_ids,
             "remarks": "Official Handover to DHL Airport Linehaul Van",
         },
@@ -138,7 +141,7 @@ def test_manifest_generation_and_carrier_dispatch_advancement(client, make_user,
     # Verify PDF stream contains table & carrier details
     pdf_resp = client.post(
         "/api/manifest/pdf",
-        json={"manifest_no": manifest_no, "carrier_code": "DHL", "shipment_ids": shp_ids},
+        json={"manifest_no": manifest_no, "carrier_code": "DHL", "hub_id": hub.id, "shipment_ids": shp_ids},
         headers=headers,
     )
     assert pdf_resp.status_code == 200
@@ -157,6 +160,7 @@ def test_manifest_generation_and_carrier_dispatch_advancement(client, make_user,
         json={
             "manifest_no": manifest_no,
             "carrier_code": "DHL",
+            "hub_id": hub.id,
             "shipment_ids": shp_ids,
             "remarks": "Handed over to DHL driver Rajesh (Vehicle TN-09-CB-1234)",
         },
@@ -313,7 +317,7 @@ def test_carrier_webhook_idempotent_ingestion(client, make_user, db):
     assert len(events2) == len(events1)
 
 
-def test_vendor_bill_generation_and_weight_discrepancy_reconciliation(client, make_user, db):
+def test_vendor_bill_generation_and_weight_discrepancy_reconciliation(client, make_user, db, make_hub):
     """
     Scenario: Vendor bill reconciliation highlights weight discrepancy.
     Given a vendor invoice uploaded with AWB "UX-1002" billed at 4.2 kg
@@ -328,15 +332,16 @@ def test_vendor_bill_generation_and_weight_discrepancy_reconciliation(client, ma
     user_id = finance["user_id"]
 
     # 1. Seed shipment UX-1002 with warehouse measured weight 3.5 kg
+    hub = make_hub()
     shipment = _create_candidate_shipment(
-        db, user_id=user_id, courier_name="DHL", status="dispatched",
+        db, user_id=user_id, courier_name="DHL", status="dispatched", hub_id=hub.id,
         awb="UX-1002", actual_weight=3.5, chargeable_weight=3.5, base_price=1750.0,
     )
     shipment_id = shipment.id
 
     # 2. Seed a second clean shipment UX-1003 measured at 2.0 kg
     shipment_clean = _create_candidate_shipment(
-        db, user_id=user_id, courier_name="DHL", status="dispatched",
+        db, user_id=user_id, courier_name="DHL", status="dispatched", hub_id=hub.id,
         awb="UX-1003", actual_weight=2.0, chargeable_weight=2.0, base_price=1000.0,
     )
 
@@ -347,6 +352,7 @@ def test_vendor_bill_generation_and_weight_discrepancy_reconciliation(client, ma
         json={
             "manifest_no": manifest_no,
             "carrier_code": "DHL",
+            "hub_id": hub.id,
             "shipment_ids": [shipment.id, shipment_clean.id],
         },
         headers=headers,

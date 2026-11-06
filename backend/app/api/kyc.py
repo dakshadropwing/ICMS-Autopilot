@@ -15,7 +15,7 @@ import base64
 import mimetypes
 
 from fastapi import (
-    APIRouter, Depends, File, Form, HTTPException, Query, UploadFile,
+    APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile,
 )
 from fastapi.responses import FileResponse, Response, RedirectResponse
 from pydantic import BaseModel
@@ -24,12 +24,15 @@ from typing import List, Optional
 
 from app.core.config import settings
 from app.core.deps import get_db, get_current_user, require_role, get_tenant_id, get_current_user_optional
+from app.core.upload_static import is_private_upload_dir
+from app.core.file_access import UnsafePathError, is_within_root, path_fingerprint, resolve_in_root, verify_file_token
 from app.core.storage import get_storage
 from app.models.kyc import KYCDocument, KYCUpdateRequest
 from app.models.user import User
 from app.services import audit_service
 from app.services.document_service import generate_kyc_pdf
 from app.services.kyc_helper import validate_kyc_document
+from app.services.kyc_links import KYC_STAFF_ROLES, decide_kyc_access, log_kyc_access, signed_kyc_url
 
 router = APIRouter(prefix="/kyc", tags=["kyc"])
 
@@ -90,8 +93,10 @@ class KYCAdminUpdate(BaseModel):
 
 # --- Helpers ---
 
-def _format_kyc(doc: KYCDocument) -> KYCOut:
+def _format_kyc(doc: KYCDocument, viewer: Optional[User]) -> KYCOut:
+    """`file_url` is a short-lived signed link for `viewer`, never the stored path."""
     out = KYCOut.model_validate(doc)
+    out.file_url = signed_kyc_url("doc", doc.id, viewer, doc.file_url, doc.file_name, doc.mime_type)
     if doc.user:
         out.user_email = doc.user.email
         out.user_name = doc.user.full_name
@@ -99,17 +104,19 @@ def _format_kyc(doc: KYCDocument) -> KYCOut:
     return out
 
 
-def _format_update_request(req: KYCUpdateRequest) -> KYCUpdateRequestOut:
+def _format_update_request(req: KYCUpdateRequest, viewer: Optional[User]) -> KYCUpdateRequestOut:
     out = KYCUpdateRequestOut.model_validate(req)
+    out.file_url = signed_kyc_url("upd", req.id, viewer, req.file_url, req.file_name, req.mime_type)
     if req.user:
         out.user_email = req.user.email
         out.user_name = req.user.full_name
         out.user_role = req.user.role
     if req.existing_doc:
-        out.existing_doc_file_url = req.existing_doc.file_url
+        out.existing_doc_file_url = signed_kyc_url(
+            "doc", req.existing_doc.id, viewer, req.existing_doc.file_url,
+            req.existing_doc.file_name, req.existing_doc.mime_type)
         out.existing_doc_file_name = req.existing_doc.file_name
     return out
-
 
 
 # --- Endpoints ---
@@ -193,7 +200,7 @@ def upload_kyc(
     db.add(doc)
     db.commit()
     db.refresh(doc)
-    return _format_kyc(doc)
+    return _format_kyc(doc, current_user)
 
 
 @router.get("/", response_model=List[KYCOut])
@@ -208,7 +215,7 @@ def list_kyc_docs(
         .order_by(KYCDocument.created_at.desc())
         .all()
     )
-    return [_format_kyc(d) for d in docs]
+    return [_format_kyc(d, current_user) for d in docs]
 
 
 @router.get("/status", response_model=KYCStatusOut)
@@ -244,7 +251,7 @@ def kyc_status(
         all_approved = len(approved_doc_types) > 0 or required_types.issubset(approved_doc_types)
     else:
         all_approved = required_types.issubset(approved_doc_types)
-    return KYCStatusOut(all_approved=all_approved, documents=[_format_kyc(d) for d in docs])
+    return KYCStatusOut(all_approved=all_approved, documents=[_format_kyc(d, current_user) for d in docs])
 
 
 @router.post("/update-request", response_model=KYCUpdateRequestOut, status_code=201)
@@ -323,7 +330,7 @@ def request_kyc_update(
     db.add(update_req)
     db.commit()
     db.refresh(update_req)
-    return _format_update_request(update_req)
+    return _format_update_request(update_req, current_user)
 
 
 @router.get("/update-requests", response_model=List[KYCUpdateRequestOut])
@@ -338,7 +345,7 @@ def list_my_update_requests(
         .order_by(KYCUpdateRequest.created_at.desc())
         .all()
     )
-    return [_format_update_request(r) for r in reqs]
+    return [_format_update_request(r, current_user) for r in reqs]
 
 
 # --- Admin ---
@@ -358,7 +365,7 @@ def list_pending_kyc(
         .order_by(KYCDocument.created_at.desc())
         .all()
     )
-    return [_format_kyc(d) for d in docs]
+    return [_format_kyc(d, current_user) for d in docs]
 
 
 @router.get("/admin/all", response_model=List[KYCOut])
@@ -377,7 +384,7 @@ def list_all_kyc(
     if status and isinstance(status, str) and not hasattr(status, 'default'):
         query = query.filter(KYCDocument.status == status)
     docs = query.order_by(KYCDocument.created_at.desc()).all()
-    return [_format_kyc(d) for d in docs]
+    return [_format_kyc(d, current_user) for d in docs]
 
 
 @router.patch("/admin/{doc_id}", response_model=KYCOut)
@@ -415,7 +422,7 @@ def review_kyc(
     )
     db.commit()
     db.refresh(doc)
-    return _format_kyc(doc)
+    return _format_kyc(doc, current_user)
 
 
 @router.post("/admin/{doc_id}/auto-validate")
@@ -484,7 +491,7 @@ def auto_approve_kyc_doc(
     db.refresh(doc)
     return {
         "success": True,
-        "document": _format_kyc(doc),
+        "document": _format_kyc(doc, current_user),
         "validation": validation,
     }
 
@@ -527,7 +534,7 @@ def list_admin_update_requests(
     if status and isinstance(status, str) and not hasattr(status, 'default') and status != 'all':
         query = query.filter(KYCUpdateRequest.status == status)
     reqs = query.order_by(KYCUpdateRequest.created_at.desc()).all()
-    return [_format_update_request(r) for r in reqs]
+    return [_format_update_request(r, current_user) for r in reqs]
 
 
 @router.patch("/admin/update-requests/{request_id}", response_model=KYCUpdateRequestOut)
@@ -608,245 +615,235 @@ def review_kyc_update_request(
 
     db.commit()
     db.refresh(req)
-    return _format_update_request(req)
+    return _format_update_request(req, current_user)
 
 
-def _authorize_kyc_doc(doc: KYCDocument, current_user: Optional[User]) -> None:
-    """Raise 401/403 unless the caller owns this KYC document or holds a staff role."""
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required")
-    if current_user.id == doc.user_id:
-        return
-    if current_user.role == "superadmin":
-        return
-    owner_tenant = getattr(doc.user, "tenant_id", None)
-    if current_user.role in ("admin", "operations") and owner_tenant is not None and owner_tenant == current_user.tenant_id:
-        # an agency's business documents are for its administrators and the platform only
-        if (doc.doc_type or "").startswith(BUSINESS_PREFIX) and current_user.role != "admin":
-            raise HTTPException(status_code=403, detail="Not authorised")
-        return
-    raise HTTPException(status_code=403, detail="Not authorised")
+# --- Secure file serving ---------------------------------------------------
+#
+# Every path that returns KYC bytes goes through `_serve_kyc_file`:
+#   authenticate (401) -> tenant/role/ownership (403) -> contained real path -> audit entry -> response.
+# The public /uploads and /api/uploads mounts no longer serve the kyc/ tree (see app/main.py).
+
+
+
+_log_kyc_access = log_kyc_access
+
+
+def _decide_kyc_access(owner: Optional[User], actor: Optional[User], doc_type: Optional[str] = None):
+    return decide_kyc_access(owner, actor, doc_type)
+
+
+def _authorize_kyc_row(
+    db: Session, request: Request, row, owner: Optional[User], actor: Optional[User], via: str,
+    target_ref: Optional[str] = None,
+) -> str:
+    """Raise 401/403 (after auditing the denial) unless `actor` may read this row's file. Returns the reason."""
+    allowed, reason = _decide_kyc_access(owner, actor, getattr(row, "doc_type", None))
+    row_id = getattr(row, "id", None)
+    if not allowed:
+        _log_kyc_access(db, request, actor=actor, outcome="denied", reason=reason, via=via, doc_id=row_id,
+                        owner_user_id=getattr(owner, "id", None), owner_tenant_id=getattr(owner, "tenant_id", None),
+                        target_ref=target_ref)
+        if actor is None:
+            raise HTTPException(status_code=401, detail="Authentication required",
+                                headers={"WWW-Authenticate": "Bearer"})
+        raise HTTPException(status_code=403, detail="Not authorised")
+    return reason
+
+
+def _contained_file(row) -> Optional[str]:
+    """Real path of the stored file if it exists inside the upload root, else None."""
+    stored = getattr(row, "storage_path", None)
+    if stored and os.path.isabs(stored):
+        return stored if is_within_root(settings.UPLOAD_DIR, stored) and os.path.isfile(stored) else None
+    rel = (getattr(row, "file_url", "") or "").replace("\\", "/").lstrip("/")
+    for prefix in ("api/uploads/", "uploads/"):
+        if rel.startswith(prefix):
+            rel = rel[len(prefix):]
+            break
+    try:
+        real = resolve_in_root(settings.UPLOAD_DIR, rel)
+    except UnsafePathError:
+        return None
+    return real if os.path.isfile(real) else None
+
+
+def _data_url_response(row, disposition: str) -> Optional[Response]:
+    if not (row.file_url and row.file_url.startswith("data:")):
+        return None
+    try:
+        header, encoded = row.file_url.split(",", 1)
+        mime = header.split(";")[0].split(":")[1] if ":" in header else "application/pdf"
+        name = row.file_name or "kyc_document"
+        return Response(content=base64.b64decode(encoded), media_type=mime,
+                        headers={"Content-Disposition": f'{disposition}; filename="{name}"'})
+    except Exception:
+        return None
+
+
+def _serve_kyc_row(row, disposition: str) -> Response:
+    """Bytes of an authorised KYC row. A missing file yields a generated summary PDF (not written to disk)."""
+    if settings.STORAGE_PROVIDER.lower() == "s3":
+        # Private object storage: authorisation already passed, so hand out a short-lived presigned URL.
+        key = row.storage_path or (row.file_url or "").lstrip("/").replace("uploads/", "", 1)
+        if key and not (row.file_url or "").startswith("data:"):
+            presigned_url = get_storage().get_presigned_url(
+                key,
+                expires_in=getattr(settings, "AWS_S3_PRESIGNED_EXPIRY_SECONDS", 900),
+                filename=row.file_name or f"KYC_{row.doc_type}_{row.id}.pdf",
+                inline=(disposition == "inline"),
+            )
+            return RedirectResponse(url=presigned_url, status_code=307)
+    as_data = _data_url_response(row, disposition)
+    if as_data is not None:
+        return as_data
+    path = _contained_file(row)
+    if path is None:
+        pdf_bytes = generate_kyc_pdf(kyc_doc=row, user=getattr(row, "user", None))
+        return Response(
+            content=pdf_bytes, media_type="application/pdf",
+            headers={"Content-Disposition": f'{disposition}; filename="KYC_{row.doc_type}_{row.id}.pdf"'},
+        )
+    mime = row.mime_type or mimetypes.guess_type(path)[0] or "application/octet-stream"
+    return FileResponse(
+        path=path, media_type=mime, filename=row.file_name or os.path.basename(path),
+        content_disposition_type=disposition,
+    )
 
 
 @router.get("/view/{doc_id}")
 def view_kyc_document(
     doc_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
-    """Serve a KYC document file inline for preview in iframe or new tab."""
+    """Serve a KYC document inline (preview in an iframe or new tab). Owner, same-tenant staff or superadmin."""
+    if current_user is None:
+        _log_kyc_access(db, request, actor=None, outcome="denied", reason="unauthenticated", via="view", doc_id=doc_id)
+        raise HTTPException(status_code=401, detail="Authentication required", headers={"WWW-Authenticate": "Bearer"})
     doc = db.query(KYCDocument).filter(KYCDocument.id == doc_id).first()
     if not doc:
+        _log_kyc_access(db, request, actor=current_user, outcome="denied", reason="not_found", via="view", doc_id=doc_id)
         raise HTTPException(status_code=404, detail="KYC document not found")
-    _authorize_kyc_doc(doc, current_user)
-
-    # S3 / Cloudflare R2 Presigned URL redirect for private storage
-    if settings.STORAGE_PROVIDER.lower() == "s3":
-        storage = get_storage()
-        key = doc.storage_path or (doc.file_url or "").lstrip("/").replace("uploads/", "", 1)
-        if key:
-            presigned_url = storage.get_presigned_url(
-                key,
-                expires_in=getattr(settings, "AWS_S3_PRESIGNED_EXPIRY_SECONDS", 900),
-                filename=doc.file_name or f"KYC_{doc.doc_type}_{doc.id}.pdf",
-                inline=True,
-            )
-            return RedirectResponse(url=presigned_url, status_code=307)
-
-    # If data URL
-    if doc.file_url and doc.file_url.startswith("data:"):
-        try:
-            header, encoded = doc.file_url.split(",", 1)
-            mime = header.split(";")[0].split(":")[1] if ":" in header else "application/pdf"
-            data = base64.b64decode(encoded)
-            return Response(
-                content=data,
-                media_type=mime,
-                headers={
-                    "Content-Disposition": f'inline; filename="{doc.file_name or "kyc_doc.pdf"}"',
-                    "Access-Control-Allow-Origin": "*",
-                    "Cross-Origin-Resource-Policy": "cross-origin",
-                    "Content-Security-Policy": "frame-ancestors *",
-                }
-            )
-        except Exception:
-            pass
-
-    file_path = doc.storage_path
-    if not file_path or not os.path.isabs(file_path):
-        clean_url = (doc.file_url or "").lstrip("/").replace("\\", "/")
-        if clean_url.startswith("uploads/"):
-            clean_url = clean_url[len("uploads/"):]
-        file_path = os.path.join(settings.UPLOAD_DIR, clean_url)
-
-    if not os.path.exists(file_path):
-        # Auto-generate fallback PDF so view never breaks with 404
-        os.makedirs(os.path.dirname(file_path) if os.path.dirname(file_path) else settings.UPLOAD_DIR, exist_ok=True)
-        pdf_bytes = generate_kyc_pdf(kyc_doc=doc, user=doc.user)
-        try:
-            with open(file_path, "wb") as f:
-                f.write(pdf_bytes)
-        except Exception:
-            pass
-        return Response(
-            content=pdf_bytes,
-            media_type="application/pdf",
-            headers={
-                "Content-Disposition": f'inline; filename="{doc.file_name or f"KYC_{doc.doc_type}_{doc.id}.pdf"}"',
-                "Access-Control-Allow-Origin": "*",
-                "Cross-Origin-Resource-Policy": "cross-origin",
-                "Content-Security-Policy": "frame-ancestors *",
-            }
-        )
-
-    mime = doc.mime_type or mimetypes.guess_type(file_path)[0] or "application/octet-stream"
-    filename = doc.file_name or os.path.basename(file_path)
-
-    return FileResponse(
-        path=file_path,
-        media_type=mime,
-        filename=filename,
-        content_disposition_type="inline",
-        headers={
-            "Access-Control-Allow-Origin": "*",
-            "Cross-Origin-Resource-Policy": "cross-origin",
-            "Content-Security-Policy": "frame-ancestors *",
-        },
-    )
+    reason = _authorize_kyc_row(db, request, doc, doc.user, current_user, "view")
+    _log_kyc_access(db, request, actor=current_user, outcome="allowed", reason=reason, via="view", doc_id=doc.id,
+                    owner_user_id=doc.user_id, owner_tenant_id=getattr(doc.user, "tenant_id", None))
+    return _serve_kyc_row(doc, "inline")
 
 
 @router.get("/documents/{doc_id}/download")
 @router.get("/{doc_id}/download")
 def download_kyc_document(
     doc_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
-    """Download a KYC document with attachment header."""
+    """Download a KYC document with an attachment header. Same access rule as `view`."""
+    if current_user is None:
+        _log_kyc_access(db, request, actor=None, outcome="denied", reason="unauthenticated", via="download", doc_id=doc_id)
+        raise HTTPException(status_code=401, detail="Authentication required", headers={"WWW-Authenticate": "Bearer"})
     doc = db.query(KYCDocument).filter(KYCDocument.id == doc_id).first()
     if not doc:
+        _log_kyc_access(db, request, actor=current_user, outcome="denied", reason="not_found", via="download", doc_id=doc_id)
         raise HTTPException(status_code=404, detail="KYC document not found")
-    _authorize_kyc_doc(doc, current_user)
+    reason = _authorize_kyc_row(db, request, doc, doc.user, current_user, "download")
+    _log_kyc_access(db, request, actor=current_user, outcome="allowed", reason=reason, via="download", doc_id=doc.id,
+                    owner_user_id=doc.user_id, owner_tenant_id=getattr(doc.user, "tenant_id", None))
+    return _serve_kyc_row(doc, "attachment")
 
-    # S3 / Cloudflare R2 Presigned URL redirect for private storage
-    if settings.STORAGE_PROVIDER.lower() == "s3":
-        storage = get_storage()
-        key = doc.storage_path or (doc.file_url or "").lstrip("/").replace("uploads/", "", 1)
-        if key:
-            presigned_url = storage.get_presigned_url(
-                key,
-                expires_in=getattr(settings, "AWS_S3_PRESIGNED_EXPIRY_SECONDS", 900),
-                filename=doc.file_name or f"KYC_{doc.doc_type}_{doc.id}.pdf",
-                inline=False,
-            )
-            return RedirectResponse(url=presigned_url, status_code=307)
 
-    # If data URL
-    if doc.file_url and doc.file_url.startswith("data:"):
-        try:
-            header, encoded = doc.file_url.split(",", 1)
-            mime = header.split(";")[0].split(":")[1] if ":" in header else "application/pdf"
-            data = base64.b64decode(encoded)
-            return Response(
-                content=data,
-                media_type=mime,
-                headers={"Content-Disposition": f'attachment; filename="{doc.file_name or f"KYC_{doc.doc_type}_{doc.id}.pdf"}"'}
-            )
-        except Exception:
-            pass
+@router.get("/signed/{token}/{name:path}")
+@router.get("/signed/{token}")
+def view_kyc_by_signed_link(
+    token: str,
+    request: Request,
+    name: str = "",
+    db: Session = Depends(get_db),
+):
+    """Serve a KYC file from a short-lived signed link (minted for an authorised user by the list endpoints).
 
-    file_path = doc.storage_path
-    if not file_path or not os.path.isabs(file_path):
-        clean_url = (doc.file_url or "").lstrip("/").replace("\\", "/")
-        if clean_url.startswith("uploads/"):
-            clean_url = clean_url[len("uploads/"):]
-        file_path = os.path.join(settings.UPLOAD_DIR, clean_url)
-
-    if not os.path.exists(file_path):
-        os.makedirs(os.path.dirname(file_path) if os.path.dirname(file_path) else settings.UPLOAD_DIR, exist_ok=True)
-        pdf_bytes = generate_kyc_pdf(kyc_doc=doc, user=doc.user)
-        try:
-            with open(file_path, "wb") as f:
-                f.write(pdf_bytes)
-        except Exception:
-            pass
-        return Response(
-            content=pdf_bytes,
-            media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="{doc.file_name or f"KYC_{doc.doc_type}_{doc.id}.pdf"}"'}
-        )
-
-    mime = doc.mime_type or mimetypes.guess_type(file_path)[0] or "application/octet-stream"
-    filename = doc.file_name or os.path.basename(file_path)
-
-    return FileResponse(
-        path=file_path,
-        media_type=mime,
-        filename=filename,
-        content_disposition_type="attachment",
-    )
+    Browsers cannot attach the Authorization header to a new tab, iframe or <img>, so the link carries the
+    proof instead. Expiry and signature are checked, then the issuing user's access is re-evaluated against
+    the current document, owner and tenant, so a link stops working when access is revoked or the file moves.
+    """
+    ref = path_fingerprint(token)
+    payload = verify_file_token(token)
+    if not payload or payload.get("k") not in ("doc", "upd"):
+        _log_kyc_access(db, request, actor=None, outcome="denied", reason="invalid_or_expired_link", via="signed", target_ref=ref)
+        raise HTTPException(status_code=401, detail="Link is invalid or has expired",
+                            headers={"WWW-Authenticate": "Bearer"})
+    model = KYCDocument if payload["k"] == "doc" else KYCUpdateRequest
+    row = db.query(model).filter(model.id == payload.get("id")).first()
+    issuer = db.query(User).filter(User.id == payload.get("uid")).first()
+    if issuer is None or not issuer.is_active or row is None:
+        _log_kyc_access(db, request, actor=issuer, outcome="denied", reason="issuer_or_document_missing", via="signed",
+                        doc_id=payload.get("id"), target_ref=ref)
+        raise HTTPException(status_code=403, detail="Not authorised")
+    if payload.get("tid") != issuer.tenant_id:
+        _log_kyc_access(db, request, actor=issuer, outcome="denied", reason="tenant_changed", via="signed",
+                        doc_id=row.id, target_ref=ref)
+        raise HTTPException(status_code=403, detail="Not authorised")
+    owner = row.user
+    reason = _authorize_kyc_row(db, request, row, owner, issuer, "signed", target_ref=ref)
+    _log_kyc_access(db, request, actor=issuer, outcome="allowed", reason=reason, via="signed", doc_id=row.id,
+                    owner_user_id=row.user_id, owner_tenant_id=getattr(owner, "tenant_id", None), target_ref=ref)
+    return _serve_kyc_row(row, "inline")
 
 
 @router.get("/file/{file_path:path}")
 def view_kyc_file_by_path(
     file_path: str,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user_optional),
 ):
-    """Serve an uploaded KYC file by relative path with inline headers. Authenticated & scoped."""
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Authentication required to view KYC documents")
+    """Serve a stored KYC file by its relative path. Authenticated, tenant/role/ownership checked, KYC tree only.
 
-    clean_path = file_path.lstrip("/").replace("\\", "/")
-    if clean_path.startswith("uploads/"):
-        clean_path = clean_path[len("uploads/"):]
+    The path must resolve (symlinks included) to a file strictly inside `<UPLOAD_DIR>/kyc/` and must belong to
+    a KYC record the caller may read. Nothing is created or generated here.
+    """
+    ref = path_fingerprint(file_path)
+    if current_user is None:
+        _log_kyc_access(db, request, actor=None, outcome="denied", reason="unauthenticated", via="file", target_ref=ref)
+        raise HTTPException(status_code=401, detail="Authentication required", headers={"WWW-Authenticate": "Bearer"})
 
-    # Enforce ownership/role authorization
-    if current_user.role not in ("superadmin", "admin", "operations"):
-        owned_doc = db.query(KYCDocument).filter(
-            KYCDocument.user_id == current_user.id,
-            (KYCDocument.storage_path.like(f"%{clean_path}%")) | (KYCDocument.file_url.like(f"%{clean_path}%"))
-        ).first()
-        if not owned_doc:
-            raise HTTPException(status_code=403, detail="Not authorised to access this KYC document")
-
-    # If S3, redirect to presigned URL
-    if settings.STORAGE_PROVIDER.lower() == "s3":
-        storage = get_storage()
-        if hasattr(storage, "get_presigned_url"):
-            presigned_url = storage.get_presigned_url(
-                clean_path,
-                expires_in=getattr(settings, "AWS_S3_PRESIGNED_EXPIRY_SECONDS", 900),
-                inline=True,
-            )
-            return RedirectResponse(url=presigned_url, status_code=307)
-
-    # Prevent path traversal
-    normalized = os.path.normpath(os.path.join(settings.UPLOAD_DIR, clean_path))
-    if not normalized.startswith(os.path.normpath(settings.UPLOAD_DIR)):
+    rel = file_path
+    for prefix in ("api/uploads/", "uploads/"):  # the stored file_url form, without its leading slash
+        if rel.startswith(prefix):
+            rel = rel[len(prefix):]
+            break
+    try:
+        real = resolve_in_root(settings.UPLOAD_DIR, rel)
+        # KYC tree only: a folder named "kyc" or "kyc_<user id>" directly under the upload root, checked on the
+        # resolved path so a symlink cannot make a non-KYC file look like one (or the reverse).
+        top = os.path.relpath(real, os.path.realpath(settings.UPLOAD_DIR)).split(os.sep)[0]
+        if not is_private_upload_dir(top) or top.lower() == "ocr_temp":
+            raise UnsafePathError("not a KYC path")
+    except UnsafePathError:
+        _log_kyc_access(db, request, actor=current_user, outcome="denied", reason="path_rejected", via="file", target_ref=ref)
         raise HTTPException(status_code=403, detail="Access denied")
 
-    if not os.path.exists(normalized) or not os.path.isfile(normalized):
-        # If it's a kyc file request, generate mock sample PDF on the fly
-        if "kyc" in clean_path.lower() and clean_path.endswith(".pdf"):
-            os.makedirs(os.path.dirname(normalized), exist_ok=True)
-            pdf_bytes = generate_kyc_pdf()
-            with open(normalized, "wb") as f:
-                f.write(pdf_bytes)
-        else:
-            raise HTTPException(status_code=404, detail="File not found")
+    candidates = {real, "/uploads/" + rel, "uploads/" + rel, "/api/uploads/" + rel}
+    row = db.query(KYCDocument).filter(
+        (KYCDocument.storage_path == real) | KYCDocument.file_url.in_(candidates)).first()
+    if row is None:
+        row = db.query(KYCUpdateRequest).filter(
+            (KYCUpdateRequest.storage_path == real) | KYCUpdateRequest.file_url.in_(candidates)).first()
+    if row is None:
+        # Same answer for non-staff whether or not the file exists, so the path cannot be probed.
+        staff = current_user.role in KYC_STAFF_ROLES
+        _log_kyc_access(db, request, actor=current_user, outcome="denied", reason="no_matching_record", via="file", target_ref=ref)
+        raise HTTPException(status_code=404 if staff else 403, detail="File not found" if staff else "Access denied")
 
-    mime = mimetypes.guess_type(normalized)[0] or "application/octet-stream"
-    filename = os.path.basename(normalized)
-
-    return FileResponse(
-        path=normalized,
-        media_type=mime,
-        filename=filename,
-        content_disposition_type="inline",
-        headers={
-            "Access-Control-Allow-Origin": "*",
-            "Cross-Origin-Resource-Policy": "cross-origin",
-            "Content-Security-Policy": "frame-ancestors *",
-        },
-    )
+    reason = _authorize_kyc_row(db, request, row, row.user, current_user, "file", target_ref=ref)
+    if not os.path.isfile(real):
+        _log_kyc_access(db, request, actor=current_user, outcome="denied", reason="file_missing", via="file",
+                        doc_id=row.id, target_ref=ref)
+        raise HTTPException(status_code=404, detail="File not found")
+    _log_kyc_access(db, request, actor=current_user, outcome="allowed", reason=reason, via="file", doc_id=row.id,
+                    owner_user_id=row.user_id, owner_tenant_id=getattr(row.user, "tenant_id", None), target_ref=ref)
+    mime = getattr(row, "mime_type", None) or mimetypes.guess_type(real)[0] or "application/octet-stream"
+    return FileResponse(path=real, media_type=mime, filename=getattr(row, "file_name", None) or os.path.basename(real),
+                        content_disposition_type="inline")

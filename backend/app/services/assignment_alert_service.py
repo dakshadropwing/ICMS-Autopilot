@@ -270,3 +270,20 @@ def queue_assignment_check(db: Session, shipment: Shipment, source: str = "routi
         event.listen(db, "after_commit", _run_queued_checks, once=True)
     if shipment.id not in pending:
         pending.append(shipment.id)
+
+
+def snapshot_assignment(shipment: Shipment) -> dict:
+    return {"hub_id": shipment.hub_id, "assigned_rider_id": shipment.assigned_rider_id}
+
+
+def record_assignment_change(db: Session, shipment: Shipment, before: Optional[dict], source: str, actor=None) -> None:
+    """Audit a change of hub / pickup executive (no-op when nothing changed or `before` is None)."""
+    from app.services import audit_service
+
+    after = snapshot_assignment(shipment)
+    if before is not None and before != after:
+        audit_service.record(
+            db, action="shipment.assignment_changed", actor=actor,
+            entity_type="shipment", entity_id=shipment.id,
+            old_value=before, new_value=after, reason=source,
+        )

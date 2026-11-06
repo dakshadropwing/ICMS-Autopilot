@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_current_user, get_db
 from app.core.config import settings
 from app.core.rbac import user_has_permission
+from app.core import auth_cookies
 from app.core.security import decode_access_token
 from app.core.ws_manager import support_manager
 from app.database import SessionLocal
@@ -527,11 +528,13 @@ def _persist_message(
 # ---------------------------------------------------------------------------
 @router.websocket("/ws/{conversation_id}")
 async def support_ws(websocket: WebSocket, conversation_id: int, token: Optional[str] = Query(default=None)):
-    """Real-time chat socket. Authenticate via ?token=<JWT>.
+    """Real-time chat socket. Browser apps authenticate with their session cookie (?app=<portal|admin>, trusted
+    Origin required); the legacy ?token=<JWT> form works only while AUTH_LEGACY_TOKEN_BODY is on.
 
     Inbound frames: {"type": "message", "body": "...", "attachment_url"?: "..."}
     Outbound frames: {"type": "message", "message": {...}} / {"type": "status", ...}
     """
+    token = auth_cookies.websocket_token(websocket, token)
     if not token:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return

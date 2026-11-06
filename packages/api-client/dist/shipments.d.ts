@@ -33,6 +33,13 @@ export declare const shipmentsApi: {
     lockAddress: (shipmentId: number, data: AddressLockUpdate) => Promise<ShipmentOut>;
     /** Customer: keep an unpaid booking by choosing Cash on Pickup after an online payment failed. */
     switchToCod: (shipmentId: number) => Promise<ShipmentOut>;
+    getVendorOptions: (shipmentId: number) => Promise<any>;
+    confirmVendor: (shipmentId: number, data: {
+        carrier_code: string;
+        service_name: string;
+        reviewed_vendor_cost?: number | null;
+        acknowledge_stale?: boolean;
+    }) => Promise<ShipmentOut>;
     assignCarrier: (shipmentId: number, data: {
         carrier_code: string;
         courier_name?: string;

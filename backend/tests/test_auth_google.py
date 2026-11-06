@@ -75,11 +75,16 @@ def test_google_callback_portal_auto_creates_customer(db, client, monkeypatch):
     with patch("app.api.auth_google._exchange_code", return_value=mock_tokens), \
          patch("app.api.auth_google._get_google_user", return_value=mock_google_user):
 
+        client.cookies.set("uniex_oauth_state", "testnonce", path="/api/auth/google")
         res = client.get(f"/api/auth/google/callback?code=valid-code&state={state}", follow_redirects=False)
 
         assert res.status_code in (302, 307)
         location = res.headers["location"]
-        assert "http://localhost:3000/auth/sso-callback#token=" in location
+        assert location.startswith("http://localhost:3000/auth/sso-callback?provider=google")
+        assert "token" not in location and "#" not in location
+        cookies = res.headers.get_list("set-cookie")
+        assert any(c.startswith("uniex_portal_at=") and "HttpOnly" in c for c in cookies)
+        assert any(c.startswith("uniex_portal_rt=") and "Path=/api/auth" in c for c in cookies)
 
         # Verify user in database
         user = db.query(User).filter(User.email == "newcustomer@gmail.com").first()
@@ -122,11 +127,13 @@ def test_google_callback_admin_existing_staff(db, client, monkeypatch):
     with patch("app.api.auth_google._exchange_code", return_value=mock_tokens), \
          patch("app.api.auth_google._get_google_user", return_value=mock_google_user):
 
+        client.cookies.set("uniex_oauth_state", "testnonce", path="/api/auth/google")
         res = client.get(f"/api/auth/google/callback?code=valid-code&state={state}", follow_redirects=False)
 
         assert res.status_code in (302, 307)
         location = res.headers["location"]
-        assert "http://localhost:3001/auth/sso-callback#token=" in location
+        assert location.startswith("http://localhost:3001/auth/sso-callback?provider=google")
+        assert "token" not in location and "#" not in location
 
 
 def test_google_callback_admin_rejects_non_staff(db, client, monkeypatch):
@@ -162,6 +169,7 @@ def test_google_callback_admin_rejects_non_staff(db, client, monkeypatch):
     with patch("app.api.auth_google._exchange_code", return_value=mock_tokens), \
          patch("app.api.auth_google._get_google_user", return_value=mock_google_user):
 
+        client.cookies.set("uniex_oauth_state", "testnonce", path="/api/auth/google")
         res = client.get(f"/api/auth/google/callback?code=valid-code&state={state}", follow_redirects=False)
 
         assert res.status_code in (302, 307)
@@ -203,11 +211,13 @@ def test_google_callback_superadmin_strict_role(db, client, monkeypatch):
     with patch("app.api.auth_google._exchange_code", return_value=mock_tokens), \
          patch("app.api.auth_google._get_google_user", return_value=mock_google_user):
 
+        client.cookies.set("uniex_oauth_state", "testnonce", path="/api/auth/google")
         res = client.get(f"/api/auth/google/callback?code=valid-code&state={state}", follow_redirects=False)
 
         assert res.status_code in (302, 307)
         location = res.headers["location"]
-        assert "http://localhost:3002/auth/sso-callback#token=" in location
+        assert location.startswith("http://localhost:3002/auth/sso-callback?provider=google")
+        assert "token" not in location and "#" not in location
 
 
 def test_google_verify_id_token_endpoint(db, client, monkeypatch):

@@ -17,6 +17,20 @@ Work through sections in order. Do not proceed past a BLOCKER item.
 
 ---
 
+## Database Migrations (When the Release Contains Alembic Changes)
+
+Rule: schema changes follow expand -> migrate/backfill -> contract whenever old and new application versions can run together. See `docs/DATABASE_MIGRATIONS.md`.
+
+- [ ] Every migration PR in this release has its PR "Database migration checklist" fully ticked and the "Migration review" check green
+- [ ] The release contains only expand-phase changes, OR the contract change is the later, separate release (old versions retired, backfill validated)
+- [ ] No new column is required by the application code in the same release that creates it
+- [ ] Backup taken and verified before deploy (`scripts/backup.sh`)
+- [ ] After deploy: `alembic current` shows the expected head on the core database, and the superadmin migration actually applied (its failure is ignored by the deploy workflow)
+- [ ] Backfill job (if any) finished and its validation queries are recorded in the PR
+- [ ] Rollback plan is "roll the application back, keep the additive schema"; do not run `alembic downgrade` on production without review
+
+---
+
 ## Environment Validation (Before ENV=production Change)
 
 - [ ] JWT_SECRET length >= 32 chars — **PASSES** (len=64)

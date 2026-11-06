@@ -1,7 +1,7 @@
 /**
  * Tenant / Customer Live Support API
  */
-import { request, getApiBaseUrl } from './core';
+import { request, getApiBaseUrl, getAppId } from './core';
 export const tenantLiveSupportApi = {
     listConversations: (status) => request(`/api/support/live/conversations${status ? `?status=${status}` : ''}`),
     inbox: () => request('/api/support/live/inbox'),
@@ -24,17 +24,12 @@ export const tenantLiveSupportApi = {
     }),
 };
 /**
- * Build the WebSocket URL for a live-support conversation room (Tenant/Customer),
- * carrying the caller's JWT as a query param.
+ * Build the WebSocket URL for a live-support conversation room (Tenant/Customer). The session travels in the
+ * httpOnly cookie the browser attaches to the handshake; the URL carries only the app id, never a token.
  */
 export function tenantSupportWsUrl(conversationId) {
     const httpBase = getApiBaseUrl();
     const wsBase = httpBase.replace(/^http/i, 'ws');
-    let token = '';
-    if (typeof window !== 'undefined') {
-        // Both admin and customer portal use icms_token for auth
-        token = localStorage.getItem('icms_token') || '';
-    }
-    return `${wsBase}/api/support/live/ws/${conversationId}?token=${encodeURIComponent(token)}`;
+    return `${wsBase}/api/support/live/ws/${conversationId}?app=${encodeURIComponent(getAppId() || '')}`;
 }
 //# sourceMappingURL=live-support.js.map

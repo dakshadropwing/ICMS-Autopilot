@@ -23,7 +23,7 @@ from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 
 
-def _create_test_shipment(db, user_id, tenant_id=1, status="weight_verified", boxes=None):
+def _create_test_shipment(db, user_id, tenant_id=1, status="weight_verified", boxes=None, hub_id=None):
     """Helper to seed a test shipment in the database."""
     boxes_data = boxes or [
         {"length": 25.0, "width": 20.0, "height": 15.0, "actual_weight": 2.5}
@@ -33,6 +33,7 @@ def _create_test_shipment(db, user_id, tenant_id=1, status="weight_verified", bo
         awb_number=f"UNX-AWB-{datetime.datetime.utcnow().strftime('%f')}",
         customer_id=user_id,
         tenant_id=tenant_id,
+        hub_id=hub_id,
         sender_name="NAMMA COURIER",
         sender_phone="+919840012345",
         sender_address="12 Anna Salai, T Nagar",
@@ -66,14 +67,15 @@ def _create_test_shipment(db, user_id, tenant_id=1, status="weight_verified", bo
     return shp
 
 
-def test_vendor_booking_and_manifest_e2e_flow(client, make_user, db):
+def test_vendor_booking_and_manifest_e2e_flow(client, make_user, db, make_hub):
     """Full lifecycle: Create shipment -> Allocate vendor -> 3PL Live API book -> Store AWB -> Manifest -> Dispatch."""
     admin = make_user(role="admin")
     headers = admin["headers"]
     user_id = admin["user_id"]
 
     # Step 1: Create shipment at weight_verified status
-    shipment = _create_test_shipment(db, user_id=user_id)
+    hub = make_hub()
+    shipment = _create_test_shipment(db, user_id=user_id, hub_id=hub.id)
     shipment_id = shipment.id
     assert shipment.carrier_awb is None
     assert shipment.status == "weight_verified"
@@ -141,7 +143,7 @@ def test_vendor_booking_and_manifest_e2e_flow(client, make_user, db):
 
     # Step 5: Verify Manifest Candidate Listing
     manifest_list_resp = client.get(
-        "/api/manifest/shipments?carrier_code=atlantic",
+        f"/api/manifest/shipments?carrier_code=atlantic&hub_id={hub.id}",
         headers=headers,
     )
     assert manifest_list_resp.status_code == 200, manifest_list_resp.text
@@ -159,6 +161,7 @@ def test_vendor_booking_and_manifest_e2e_flow(client, make_user, db):
         json={
             "shipment_ids": [shipment_id],
             "carrier_code": "ATLANTIC",
+            "hub_id": hub.id,
             "manifest_no": "MAN-ATL-20261010-001",
         },
         headers=headers,
@@ -195,6 +198,7 @@ def test_vendor_booking_and_manifest_e2e_flow(client, make_user, db):
         json={
             "shipment_ids": [shipment_id],
             "carrier_code": "Atlantic Courier International",
+            "hub_id": hub.id,
             "manifest_no": "MAN-ATL-20261010-001",
             "remarks": "Handed over to Atlantic airport van",
         },

@@ -353,7 +353,6 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
 
   const handleDownloadDoc = async (type: 'awb' | 'proforma' | 'kyc' | 'all' | 'label' | 'merged') => {
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
       let endpoint = `/api/shipments/${shipmentId}/${type}`;
       let filename = `${type.toUpperCase()}_${shipment?.awb_number || shipment?.booking_number || shipmentId}.pdf`;
 
@@ -372,7 +371,6 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
       }
 
       const res = await fetch(`${getApiBaseUrl()}${endpoint}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) throw new Error(`Could not generate ${type.toUpperCase()}`);
       const blob = await res.blob();

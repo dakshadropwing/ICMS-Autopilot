@@ -10,8 +10,8 @@
     "src"
   ],
   "scripts": {
-    "build": "node init && tsc",
-    "dev": "node init && tsc --watch"
+    "build": "tsc",
+    "dev": "tsc --watch"
   },
   "devDependencies": {
     "typescript": "^5"

@@ -12,14 +12,20 @@ Usage in endpoint:
         ...
 
 The limiter instance is created here and shared across all routers.
-`rate_limit_handler` is registered in main.py via:
-    app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
+`rate_limit_handler` (per-IP) and `tenant_rate_limit_handler` (per-tenant, app/core/tenant_rate_limit.py) are
+registered in main.py; both answer 429 with the same JSON body and a Retry-After header.
+Counters live in Redis when REDIS_URL is set (shared by all workers), otherwise in process memory.
 """
+import math
+import time
+
 from starlette.requests import Request
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from starlette.responses import JSONResponse
+from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 
 from app.core.config import settings
+from app.core.tenant_rate_limit import RateLimitExceededError
 
 
 def _get_real_client_ip(request: Request) -> str:
@@ -42,13 +48,52 @@ def _get_real_client_ip(request: Request) -> str:
     return request.client.host if request.client else "127.0.0.1"
 
 
-limiter = Limiter(
-    key_func=_get_real_client_ip,
-    default_limits=[settings.API_RATE_LIMIT],
-    enabled=settings.RATE_LIMITS_ENABLED,
-)
+def _make_limiter() -> Limiter:
+    kwargs = dict(
+        key_func=_get_real_client_ip,
+        default_limits=[settings.API_RATE_LIMIT],
+        enabled=settings.RATE_LIMITS_ENABLED,
+    )
+    if settings.REDIS_URL:
+        # Shared with every worker/instance. If Redis fails at run time slowapi falls back to per-process memory
+        # counters (still limiting) instead of disabling the limit.
+        try:
+            return Limiter(**kwargs, storage_uri=settings.REDIS_URL, in_memory_fallback_enabled=True)
+        except Exception:
+            pass
+    return Limiter(**kwargs)
 
-# Re-export the standard handler so main.py only needs one import
-rate_limit_handler = _rate_limit_exceeded_handler
 
-__all__ = ["limiter", "rate_limit_handler", "RateLimitExceeded"]
+limiter = _make_limiter()
+
+
+def rate_limit_response(scope: str, retry_after: int) -> JSONResponse:
+    """The one 429 shape used for per-IP and per-tenant limits."""
+    retry_after = max(1, int(retry_after))
+    return JSONResponse(
+        status_code=429,
+        content={
+            "detail": f"Too many requests. Please retry in {retry_after} seconds.",
+            "rate_limited": True,
+            "scope": scope,
+            "retry_after_seconds": retry_after,
+        },
+        headers={"Retry-After": str(retry_after)},
+    )
+
+
+def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    """429 for the per-IP (slowapi) limits, with an accurate Retry-After."""
+    try:
+        reset_time = limiter.limiter.get_window_stats(*request.state.view_rate_limit).reset_time
+        retry_after = math.ceil(reset_time - time.time())
+    except Exception:
+        retry_after = exc.limit.limit.get_expiry() if getattr(exc, "limit", None) else 60
+    return rate_limit_response("ip", retry_after)
+
+
+def tenant_rate_limit_handler(request: Request, exc: RateLimitExceededError) -> JSONResponse:
+    return rate_limit_response(exc.scope, exc.retry_after)
+
+
+__all__ = ["limiter", "rate_limit_handler", "tenant_rate_limit_handler", "RateLimitExceeded", "RateLimitExceededError"]

@@ -9,6 +9,7 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
+from app.core import request_context
 from app.models.audit_log import AuditLog
 
 logger = logging.getLogger("icms.audit.trail")
@@ -35,14 +36,21 @@ def record(
     approved_by_id: Optional[int] = None,
     ip_address: Optional[str] = None,
     commit: bool = False,
+    tenant_id: Optional[int] = None,
 ) -> None:
     """Append an audit entry.
 
     By default the row is added to the caller's session but not committed, so
     it lands atomically with the change it describes.
+
+    `tenant_id` is the explicit tenant when the caller knows it; otherwise the actor's own tenant,
+    otherwise the request's server-resolved tenant. It is never taken from client input.
     """
     try:
+        if tenant_id is None:
+            tenant_id = getattr(actor, "tenant_id", None) or request_context.current_tenant_id()
         entry = AuditLog(
+            tenant_id=tenant_id,
             actor_id=getattr(actor, "id", None),
             actor_email=getattr(actor, "email", None),
             actor_role=getattr(actor, "role", None),

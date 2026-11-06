@@ -19,6 +19,7 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_claims, get_db
+from app.core import auth_cookies
 from app.core.security import decode_access_token
 from app.core.ws_manager import support_manager
 from app.database import SessionLocal
@@ -260,6 +261,7 @@ async def update_status(
 # ---------------------------------------------------------------------------
 @router.websocket("/ws/{conversation_id}")
 async def support_ws(websocket: WebSocket, conversation_id: int, token: Optional[str] = Query(default=None)):
+    token = auth_cookies.websocket_token(websocket, token)
     if not token:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return

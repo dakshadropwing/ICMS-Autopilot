@@ -3,10 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node init && next dev -p 3000",
-    "build": "node init && next build",
-    "start": "node init && next start -p 3000",
-    "lint": "eslint"
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "lint": "eslint",
+    "test": "node tests/postal-status.test.cjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

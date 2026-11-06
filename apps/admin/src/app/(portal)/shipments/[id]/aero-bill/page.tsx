@@ -73,9 +73,7 @@ export default function AeroBillPage() {
 
   const handleDownloadPdf = async () => {
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
       const res = await fetch(`${getApiBaseUrl()}/api/shipments/${shipmentId}/awb`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) throw new Error('Could not download official AWB PDF');
       const blob = await res.blob();
@@ -102,9 +100,7 @@ export default function AeroBillPage() {
 
   const handleDownloadLabel = async () => {
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
       const res = await fetch(`${getApiBaseUrl()}/api/shipments/${shipmentId}/label`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) throw new Error('Could not download 4x6 Thermal Label PDF');
       const blob = await res.blob();

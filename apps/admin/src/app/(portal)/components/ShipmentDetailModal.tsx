@@ -11,13 +11,13 @@ import {
   adminInvoiceApi,
   carrierApi,
   shipmentsApi,
-  deliveryPartnersApi,
   AdminInvoice,
   AdminInvoiceUpdatePayload,
   InvoiceItem,
   getApiBaseUrl
 } from '@/lib/api';
 import { formatDateTime } from '@uniex/api-client';
+import VendorComparisonPanel from './VendorComparisonPanel';
 import {
   X,
   Package,
@@ -166,13 +166,11 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   const [currentShipment, setCurrentShipment] = useState<any>(initialShipment);
   const shipment = currentShipment || initialShipment || {};
   const [activeTab, setActiveTab] = useState<'overview' | 'package' | 'financials' | 'tracking' | 'proforma'>('overview');
-  const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
 
   const fetchData = async () => {
-    if (!token || !shipment?.id) return;
+    if (!shipment?.id) return;
     try {
       const res = await fetch(`${getApiBaseUrl()}/api/admin/shipments/${shipment.id}`, {
-        headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         const data = await res.json();
@@ -280,11 +278,10 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
 
   const handleUpdateTracking = async (e: React.FormEvent, eventId: number) => {
     e.preventDefault();
-    if (!token) return;
     try {
       const res = await fetch(`${getApiBaseUrl()}/api/admin/shipments/${shipment.id}/tracking/${eventId}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           status: editTrackForm.status || undefined,
           location: editTrackForm.location || undefined,
@@ -301,13 +298,11 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   };
 
   const handleDeleteTracking = async (eventId: number) => {
-    if (!token) return;
     if (!confirm('Are you sure you want to delete this milestone?')) return;
     setIsDeletingTracking(eventId);
     try {
       const res = await fetch(`${getApiBaseUrl()}/api/admin/shipments/${shipment.id}/tracking/${eventId}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) throw new Error('Failed to delete tracking event');
       fetchData();
@@ -374,37 +369,9 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   const [carrierActionMsg, setCarrierActionMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // 3PL Routing & Assignment Policy State
-  const [assigningCarrier, setAssigningCarrier] = useState(false);
-  const [carrierOverrideCode, setCarrierOverrideCode] = useState(shipment?.carrier_code || shipment?.recommended_carrier_code || 'DHL');
-  const [carrierPartners, setCarrierPartners] = useState<any[]>([]);
-  const [carrierAssignMsg, setCarrierAssignMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-
-  useEffect(() => {
-    deliveryPartnersApi.list().then(setCarrierPartners).catch(() => {});
-  }, []);
-
-  const handleAssignCarrier = async (carrierCodeToAssign: string) => {
-    if (!carrierCodeToAssign || !shipment?.id) return;
-    setAssigningCarrier(true);
-    setCarrierAssignMsg(null);
-    try {
-      const updated = await shipmentsApi.assignCarrier(shipment.id, {
-        carrier_code: carrierCodeToAssign,
-      });
-      setCarrierAssignMsg({
-        type: 'success',
-        text: `Successfully assigned carrier to ${updated.courier_name || carrierCodeToAssign}.`,
-      });
-      onRefresh();
-    } catch (err: any) {
-      setCarrierAssignMsg({
-        type: 'error',
-        text: err?.message || 'Failed to assign carrier.',
-      });
-    } finally {
-      setAssigningCarrier(false);
-    }
-  };
+  // No default vendor: the admin compares eligible vendors and explicitly confirms one.
+  const [showVendorCompare, setShowVendorCompare] = useState(false);
+  const vendorUnassigned = !shipment?.carrier_code;
 
   // ── Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
   const activeShipment = currentShipment || shipment || {};
@@ -1150,13 +1117,12 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   };
 
   const handleCloneShipment = async () => {
-    if (!token || !shipment?.id) return;
+    if (!shipment?.id) return;
     setCloning(true);
     setCloneMsg(null);
     try {
       const res = await fetch(`${getApiBaseUrl()}/api/shipments/${shipment.id}/clone`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
       });
       let data: any = {};
       try { data = await res.json(); } catch {}
@@ -1173,12 +1139,11 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
   };
 
   const handleSendEmailReminder = async () => {
-    if (!token || !shipment?.id) return;
+    if (!shipment?.id) return;
     setSendingEmailReminder(true);
     try {
       const res = await fetch(`${getApiBaseUrl()}/api/admin/shipments/${shipment.id}/payment-reminder`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
       });
       let data: any = {};
       try { data = await res.json(); } catch {}
@@ -1522,7 +1487,9 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                             ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-700'
                             : 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-300 dark:border-blue-700'
                         }`}>
-                          {shipment.carrier_assignment_status === 'pending_admin_approval'
+                          {vendorUnassigned
+                            ? 'No Vendor Assigned'
+                            : shipment.carrier_assignment_status === 'pending_admin_approval'
                             ? 'Pending Admin Approval'
                             : shipment.carrier_assignment_status === 'auto_assigned'
                             ? 'Auto-Assigned'
@@ -1533,9 +1500,13 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                         <span className="text-sm font-black text-[var(--text-primary)]">
                           {shipment.service_tier ? `${shipment.service_tier} Tier` : (shipment.service_name || 'Standard Tier')}
                         </span>
-                        {shipment.carrier_code && (
+                        {shipment.carrier_code ? (
                           <span className="text-xs font-bold text-[var(--brand-primary)] bg-[var(--brand-primary)]/10 px-2 py-0.5 rounded-md">
                             Active 3PL: {shipment.courier_name} ({shipment.carrier_code})
+                          </span>
+                        ) : (
+                          <span data-testid="no-vendor-assigned" className="text-xs font-bold text-amber-800 dark:text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-md">
+                            No vendor assigned yet
                           </span>
                         )}
                       </div>
@@ -1547,7 +1518,7 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                     <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl px-3 py-2 text-xs flex items-center gap-2.5">
                       <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                       <div>
-                        <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider block">Recommended Least-Cost 3PL</span>
+                        <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider block">Suggested Least-Cost 3PL (not assigned)</span>
                         <span className="font-extrabold text-emerald-900 dark:text-emerald-100">
                           {shipment.recommended_courier_name || shipment.recommended_carrier_code} ({shipment.recommended_carrier_code})
                         </span>
@@ -1556,73 +1527,25 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                   )}
                 </div>
 
-                {carrierAssignMsg && (
-                  <div className={`p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
-                    carrierAssignMsg.type === 'success'
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                      : 'bg-rose-50 text-rose-800 border-rose-200'
-                  }`}>
-                    {carrierAssignMsg.type === 'success' ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />}
-                    <span>{carrierAssignMsg.text}</span>
-                    <button onClick={() => setCarrierAssignMsg(null)} className="ml-auto text-current opacity-60 hover:opacity-100">×</button>
-                  </div>
-                )}
-
                 {/* Actions Row */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                   <div className="text-xs text-[var(--text-secondary)]">
-                    {shipment.carrier_assignment_status === 'pending_admin_approval'
-                      ? 'System calculated this vendor as the lowest cost for the customer SLA. Approve recommendation or override below:'
-                      : 'You can re-assign or override the 3PL linehaul vendor at any time before handover:'}
+                    {vendorUnassigned
+                      ? 'No vendor has been assigned. Vendors are never chosen automatically: compare the eligible vendors and confirm one.'
+                      : 'You can compare and re-assign the 3PL linehaul vendor at any time before handover:'}
                   </div>
-
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    {/* 1-Click Approve Recommended Button */}
-                    {shipment.recommended_carrier_code && shipment.carrier_code !== shipment.recommended_carrier_code && (
-                      <button
-                        onClick={() => handleAssignCarrier(shipment.recommended_carrier_code)}
-                        disabled={assigningCarrier}
-                        className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 shadow-xs flex items-center gap-1.5 cursor-pointer transition-all"
-                      >
-                        {assigningCarrier ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} strokeWidth={3} />}
-                        <span>Approve {shipment.recommended_carrier_code}</span>
-                      </button>
-                    )}
-
-                    {/* Manual Override Select */}
-                    <div className="flex items-center gap-1.5">
-                      <select
-                        value={carrierOverrideCode}
-                        onChange={(e) => setCarrierOverrideCode(e.target.value)}
-                        className="px-2.5 py-1.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] text-xs font-semibold text-[var(--text-primary)] outline-none cursor-pointer"
-                      >
-                        {carrierPartners.length > 0 ? (
-                          carrierPartners.map((p) => (
-                            <option key={p.code} value={p.code}>
-                              {p.name} ({p.code})
-                            </option>
-                          ))
-                        ) : (
-                          <>
-                            <option value="DHL">DHL Express (DHL)</option>
-                            <option value="FEDEX">FedEx (FEDEX)</option>
-                            <option value="ATLANTIC">Atlantic (ATLANTIC)</option>
-                            <option value="UPS">UPS (UPS)</option>
-                            <option value="ARAMEX">Aramex (ARAMEX)</option>
-                          </>
-                        )}
-                      </select>
-                      <button
-                        onClick={() => handleAssignCarrier(carrierOverrideCode)}
-                        disabled={assigningCarrier || carrierOverrideCode === shipment.carrier_code}
-                        className="px-3 py-1.5 rounded-xl text-xs font-bold text-[var(--text-primary)] bg-[var(--bg-surface-hover)] hover:bg-[var(--border-soft)] border border-[var(--border-soft)] disabled:opacity-40 cursor-pointer transition-all flex items-center gap-1"
-                      >
-                        {assigningCarrier ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
-                        <span>Assign</span>
-                      </button>
-                    </div>
-                  </div>
+                  <button
+                    data-testid="vendor-compare-toggle"
+                    onClick={() => setShowVendorCompare((v) => !v)}
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-[var(--text-primary)] bg-[var(--bg-surface-hover)] hover:bg-[var(--border-soft)] border border-[var(--border-soft)] cursor-pointer transition-all"
+                  >
+                    {showVendorCompare ? 'Hide comparison' : vendorUnassigned ? 'Compare & assign vendor' : 'Compare vendors'}
+                  </button>
                 </div>
+
+                {showVendorCompare && shipment?.id && (
+                  <VendorComparisonPanel shipmentId={shipment.id} onAssigned={onRefresh} />
+                )}
               </div>
 
               {/* Sender and Receiver Grid */}

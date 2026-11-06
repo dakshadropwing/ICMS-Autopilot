@@ -8,13 +8,14 @@
     env_file:
       - ./backend/.env
     environment:
-      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the deployment environment}
+      DATABASE_URL: postgresql://uniex:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (set it in the deployment environment or secret manager; no default is provided)}@postgres:5432/uniex
       REDIS_URL: redis://redis:6379/0
       ENV: production
       ALLOW_SQLITE_FALLBACK: "false"
+      # Each Celery child holds its own DB pool: 2 children x 15 connections (see docs/operations/DATABASE_AND_RATE_LIMITS.md).
     depends_on:
       redis:
         condition: service_healthy
       postgres:
         condition: service_healthy
-    command: ["celery", "-A", "app.core.celery_app", "worker", "--loglevel=info"]
+    command: ["celery", "-A", "app.core.celery_app", "worker", "--loglevel=info", "--concurrency=2"]

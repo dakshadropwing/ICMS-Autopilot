@@ -10,6 +10,16 @@ survives restarts and stays consistent across multiple worker processes --
 a plain in-process dict would reset on restart and diverge between workers.
 A short-TTL cache avoids a DB round trip on every single request (the
 common case is maintenance mode disabled).
+
+Precedence (highest first):
+  0. Allow-listed IPs (`maintenance_state.bypass_ips`) keep working under 1 and 2.
+  1. Global override: the manual flag (`maintenance_state.enabled`) or the planned window
+     (`scheduled_start` <= now < `scheduled_end`). Every tenant gets 503 with the global message.
+  2. Tenant maintenance (`tenant_maintenance_state`): only requests that resolve to that tenant (existing
+     request-domain resolution) get 503. It applies while `enabled` and `expires_at` is empty or in
+     the future. Expiry is checked per request, so an expired row stops applying on its own even
+     if nothing has cleaned it up.
+  3. Otherwise the request proceeds. Exempt paths and superadmin tokens bypass 1 and 2.
 """
 
 import datetime
@@ -22,6 +32,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from jose import jwt
 
+from app.core import auth_cookies
 from app.core.config import settings
 from app.core.cache import TTLCache
 
@@ -32,10 +43,26 @@ _CACHE_KEY = "maintenance_state"
 # 5s TTL: bounds how stale a worker's view of the flag can be after another
 # worker/instance toggles it, without hitting the DB on every request.
 _state_cache = TTLCache(default_ttl_seconds=5)
+_TENANT_CACHE_KEY = "tenant_maintenance_rows"
+_DEFAULT_RETRY_AFTER = 300
+_last_good_state: Optional[dict] = None
 
 
 def _iso(dt: Optional[datetime.datetime]) -> Optional[str]:
     return (dt.replace(microsecond=0).isoformat() + "Z") if dt else None
+
+
+def _iso_utc(value: Optional[datetime.datetime]) -> Optional[str]:
+    return value.isoformat() + "Z" if value else None
+
+
+def _parse_iso(value: Optional[str]) -> Optional[datetime.datetime]:
+    if not value:
+        return None
+    try:
+        return datetime.datetime.fromisoformat(str(value).rstrip("Z"))
+    except ValueError:
+        return None
 
 
 def _load_ips(raw: Optional[str]) -> List[str]:
@@ -137,6 +164,7 @@ def get_request_maintenance_state(request: Request) -> dict:
 
 
 def _get_raw_state(use_cache: bool = True) -> dict:
+    global _last_good_state
     if use_cache:
         cached = _state_cache.get(_CACHE_KEY)
         if cached is not None:
@@ -145,8 +173,9 @@ def _get_raw_state(use_cache: bool = True) -> dict:
     from app.database import SessionLocal
     from app.models.maintenance_state import MaintenanceState
 
-    db = SessionLocal()
+    db = None
     try:
+        db = SessionLocal()
         row = db.query(MaintenanceState).filter(MaintenanceState.id == 1).first()
         if row is None:
             row = MaintenanceState(id=1, enabled=False, message=_DEFAULT_MESSAGE)
@@ -154,10 +183,23 @@ def _get_raw_state(use_cache: bool = True) -> dict:
             db.commit()
             db.refresh(row)
         state = _row_to_dict(row)
+        _last_good_state = state
         _state_cache.set(_CACHE_KEY, state)
         return state
+    except Exception:
+        # The database is unreachable or the table is missing. This runs for EVERY request (health checks included), so
+        # it must not turn a database outage into a 500 on every route: keep serving with the last known state
+        # (or "not in maintenance") and retry after the cache TTL instead of on every request.
+        logger.warning("maintenance state unreadable; using the last known state", exc_info=False)
+        fallback = _last_good_state or {
+            "enabled": False, "message": _DEFAULT_MESSAGE, "updated_at": None, "updated_by": None,
+            "scheduled_start": None, "scheduled_end": None, "schedule_note": "", "bypass_ips": [],
+        }
+        _state_cache.set(_CACHE_KEY, fallback)
+        return fallback
     finally:
-        db.close()
+        if db is not None:
+            db.close()
 
 
 def set_maintenance_state(enabled: bool, message: Optional[str] = None, updated_by: Optional[str] = None) -> dict:
@@ -222,6 +264,123 @@ def set_maintenance_schedule(start: Optional[datetime.datetime], end: Optional[d
 
 def set_maintenance_bypass(ips: List[str], updated_by: Optional[str] = None) -> dict:
     return _update_row(bypass_ips=json.dumps(ips), updated_by=updated_by)
+
+
+# ---------------------------------------------------------------------------
+# Per-tenant maintenance (table `tenant_maintenance_state`)
+# ---------------------------------------------------------------------------
+
+def _tenant_row_to_dict(row) -> dict:
+    return {
+        "tenant_id": row.tenant_id,
+        "enabled": bool(row.enabled),
+        "message": row.message or _DEFAULT_MESSAGE,
+        "expires_at": row.expires_at,  # naive UTC datetime or None
+        "updated_at": _iso_utc(row.updated_at),
+        "updated_by": row.updated_by,
+    }
+
+
+def _tenant_row_active(row: dict, now: Optional[datetime.datetime] = None) -> bool:
+    if not row["enabled"]:
+        return False
+    expires_at = row["expires_at"]
+    return expires_at is None or expires_at > (now or datetime.datetime.utcnow())
+
+
+def _public_tenant_state(row: dict, now: Optional[datetime.datetime] = None) -> dict:
+    return {
+        **row,
+        "expires_at": _iso_utc(row["expires_at"]),
+        "active": _tenant_row_active(row, now),
+    }
+
+
+def _load_tenant_rows(use_cache: bool = True) -> dict:
+    """{tenant_id: row dict} for every enabled tenant row (expired or not)."""
+    if use_cache:
+        cached = _state_cache.get(_TENANT_CACHE_KEY)
+        if cached is not None:
+            return cached
+
+    from app.database import SessionLocal
+    from app.models.maintenance_state import TenantMaintenanceState
+
+    db = SessionLocal()
+    try:
+        rows = db.query(TenantMaintenanceState).filter(TenantMaintenanceState.enabled.is_(True)).all()
+        result = {r.tenant_id: _tenant_row_to_dict(r) for r in rows}
+    except Exception:
+        # Expand-first compatibility: the table may not exist yet (new code started before the migration
+        # ran, or rolled back). Treat that as "no tenant in maintenance"; never fail the request.
+        logger.warning("maintenance: tenant_maintenance_state unreadable, treating as empty", exc_info=True)
+        result = {}
+    finally:
+        db.close()
+    _state_cache.set(_TENANT_CACHE_KEY, result)
+    return result
+
+
+def get_tenant_maintenance(tenant_id: int) -> dict:
+    """Current setting for one tenant (read straight from the DB, includes `active`)."""
+    from app.database import SessionLocal
+    from app.models.maintenance_state import TenantMaintenanceState
+
+    db = SessionLocal()
+    try:
+        row = db.query(TenantMaintenanceState).filter(TenantMaintenanceState.tenant_id == tenant_id).first()
+        if row is None:
+            return {"tenant_id": tenant_id, "enabled": False, "message": _DEFAULT_MESSAGE,
+                    "expires_at": None, "updated_at": None, "updated_by": None, "active": False}
+        return _public_tenant_state(_tenant_row_to_dict(row))
+    finally:
+        db.close()
+
+
+def set_tenant_maintenance(
+    tenant_id: int,
+    enabled: bool,
+    message: Optional[str] = None,
+    expires_at: Optional[datetime.datetime] = None,
+    updated_by: Optional[str] = None,
+) -> dict:
+    """Create/update one tenant's maintenance window. `expires_at` is naive UTC; disabling clears it."""
+    from app.database import SessionLocal
+    from app.models.maintenance_state import TenantMaintenanceState
+
+    db = SessionLocal()
+    try:
+        row = db.query(TenantMaintenanceState).filter(TenantMaintenanceState.tenant_id == tenant_id).first()
+        if row is None:
+            row = TenantMaintenanceState(tenant_id=tenant_id)
+            db.add(row)
+        row.enabled = bool(enabled)
+        if message:
+            row.message = str(message)
+        row.expires_at = expires_at if enabled else None
+        row.updated_at = datetime.datetime.utcnow()
+        row.updated_by = updated_by
+        db.commit()
+        db.refresh(row)
+        state = _public_tenant_state(_tenant_row_to_dict(row))
+        _state_cache.delete(_TENANT_CACHE_KEY)
+        logger.warning("TENANT_MAINTENANCE_CHANGED tenant_id=%s enabled=%s expires_at=%s updated_by=%s",
+                       tenant_id, state["enabled"], state["expires_at"], updated_by)
+        return state
+    finally:
+        db.close()
+
+
+def list_tenant_maintenance() -> list:
+    from app.database import SessionLocal
+    from app.models.maintenance_state import TenantMaintenanceState
+
+    db = SessionLocal()
+    try:
+        rows = db.query(TenantMaintenanceState).order_by(TenantMaintenanceState.tenant_id).all()
+        return [_public_tenant_state(_tenant_row_to_dict(r)) for r in rows]
+    finally:
+        db.close()
 
 
 # Sign-in / session endpoints a Super Admin needs while the platform is in maintenance. They are
@@ -290,6 +449,47 @@ def _is_superadmin_auth_request(path: str, body: dict) -> bool:
     return False
 
 
+def _resolve_request_tenant(request: Request) -> Optional[int]:
+    """Existing request-domain resolution (X-Tenant-ID / slug / Origin / Host)."""
+    from app.core.deps import resolve_tenant_from_request
+    from app.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        return resolve_tenant_from_request(request, db)
+    except Exception:
+        logger.exception("maintenance: tenant resolution failed")
+        return None
+    finally:
+        db.close()
+
+
+def maintenance_response(request: Request, message: str, scope: str,
+                         expires_at: Optional[datetime.datetime] = None) -> JSONResponse:
+    """The single 503 shape used for global and tenant maintenance."""
+    retry_after = _DEFAULT_RETRY_AFTER
+    if expires_at is not None:
+        remaining = int((expires_at - datetime.datetime.utcnow()).total_seconds())
+        retry_after = max(1, min(remaining, 86400)) if remaining > 0 else _DEFAULT_RETRY_AFTER
+    headers = {"Retry-After": str(retry_after)}
+    origin = request.headers.get("origin")
+    if origin and origin.rstrip("/").lower() in {o.lower() for o in settings.get_allowed_origins()}:
+        # Credentialed CORS: echo only an explicitly trusted origin, never an arbitrary one.
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Allow-Credentials"] = "true"
+    return JSONResponse(
+        status_code=503,
+        content={
+            "detail": message,
+            "maintenance": True,
+            "scope": scope,
+            "expires_at": _iso_utc(expires_at),
+            "retry_after_seconds": retry_after,
+        },
+        headers=headers,
+    )
+
+
 class MaintenanceMiddleware(BaseHTTPMiddleware):
     """Intercepts traffic when maintenance mode is active."""
 
@@ -315,7 +515,9 @@ class MaintenanceMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next) -> Response:
         state = get_maintenance_state()
-        if not state["active"]:
+        global_on = state["active"]
+        tenant_rows = {} if global_on else _load_tenant_rows()
+        if not global_on and not tenant_rows:
             return await call_next(request)
 
         path = request.url.path
@@ -331,10 +533,9 @@ class MaintenanceMiddleware(BaseHTTPMiddleware):
         if path == "/" or any(path.startswith(prefix) for prefix in self.ALLOWED_PATH_PREFIXES):
             return await call_next(request)
 
-        # 2. Allow requests with Superadmin JWT
-        auth_header = request.headers.get("authorization", "")
-        if auth_header.startswith("Bearer "):
-            token = auth_header[7:].strip()
+        # 2. Allow requests with Superadmin JWT (bearer header or session cookie)
+        token = auth_cookies.request_token(request)
+        if token:
             try:
                 payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
                 if payload.get("role") == "superadmin":
@@ -355,21 +556,16 @@ class MaintenanceMiddleware(BaseHTTPMiddleware):
             if _is_superadmin_auth_request(path, body):
                 return await call_next(request)
 
-        # 4. Intercept with 503 Service Unavailable
-        origin = request.headers.get("origin")
-        headers = {
-            "Retry-After": "300",
-        }
-        if origin:
-            headers["Access-Control-Allow-Origin"] = origin
-            headers["Access-Control-Allow-Credentials"] = "true"
+        # 4. Global override wins over any tenant setting
+        if global_on:
+            return maintenance_response(request, state["message"], scope="global",
+                                        expires_at=_parse_iso(state.get("expires_at")))
 
-        return JSONResponse(
-            status_code=503,
-            content={
-                "detail": state["message"],
-                "maintenance": True,
-                "retry_after_seconds": 300,
-            },
-            headers=headers,
-        )
+        # 5. Tenant maintenance: only the tenant this request resolves to is affected
+        tenant_id = _resolve_request_tenant(request)
+        row = tenant_rows.get(tenant_id) if tenant_id is not None else None
+        if row is not None and _tenant_row_active(row):
+            return maintenance_response(request, row["message"], scope="tenant",
+                                        expires_at=row["expires_at"])
+
+        return await call_next(request)

@@ -5,30 +5,37 @@ Flows supported:
      - GET /api/auth/google/login?tenant_id=<id>&app=<portal|admin|superadmin>[&origin=<app_url>]
        -> Redirects browser to Google's consent screen.
      - GET /api/auth/google/callback?code=...&state=...
-       -> Exchanges code for tokens, resolves/provisions user, redirects to
-          that app's /auth/sso-callback#token=<jwt>&tenant_id=<id>&provider=google
+       -> Checks the signed, expiring state against a browser-bound state cookie, exchanges the code, resolves or
+          provisions the user, sets the app's httpOnly session cookies, and redirects to that app's
+          /auth/sso-callback?provider=google&tenant_id=<id>. No token is ever placed in the URL (query, fragment)
+          or the browser history; the app then calls GET /api/auth/session to pick up the session.
   2. Direct ID Token / Credential verification (GIS / One Tap):
      - POST /api/auth/google/verify
-       -> Takes { credential, app, tenant_id }, verifies with Google, returns TokenResponse.
+       -> Takes { credential, app, tenant_id }, verifies with Google, returns TokenResponse
+          (cookie clients: httpOnly cookies + csrf_token, no tokens in the body).
 
 Account creation policies:
   - portal (customer): self-service — automatically creates/activates customer account.
   - admin: staff only — requires existing staff account matching the Google email with a staff role.
   - superadmin: superadmin only — requires existing account with role="superadmin".
 """
+import base64
 import hashlib
 import hmac
+import json
 import logging
 import secrets
+import time
 import urllib.parse
 from typing import Literal, Optional
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core import auth_cookies
 from app.core.config import settings
 from app.core.deps import get_db
 from app.core.security import create_access_token, get_password_hash
@@ -68,27 +75,17 @@ def _app_base_url(app: str) -> str:
 
 
 def _is_safe_origin(origin: str) -> bool:
+    """The post-login redirect target must be exactly one of the configured trusted origins (no suffix matching)."""
     if not origin:
         return False
     try:
         parsed = urllib.parse.urlparse(origin)
-        host = (parsed.hostname or "").lower()
-        if host in ("localhost", "127.0.0.1") or host.startswith("192.168."):
-            return True
-        if host.endswith(".santhoshv.xyz") or host.endswith(".uniexcourierandcargo.com"):
-            return True
-        allowed = settings.ALLOWED_ORIGINS
-        if isinstance(allowed, list):
-            for a in allowed:
-                try:
-                    ahost = (urllib.parse.urlparse(a).hostname or "").lower()
-                    if ahost and ahost == host:
-                        return True
-                except Exception:
-                    pass
+        normalised = f"{parsed.scheme}://{parsed.netloc}".lower()
+    except ValueError:
         return False
-    except Exception:
+    if not parsed.scheme or not parsed.netloc or origin.rstrip("/").lower() != normalised:
         return False
+    return normalised in {o.lower() for o in settings.get_allowed_origins()}
 
 
 def _resolve_redirect_uri(request: Request, explicit_uri: Optional[str] = None) -> str:
@@ -108,32 +105,55 @@ def _require_google_config():
         )
 
 
-def _make_state(tenant_id: int, app: str, nonce: str, origin: str = "", redirect_uri: str = "") -> str:
-    """Encode tenant_id + app + nonce + origin + redirect_uri, signed with JWT_SECRET."""
-    payload = f"{tenant_id}:{app}:{nonce}:{origin}:{redirect_uri}"
-    sig = hmac.new(settings.JWT_SECRET.encode(), payload.encode(), hashlib.sha256).hexdigest()[:16]
-    raw = f"{payload}:{sig}"
-    return urllib.parse.quote(raw, safe="")
+_STATE_TTL_SECONDS = 600
+_STATE_COOKIE = "uniex_oauth_state"
+_STATE_COOKIE_PATH = "/api/auth/google"
+# Frontend app -> cookie namespace used by app/core/auth_cookies.py
+_COOKIE_APP = {"portal": "portal", "admin": "admin", "superadmin": "super-admin"}
+
+
+def _b64(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _state_mac(body_b64: str) -> str:
+    key = hashlib.sha256(("oauth-state-v1:" + settings.JWT_SECRET).encode("utf-8")).digest()
+    return _b64(hmac.new(key, body_b64.encode("ascii"), hashlib.sha256).digest())
+
+
+def _make_state(tenant_id: int, app: str, nonce: str, origin: str = "", redirect_uri: str = "",
+                now: Optional[float] = None) -> str:
+    """Signed, expiring state carrying tenant, app, nonce, post-login origin and redirect_uri.
+
+    The nonce is also set in a browser-bound cookie at /login and compared at the callback, so a state minted
+    for one browser cannot be replayed into another (login CSRF).
+    """
+    body = {"t": tenant_id, "a": app, "n": nonce, "o": origin, "r": redirect_uri,
+            "e": int((now if now is not None else time.time()) + _STATE_TTL_SECONDS)}
+    body_b64 = _b64(json.dumps(body, separators=(",", ":"), sort_keys=True).encode("utf-8"))
+    return f"{body_b64}.{_state_mac(body_b64)}"
+
+
+def _parse_state_full(state: str, now: Optional[float] = None) -> dict:
+    try:
+        body_b64, mac = urllib.parse.unquote(state).split(".", 1)
+        if not hmac.compare_digest(mac, _state_mac(body_b64)):
+            raise ValueError("signature mismatch")
+        body = json.loads(base64.urlsafe_b64decode(body_b64 + "=" * (-len(body_b64) % 4)))
+        if int(body["e"]) < (now if now is not None else time.time()):
+            raise ValueError("expired")
+        if body["a"] not in _APPS:
+            raise ValueError("unknown app")
+        int(body["t"])
+        return body
+    except (ValueError, KeyError, TypeError, IndexError):
+        raise HTTPException(status_code=400, detail="Invalid OAuth state — possible CSRF attempt.")
 
 
 def _parse_state(state: str) -> tuple[int, str, str, str]:
-    """Verify state integrity and return (tenant_id, app, origin, redirect_uri)."""
-    try:
-        raw = urllib.parse.unquote(state)
-        payload, sig = raw.rsplit(":", 1)
-        expected = hmac.new(settings.JWT_SECRET.encode(), payload.encode(), hashlib.sha256).hexdigest()[:16]
-        if not hmac.compare_digest(sig, expected):
-            raise ValueError("signature mismatch")
-        parts = payload.split(":")
-        tenant_id_str = parts[0]
-        app = parts[1]
-        origin = parts[3] if len(parts) > 3 else ""
-        redirect_uri = parts[4] if len(parts) > 4 else ""
-        if app not in _APPS:
-            raise ValueError("unknown app")
-        return int(tenant_id_str), app, origin, redirect_uri
-    except (ValueError, IndexError):
-        raise HTTPException(status_code=400, detail="Invalid OAuth state — possible CSRF attempt.")
+    """Verify state integrity/expiry and return (tenant_id, app, origin, redirect_uri)."""
+    body = _parse_state_full(state)
+    return int(body["t"]), body["a"], body.get("o", ""), body.get("r", "")
 
 
 def _exchange_code(code: str, redirect_uri: str) -> dict:
@@ -277,7 +297,18 @@ def google_login(
         "access_type": "online",
         "prompt": "select_account",
     })
-    return RedirectResponse(url=f"{_GOOGLE_AUTH_URL}?{params}")
+    redirect = RedirectResponse(url=f"{_GOOGLE_AUTH_URL}?{params}")
+    # Lax is required: the callback is a cross-site top-level GET from accounts.google.com.
+    redirect.set_cookie(_STATE_COOKIE, nonce, max_age=_STATE_TTL_SECONDS, path=_STATE_COOKIE_PATH,
+                        httponly=True, secure=settings.auth_cookie_secure, samesite="lax")
+    return redirect
+
+
+def _error_redirect(url: str) -> RedirectResponse:
+    """Error redirect that also drops the one-time state cookie."""
+    redirect = RedirectResponse(url=url)
+    redirect.delete_cookie(_STATE_COOKIE, path=_STATE_COOKIE_PATH)
+    return redirect
 
 
 @router.get("/callback")
@@ -288,53 +319,69 @@ def google_callback(
     error: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
 ):
-    """Handle Google's redirect, resolve the user, redirect to the initiating app with a JWT."""
+    """Handle Google's redirect: validate state, sign the user in with httpOnly cookies, redirect to the app.
+
+    Checks, in order: signed + unexpired state; the state's nonce equals the browser-bound state cookie set at
+    /login; the post-login origin is an exactly-trusted origin; then the code exchange and account rules. The
+    redirect URL never carries a credential.
+    """
     fallback_url = settings.FRONTEND_URL.rstrip("/")
 
     if not state:
         err_msg = error or "missing_oauth_state"
-        return RedirectResponse(url=f"{fallback_url}/login?error={urllib.parse.quote(err_msg)}")
+        return _error_redirect(f"{fallback_url}/login?error={urllib.parse.quote(err_msg)}")
 
     try:
-        tenant_id, app, origin, stored_redirect_uri = _parse_state(state)
+        parsed = _parse_state_full(state)
     except HTTPException as exc:
-        return RedirectResponse(url=f"{fallback_url}/login?error={urllib.parse.quote(str(exc.detail))}")
+        return _error_redirect(f"{fallback_url}/login?error={urllib.parse.quote(str(exc.detail))}")
+    tenant_id, app = int(parsed["t"]), parsed["a"]
+    origin, stored_redirect_uri = parsed.get("o", ""), parsed.get("r", "")
 
     app_url = origin if (origin and _is_safe_origin(origin)) else _app_base_url(app)
 
+    cookie_nonce = request.cookies.get(_STATE_COOKIE) or ""
+    if not cookie_nonce or not hmac.compare_digest(cookie_nonce, str(parsed.get("n", ""))):
+        logger.warning("Google callback rejected: state cookie missing or mismatched")
+        return _error_redirect(f"{app_url}/login?error=invalid_oauth_state")
+
     if error:
-        return RedirectResponse(url=f"{app_url}/login?error={urllib.parse.quote(error)}")
+        return _error_redirect(f"{app_url}/login?error={urllib.parse.quote(error)}")
 
     if not code:
-        return RedirectResponse(url=f"{app_url}/login?error=missing_authorization_code")
+        return _error_redirect(f"{app_url}/login?error=missing_authorization_code")
 
     _require_google_config()
 
+    if not settings.AUTH_COOKIES_ENABLED:
+        # Without cookie sessions there is no safe way to hand the session to the browser (no tokens in URLs).
+        return _error_redirect(f"{app_url}/login?error=sso_unavailable")
+
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
-        return RedirectResponse(url=f"{app_url}/login?error=tenant_not_found")
+        return _error_redirect(f"{app_url}/login?error=tenant_not_found")
 
     redirect_uri = stored_redirect_uri or _resolve_redirect_uri(request)
     try:
         tokens = _exchange_code(code, redirect_uri=redirect_uri)
     except HTTPException as exc:
-        return RedirectResponse(url=f"{app_url}/login?error={urllib.parse.quote(str(exc.detail))}")
+        return _error_redirect(f"{app_url}/login?error={urllib.parse.quote(str(exc.detail))}")
 
     access_token_google = tokens.get("access_token")
     if not access_token_google:
-        return RedirectResponse(url=f"{app_url}/login?error=no_access_token")
+        return _error_redirect(f"{app_url}/login?error=no_access_token")
 
     try:
         google_user = _get_google_user(access_token_google)
         user = _resolve_user(db, tenant_id, app, google_user)
     except HTTPException as exc:
-        return RedirectResponse(url=f"{app_url}/login?error={urllib.parse.quote(str(exc.detail))}")
+        return _error_redirect(f"{app_url}/login?error={urllib.parse.quote(str(exc.detail))}")
     except Exception as exc:
         logger.exception("Unexpected error resolving Google user: %s", exc)
-        return RedirectResponse(url=f"{app_url}/login?error=Failed+to+resolve+user+account")
+        return _error_redirect(f"{app_url}/login?error=Failed+to+resolve+user+account")
 
     if user.mfa_enabled:
-        return RedirectResponse(url=f"{app_url}/login?error={urllib.parse.quote(_MFA_GOOGLE_BLOCKED)}")
+        return _error_redirect(f"{app_url}/login?error={urllib.parse.quote(_MFA_GOOGLE_BLOCKED)}")
 
     sid = session_service.open_session(db, user)
     jwt_token = create_access_token(data={
@@ -344,18 +391,24 @@ def google_callback(
         "role": user.role,
         "email": user.email,
     })
-
-    redirect_url = (
-        f"{app_url}/auth/sso-callback"
-        f"#token={urllib.parse.quote(jwt_token, safe='')}"
-        f"&tenant_id={tenant_id}"
-        f"&provider=google"
+    refresh_token = refresh_service.issue(
+        db, user,
+        user_agent=request.headers.get("user-agent"),
+        ip_address=getattr(request.client, "host", None),
+        session_id=sid,
     )
-    return RedirectResponse(url=redirect_url)
+
+    redirect = RedirectResponse(url=f"{app_url}/auth/sso-callback?provider=google&tenant_id={tenant_id}")
+    auth_cookies.set_auth_cookies(redirect, _COOKIE_APP[app], jwt_token, refresh_token)
+    redirect.delete_cookie(_STATE_COOKIE, path=_STATE_COOKIE_PATH)
+    redirect.headers["Cache-Control"] = "no-store"
+    return redirect
 
 
 @router.post("/verify", response_model=TokenResponse)
 def google_verify(
+    request: Request,
+    response: Response,
     body: GoogleVerifyRequest,
     db: Session = Depends(get_db),
 ):
@@ -395,7 +448,7 @@ def google_verify(
 
     ref_token = refresh_service.issue(db, user, session_id=sid)
 
-    return TokenResponse(
+    return auth_cookies.finish_token_response(request, response, TokenResponse(
         access_token=jwt_token,
         refresh_token=ref_token,
         token_type="bearer",
@@ -405,4 +458,4 @@ def google_verify(
         full_name=user.full_name,
         role=user.role,
         mfa_required=False,
-    )
+    ))

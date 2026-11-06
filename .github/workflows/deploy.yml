@@ -14,37 +14,49 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate required deployment secrets
+      # -----------------------------------------------------------------------
+      # Fail before anything is built or copied if a required secret is not configured.
+      # Only the NAMES of missing secrets are printed, never a value.
+      # -----------------------------------------------------------------------
+      - name: Verify required secrets are configured
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          SUPERADMIN_POSTGRES_PASSWORD: ${{ secrets.SUPERADMIN_POSTGRES_PASSWORD }}
-          NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY }}
-          SUPERADMIN_DATABASE_URL: ${{ secrets.SUPERADMIN_DATABASE_URL }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           INTERNAL_SERVICE_SECRET: ${{ secrets.INTERNAL_SERVICE_SECRET }}
           ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_USERNAME: ${{ secrets.EC2_USERNAME }}
-          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_SUPERADMIN_PASSWORD: ${{ secrets.POSTGRES_SUPERADMIN_PASSWORD }}
+          NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY }}
+          RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
+          RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
+          RAZORPAY_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
           EMAIL_HOST: ${{ secrets.EMAIL_HOST }}
           EMAIL_USER: ${{ secrets.EMAIL_USER }}
           EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
           EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
-          RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
-          RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
-          RAZORPAY_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
+          ATLANTIC_USERNAME: ${{ secrets.ATLANTIC_USERNAME }}
+          ATLANTIC_PASSWORD: ${{ secrets.ATLANTIC_PASSWORD }}
+          ATLANTIC_CUSTOMER_CODE: ${{ secrets.ATLANTIC_CUSTOMER_CODE }}
+          CARRIER_WEBHOOK_SECRETS: ${{ secrets.CARRIER_WEBHOOK_SECRETS }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USERNAME: ${{ secrets.EC2_USERNAME }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
         run: |
-          set -eu
-          missing=''
-          for name in DATABASE_URL POSTGRES_PASSWORD SUPERADMIN_POSTGRES_PASSWORD NEXT_PUBLIC_GOOGLE_MAPS_API_KEY SUPERADMIN_DATABASE_URL JWT_SECRET INTERNAL_SERVICE_SECRET ENCRYPTION_KEY EC2_HOST EC2_USERNAME EC2_SSH_KEY EMAIL_HOST EMAIL_USER EMAIL_PASS EMAIL_FROM RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET; do
-            eval 'value=${'"$name"'-}'
-            if [ -z "$value" ]; then missing="$missing $name"; fi
+          missing=""
+          for name in DATABASE_URL JWT_SECRET INTERNAL_SERVICE_SECRET ENCRYPTION_KEY \
+                      POSTGRES_PASSWORD POSTGRES_SUPERADMIN_PASSWORD NEXT_PUBLIC_GOOGLE_MAPS_API_KEY \
+                      RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET \
+                      EMAIL_HOST EMAIL_USER EMAIL_PASS EMAIL_FROM \
+                      ATLANTIC_USERNAME ATLANTIC_PASSWORD ATLANTIC_CUSTOMER_CODE \
+                      CARRIER_WEBHOOK_SECRETS EC2_HOST EC2_USERNAME EC2_SSH_KEY; do
+            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
           done
           if [ -n "$missing" ]; then
-            echo "Deployment stopped: required GitHub Actions secrets are missing:$missing" >&2
+            echo "::error::Deployment stopped. Required secrets are not configured:$missing"
+            echo "See docs/security/SECRETS_AND_ROTATION.md for where each one is set."
             exit 1
           fi
+          echo "All required secrets are configured."
 
       # -----------------------------------------------------------------------
       # Write the production .env from GitHub Secrets so it is never in git.
@@ -161,7 +173,7 @@ jobs:
 
           cat > superadmin-backend/.env << 'EOF'
           ENV=production
-          DATABASE_URL=${{ secrets.SUPERADMIN_DATABASE_URL }}
+          DATABASE_URL=postgresql://uniex:${{ secrets.POSTGRES_SUPERADMIN_PASSWORD }}@postgres-superadmin:5432/uniex_superadmin
           DB_POOL_SIZE=10
           DB_MAX_OVERFLOW=20
           DB_POOL_RECYCLE=300
@@ -185,16 +197,16 @@ jobs:
           ENCRYPTION_KEY=${{ secrets.ENCRYPTION_KEY }}
           EOF
 
-          cat > .env << 'EOF'
-          ENV=production
-          DATABASE_URL=${{ secrets.DATABASE_URL }}
-          SUPERADMIN_DATABASE_URL=${{ secrets.SUPERADMIN_DATABASE_URL }}
-          POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-          SUPERADMIN_POSTGRES_PASSWORD=${{ secrets.SUPERADMIN_POSTGRES_PASSWORD }}
-          JWT_SECRET=${{ secrets.JWT_SECRET }}
-          INTERNAL_SERVICE_SECRET=${{ secrets.INTERNAL_SERVICE_SECRET }}
-          NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY }}
-          EOF
+          cp superadmin-backend/.env .env
+          # Values docker compose itself needs (database passwords, build-time public key).
+          {
+            echo "POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}"
+            echo "POSTGRES_SUPERADMIN_PASSWORD=${{ secrets.POSTGRES_SUPERADMIN_PASSWORD }}"
+            echo "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY }}"
+            # Deployed version: shown in error events and alerts, and checked after the deploy (not a secret).
+            echo "RELEASE=${{ github.sha }}"
+          } >> .env
+          chmod 600 .env backend/.env superadmin-backend/.env
 
       # -----------------------------------------------------------------------
       # Free EC2 disk space, fix permissions, and clean stale migrations before transfer
@@ -254,14 +266,6 @@ jobs:
       # Build frontend images on runner (4 vCPUs, 16GB RAM) & package for EC2
       # -----------------------------------------------------------------------
       - name: Build frontend production images on runner
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          SUPERADMIN_DATABASE_URL: ${{ secrets.SUPERADMIN_DATABASE_URL }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          SUPERADMIN_POSTGRES_PASSWORD: ${{ secrets.SUPERADMIN_POSTGRES_PASSWORD }}
-          JWT_SECRET: ${{ secrets.JWT_SECRET }}
-          INTERNAL_SERVICE_SECRET: ${{ secrets.INTERNAL_SERVICE_SECRET }}
-          NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY }}
         run: |
           echo "=== Building frontend images with BuildKit on GitHub runner ==="
           docker compose build admin super-admin portal
@@ -306,9 +310,10 @@ jobs:
             cd ~/Client/Uniex
             rm -rf .git 2>/dev/null || true
 
-            mkdir -p superadmin-backend
-            if [ ! -f backend/.env ] || [ ! -f superadmin-backend/.env ]; then
-              echo "Required production environment file is missing; deployment stopped." >&2
+            # The environment files are written from secrets earlier in this workflow and copied with the source.
+            # There is deliberately no generated fallback: missing credentials must stop the deployment.
+            if [ ! -s superadmin-backend/.env ] || [ ! -s .env ]; then
+              echo "::error::Environment files are missing on the server. Deployment stopped; nothing was started."
               exit 1
             fi
 
@@ -353,10 +358,15 @@ jobs:
       # -----------------------------------------------------------------------
       - name: Build, Restart, and Verify Production Containers
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          # Optional: where deployment results are announced (a Slack/Teams/Discord-compatible incoming webhook).
+          # Unset = no notification; the step still fails the deployment on an unhealthy result.
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
+          envs: ALERT_WEBHOOK_URL
           timeout: 45m
           command_timeout: 45m
           script: |
@@ -399,6 +409,13 @@ jobs:
               exit 1
             fi
 
+            echo "=== Post-deploy verification: every service healthy, running this release, no crash loop ==="
+            # Waits through normal start-up (Docker's "starting" is not a failure), fails on a persistent unhealthy
+            # container, a not-ready backend (database unreachable), a wrong release, or restarts during a settle period.
+            # A failure here fails the deployment and announces it (ALERT_WEBHOOK_URL, if set).
+            python3 scripts/monitor/post_deploy_check.py --config monitoring/monitor.json \
+              --release "${{ github.sha }}" --docker "sudo docker" --timeout 240
+
             echo "=== Container status ==="
             sudo docker compose ps
 
@@ -406,3 +423,20 @@ jobs:
             sudo docker image prune -f
 
             echo "=== Deploy complete ==="
+
+      # -----------------------------------------------------------------------
+      # Announce a failed deployment (any step above), even when the server was never reached.
+      # Contains only repository, commit, workflow run link: no secrets, no customer data.
+      # -----------------------------------------------------------------------
+      - name: Announce failed deployment
+        if: failure()
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ -z "${ALERT_WEBHOOK_URL:-}" ]; then
+            echo "::warning::ALERT_WEBHOOK_URL is not configured: the failed deployment was not announced anywhere but this workflow run."
+            exit 0
+          fi
+          curl -sS -m 10 -X POST -H 'Content-Type: application/json' "$ALERT_WEBHOOK_URL" -d "{\"text\": \"[SEV2] deployment of ${SHA:0:12} FAILED (production): see ${RUN_URL}\", \"state\": \"firing\", \"severity\": \"SEV2\", \"service\": \"deployment\", \"environment\": \"production\", \"release\": \"${SHA:0:12}\"}" >/dev/null || echo "::warning::could not deliver the deployment failure notification"
