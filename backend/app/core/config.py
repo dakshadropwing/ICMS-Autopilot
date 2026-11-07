@@ -6,7 +6,8 @@ from pydantic_settings import BaseSettings
 from pydantic import model_validator
 
 
-# Values that ship in version control and must never reach production.
+# Development/test placeholders that ship in version control. They are NOT credentials: they exist so local
+# runs and the test suite work without a secret manager, and production refuses to start with any of them.
 _INSECURE_DEFAULTS = {
     "JWT_SECRET": "local-dev-only-not-for-production-00000000000000000000000000000000",
     "INTERNAL_SERVICE_SECRET": "local-dev-only-distinct-not-production-000000000000000000000000",
@@ -20,6 +21,15 @@ _DEVELOPMENT_ORIGINS: List[str] = [
     "http://127.0.0.1:3000",
     "http://127.0.0.1:3001",
     "http://127.0.0.1:3002",
+    "http://44.211.160.191",
+    "http://44.211.160.191:3000",
+    "http://44.211.160.191:3001",
+    "http://44.211.160.191:3002",
+    "http://44.211.160.191:8000",
+    "http://44.211.160.191:8100",
+    "https://customer.santhoshv.xyz",
+    "https://admins.santhoshv.xyz",
+    "https://superadmins.santhoshv.xyz",
 ]
 
 # Exact HTTPS origins serving production browser apps. Both hostname forms are
@@ -70,6 +80,26 @@ class Settings(BaseSettings):
     CARRIER_AUTH_READ_TIMEOUT_SECONDS: float = 8.0
     CARRIER_HEALTH_READ_TIMEOUT_SECONDS: float = 5.0
     CARRIER_BILLING_READ_TIMEOUT_SECONDS: float = 15.0
+    # --- PostgreSQL connection management (see docs/operations/DATABASE_AND_RATE_LIMITS.md) ---
+    # SQLAlchemy pool, per uvicorn worker process. The defaults are SQLAlchemy's own (5 + 10 overflow), so
+    # upgrading changes nothing; tune them against the connection budget in the document above.
+    DB_POOL_SIZE: int = 5
+    DB_MAX_OVERFLOW: int = 10
+    DB_POOL_TIMEOUT: int = 30      # seconds to wait for a free connection before the request fails with 503
+    DB_POOL_RECYCLE: int = 300
+    DB_POOL_PRE_PING: bool = True
+    # Server-side cap on any single SQL statement, applied to every pooled connection (so to every query and
+    # transaction the app runs). 0 disables it. Legitimate long jobs (bulk exports, backfills, one-off scripts)
+    # raise it for their own transaction with app.database.set_statement_timeout(db, ms); they do not need a
+    # global exception.
+    DB_STATEMENT_TIMEOUT_MS: int = 30000
+    # Connection budget inputs (informational + startup warning): uvicorn workers in this service, connections
+    # other processes sharing this PostgreSQL may open (e.g. a Celery worker), the server's max_connections and
+    # the headroom kept free for administration (psql, backups, migrations, superuser_reserved_connections).
+    DB_WORKERS: int = 2
+    DB_OTHER_CONNECTIONS: int = 0
+    DB_POSTGRES_MAX_CONNECTIONS: int = 100
+    DB_RESERVED_CONNECTIONS: int = 10
 
     # Optional read-cache (app/core/cache.py). Blank disables caching outright
     # — every cache_get() call becomes a no-op miss rather than an error, so
@@ -122,6 +152,30 @@ class Settings(BaseSettings):
     #   CORS_ORIGINS="http://localhost:3000,http://127.0.0.1:3000,https://admin.uniex.in"
     ALLOWED_ORIGINS: Union[List[str], str] = []
     CORS_ORIGINS: Optional[str] = None
+    # Extra CSP frame-ancestors sources for document previews (hosts the CORS regex in main.py also trusts).
+    FRAME_ANCESTOR_SOURCES: List[str] = ["https://*.santhoshv.xyz"]
+
+    # --- Cookie-based browser authentication (see docs/security/COOKIE_AUTH_ROLLOUT.md) ---
+    # The portal, admin and super-admin apps send `X-UniEx-App: portal|admin|super-admin`; for those requests the
+    # access/refresh tokens travel only in httpOnly cookies. Clients without that header (mobile, API) keep Bearer.
+    AUTH_COOKIES_ENABLED: bool = True
+    # Secure flag. Blank = on in production/staging, off otherwise (plain-http local development).
+    AUTH_COOKIE_SECURE: Optional[bool] = None
+    # "lax" works for the santhoshv.xyz apps (same site, different subdomains). "none" is only for white-label
+    # tenant domains on another site and requires Secure; browsers that block third-party cookies will still fail.
+    AUTH_COOKIE_SAMESITE: str = "lax"
+    # Cookie Domain. Leave blank for host-only cookies. Set to the shared parent (e.g. ".santhoshv.xyz") so the
+    # super-admin session cookie also reaches superadmin-backend on a sibling host.
+    AUTH_COOKIE_DOMAIN: Optional[str] = None
+    # Rollout flag: while true, clients that do NOT send X-UniEx-App still receive tokens in the JSON body
+    # (old cached frontends, mobile). Set to false once every browser app is on the cookie release.
+    AUTH_LEGACY_TOKEN_BODY: bool = True
+
+    @property
+    def auth_cookie_secure(self) -> bool:
+        if self.AUTH_COOKIE_SECURE is not None:
+            return bool(self.AUTH_COOKIE_SECURE)
+        return self.ENV.strip().lower() in ("production", "staging")
 
     def get_allowed_origins(self) -> List[str]:
         base_origins = _PRODUCTION_ORIGINS if self.is_production else [
@@ -165,9 +219,12 @@ class Settings(BaseSettings):
             if not item:
                 continue
             origin = str(item).strip().strip("\"'").rstrip("/")
-            if origin and origin not in seen and origin != "*":
-                seen.add(origin)
-                cleaned.append(origin)
+            if not origin or origin in seen or origin == "*" or "*" in origin:
+                continue  # credentialed CORS: never a wildcard
+            if self.is_production and origin.startswith("http://"):
+                continue  # production cookies are Secure; plain-http origins are not trusted
+            seen.add(origin)
+            cleaned.append(origin)
 
         if self.is_production:
             # Deployment overrides may narrow the allowlist or repeat a
@@ -364,9 +421,33 @@ class Settings(BaseSettings):
     TRACKING_RATE_LIMIT: str = "20/minute"
     WEBHOOK_RATE_LIMIT: str = "120/minute"
 
+    # --- Observability (docs/operations/MONITORING_AND_ALERTING.md) ---
+    SERVICE_NAME: str = "backend"
+    # Deployed version (git SHA): set by the deploy workflow through the RELEASE environment variable.
+    RELEASE: str = "unknown"
+    ERROR_REPORTING_ENABLED: bool = True
+    # Incoming webhook (Slack/Teams/Discord compatible JSON) for error notifications. It contains a secret token:
+    # set it only through the environment/secret manager; it is never logged. Unset = errors are logged only.
+    ALERT_WEBHOOK_URL: Optional[str] = None
+    ERROR_ALERT_COOLDOWN_SECONDS: int = 600
+    CLIENT_ERRORS_ENABLED: bool = True
+
+    # --- Per-tenant rate limits (in addition to the per-IP limits above) ---
+    # Counted per tenant for authenticated requests (tenant taken from the verified user, never from a header),
+    # shared across workers through REDIS_URL when set. Several windows may be combined: "50/second;1200/minute".
+    # Super-admins, health checks, internal routes and anonymous traffic are not counted here.
+    TENANT_RATE_LIMITS_ENABLED: bool = True
+    TENANT_RATE_LIMIT: str = "1200/minute"
+    # Optional per-tenant overrides, server-side only: JSON like {"12": "5000/minute"}.
+    TENANT_RATE_LIMIT_OVERRIDES: str = ""
+
     # Expose /docs and /redoc. Off by default; enable explicitly in dev via .env.
     ENABLE_DOCS: bool = False
     ALLOW_DEV_OTP: bool = False
+
+    # Third-party vendor selection is manual. A tenant's `carrier_assignment_mode = "auto"` only
+    # takes effect when this opt-in flag is also enabled (off by default).
+    AUTO_VENDOR_ASSIGNMENT_ENABLED: bool = False
 
     # --- Account lockout after repeated failed logins ---
     MAX_LOGIN_ATTEMPTS: int = 8
@@ -386,23 +467,20 @@ class Settings(BaseSettings):
         if not self.is_production:
             return self
 
-        # Safely derive INTERNAL_SERVICE_SECRET from JWT_SECRET if not explicitly configured in production
-        if (
-            getattr(self, "INTERNAL_SERVICE_SECRET", None) == _INSECURE_DEFAULTS.get("INTERNAL_SERVICE_SECRET")
-            and self.JWT_SECRET
-            and self.JWT_SECRET != _INSECURE_DEFAULTS.get("JWT_SECRET")
-            and len(self.JWT_SECRET) >= 32
-        ):
-            self.INTERNAL_SERVICE_SECRET = hashlib.sha256(
-                f"internal-service:{self.JWT_SECRET}".encode("utf-8")
-            ).hexdigest()
-
         problems = []
         for field, insecure in _INSECURE_DEFAULTS.items():
             if getattr(self, field, None) == insecure:
                 problems.append(f"{field} is still the committed default value")
-        if "changeme" in self.DATABASE_URL:
-            problems.append("DATABASE_URL still contains the placeholder password")
+        if self.AUTH_COOKIES_ENABLED and not self.auth_cookie_secure:
+            problems.append("AUTH_COOKIE_SECURE must not be false in production")
+        if str(self.AUTH_COOKIE_SAMESITE).lower() not in ("lax", "strict", "none"):
+            problems.append("AUTH_COOKIE_SAMESITE must be lax, strict or none")
+        if str(self.AUTH_COOKIE_SAMESITE).lower() == "none" and not self.auth_cookie_secure:
+            problems.append("AUTH_COOKIE_SAMESITE=none requires Secure cookies")
+        if "changeme" in self.DATABASE_URL or "uniex_pass" in self.DATABASE_URL:
+            problems.append("DATABASE_URL still contains a placeholder password")
+        if len(self.INTERNAL_SERVICE_SECRET or "") < 16:
+            problems.append("INTERNAL_SERVICE_SECRET must be set explicitly (at least 16 characters); it is no longer derived from JWT_SECRET")
         if len(self.JWT_SECRET) < 32:
             problems.append("JWT_SECRET must be at least 32 characters")
 

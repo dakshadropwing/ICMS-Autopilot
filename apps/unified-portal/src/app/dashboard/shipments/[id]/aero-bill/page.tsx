@@ -76,9 +76,7 @@ export default function AeroBillPage() {
   const handleDownloadPdf = async () => {
     setDownloadingPdf(true);
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
       const res = await fetch(`${getApiBaseUrl()}/api/shipments/${shipmentId}/awb`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) throw new Error('Could not download official AWB PDF');
       const blob = await res.blob();

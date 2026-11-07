@@ -105,6 +105,7 @@ __all__ = [
     "PartnerZone",
     "PartnerRateSlab",
     "MaintenanceState",
+    "TenantMaintenance",
     "MFABackupCode",
     "PartnerZoneRule",
     "CmsPage",

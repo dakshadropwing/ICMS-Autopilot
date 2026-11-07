@@ -22,6 +22,11 @@ export const shipmentsApi = {
     }),
     /** Customer: keep an unpaid booking by choosing Cash on Pickup after an online payment failed. */
     switchToCod: (shipmentId) => request(`/api/shipments/${shipmentId}/switch-to-cod`, { method: 'POST' }),
+    getVendorOptions: (shipmentId) => request(`/api/shipments/${shipmentId}/vendor-options`),
+    confirmVendor: (shipmentId, data) => request(`/api/shipments/${shipmentId}/confirm-vendor`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
     assignCarrier: (shipmentId, data) => request(`/api/shipments/${shipmentId}/assign-carrier`, {
         method: 'POST',
         body: JSON.stringify(data),
@@ -147,12 +152,10 @@ export const shipmentsApi = {
     getBulkTemplateUrl: () => `${getApiBaseUrl()}/api/shipments/bulk-template`,
     /** Generate and download a consolidated 4x6 thermal PDF roll for multiple selected shipments. */
     batchLabels: async (shipmentIds) => {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
         const res = await fetch(`${getApiBaseUrl()}/api/shipments/batch-labels`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                ...(token ? { Authorization: `Bearer ${token}` } : {}),
             },
             body: JSON.stringify({ shipment_ids: shipmentIds }),
         });
@@ -297,12 +300,10 @@ export const fieldApi = {
     getBulkTemplateUrl: () => `${getApiBaseUrl()}/api/shipments/bulk-template`,
     /** Generate and download a consolidated 4x6 thermal PDF roll for multiple selected shipments. */
     batchLabels: async (shipmentIds) => {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
         const res = await fetch(`${getApiBaseUrl()}/api/shipments/batch-labels`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                ...(token ? { Authorization: `Bearer ${token}` } : {}),
             },
             body: JSON.stringify({ shipment_ids: shipmentIds }),
         });

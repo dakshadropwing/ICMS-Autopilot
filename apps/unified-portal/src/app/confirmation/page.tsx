@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import { CheckCircle, Package, ArrowRight, MessageCircle, Home, ClipboardList, Download, Loader2, AlertCircle, CreditCard, FileText, Printer } from 'lucide-react';
 import { getApiBaseUrl, shipmentsApi, documentsApi } from '@/lib/api';
 import { fadeUp } from '@/lib/motion';
+import { useAuth } from '@/contexts/AuthContext';
 import { WhatsAppIcon } from '@/components/WhatsAppButton';
 
 const API_BASE = getApiBaseUrl();
@@ -21,6 +22,7 @@ const WA_BUTTON = (
 );
 
 function ConfirmationContent() {
+  const { isLoggedIn } = useAuth();
   const params = useSearchParams();
   const booking = params.get('booking') ?? '';
   const courier = params.get('courier') ?? '';
@@ -36,25 +38,22 @@ function ConfirmationContent() {
   const [paymentMode, setPaymentMode] = useState<string | null>(null);
   const [serviceName, setServiceName] = useState<string | null>(null);
   const [serviceTier, setServiceTier] = useState<string | null>(null);
-  const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
 
   // If no shipment_id param, try to look it up by booking number
   useEffect(() => {
     if (!shipmentId && booking) {
       fetch(`${API_BASE}/api/shipments/track/${encodeURIComponent(booking)}`, {
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
       })
         .then(r => r.ok ? r.json() : null)
         .then(data => { if (data?.id) setShipmentId(data.id); })
         .catch(() => {});
     }
-  }, [booking, shipmentId, token]);
+  }, [booking, shipmentId]);
 
   // Fetch estimated delivery info from the shipment record
   useEffect(() => {
-    if (!shipmentId || !token) return;
+    if (!shipmentId || !isLoggedIn) return;
     fetch(`${API_BASE}/api/shipments/${shipmentId}`, {
-      headers: { 'Authorization': `Bearer ${token}` },
     })
       .then(r => r.ok ? r.json() : null)
       .then(data => {
@@ -66,12 +65,12 @@ function ConfirmationContent() {
         if (data?.service_tier) setServiceTier(data.service_tier);
       })
       .catch(() => {});
-  }, [shipmentId, token]);
+  }, [shipmentId, isLoggedIn]);
 
   const downloadAwb = () => {
-    if (!shipmentId || !token) return;
+    if (!shipmentId || !isLoggedIn) return;
     setLoadingDocs(true);
-    fetch(documentsApi.awbUrl(shipmentId), { headers: { 'Authorization': `Bearer ${token}` } })
+    fetch(documentsApi.awbUrl(shipmentId))
       .then(r => r.blob())
       .then(blob => {
         const link = document.createElement('a');
@@ -124,7 +123,7 @@ function ConfirmationContent() {
                   <div className="text-xs text-amber-700 mt-1">Payment is required before this shipment is processed</div>
                 </div>
               )}
-              {shipmentId && token && (
+              {shipmentId && isLoggedIn && (
                 <div className="mb-6">
                   <a href={`/pay/${shipmentId}`} className="w-full btn-primary flex items-center justify-center gap-2 py-3">
                     <CreditCard size={18} />
@@ -204,7 +203,7 @@ function ConfirmationContent() {
                 <span>Aero Bill</span>
               </Link>
             )}
-            {shipmentId && token && (
+            {shipmentId && isLoggedIn && (
               <button
                 onClick={downloadAwb}
                 disabled={loadingDocs}

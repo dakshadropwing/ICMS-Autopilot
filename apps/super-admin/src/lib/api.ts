@@ -162,3 +162,9 @@ export {
   usageApi,
   publicApi,
 } from '@uniex/api-client';
+
+// Cookie sessions: this app's own cookies and CSRF scope (see @uniex/api-client).
+import { setAppId, installErrorReporting } from '@uniex/api-client';
+setAppId('super-admin');
+// Browser error reporting (sanitized, rate-limited; see packages/api-client/src/errorReporting.ts).
+installErrorReporting({ release: process.env.NEXT_PUBLIC_RELEASE });

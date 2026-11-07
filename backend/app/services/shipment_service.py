@@ -271,7 +271,10 @@ def _resolve_pricing(
 
     # 3PL Carrier Assignment Policy
     cfg = get_pricing_config(db, tenant_id=tenant_id)
-    assign_mode = (getattr(cfg, "carrier_assignment_mode", None) or "auto").strip().lower()
+    from app.services.vendor_assignment_service import auto_assignment_opted_in
+    configured_mode = (getattr(cfg, "carrier_assignment_mode", None) or "auto").strip().lower()
+    # Manual unless a tenant's "auto" is backed by the platform opt-in flag (off by default).
+    assign_mode = "auto" if auto_assignment_opted_in(configured_mode) else "manual"
 
     resolved_service_tier = chosen.service_tier or req.service_tier or "STANDARD"
     recommended_carrier_code = chosen.carrier_code
@@ -289,7 +292,7 @@ def _resolve_pricing(
         courier_name = chosen.courier_name
         assignment_status = "admin_assigned"
     elif assign_mode == "manual":
-        # Keep vendor assignment pending for admin review
+        # No vendor is chosen automatically; an admin assigns one. The recommendation is display-only.
         carrier_code = None
         courier_name = "Pending Admin Assignment"
         assignment_status = "pending_admin_approval"
@@ -807,6 +810,21 @@ def assign_rider_proximity_fallback(db: Session, shipment: Shipment, force: bool
 
 
 def auto_assign_pickup(db: Session, shipment: Shipment, force: bool = False) -> Optional[User]:
+    """Run UX-53 routing, then audit any hub / pickup-executive change (the UX-118 alert check is queued inside routing).
+
+    Routing is only complete here, after hub routing, rider assignment and the proximity
+    fallback have all had their say, so this is the single point where "no hub and no rider"
+    means unassigned (earlier flushes can briefly hold a half-routed state).
+    """
+    from app.services import assignment_alert_service
+
+    before = assignment_alert_service.snapshot_assignment(shipment)
+    rider = _route_and_assign_pickup(db, shipment, force=force)
+    assignment_alert_service.record_assignment_change(db, shipment, before, "routing")
+    return rider
+
+
+def _route_and_assign_pickup(db: Session, shipment: Shipment, force: bool = False) -> Optional[User]:
     """Unified two-tier routing and dispatch entry point:
     1. Tier 1: Pincode-to-Hub Routing via route_shipment_to_hub.
        - If Hub found:

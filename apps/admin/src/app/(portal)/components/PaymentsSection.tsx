@@ -44,12 +44,10 @@ export default function PaymentsSection() {
     if (!confirm('Are you sure you want to mark this shipment as fully paid?')) return;
     setMarkingPaid(shipmentId);
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
       const res = await fetch(`${getApiBaseUrl()}/api/payments/${shipmentId}/mark-paid`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
         },
         body: JSON.stringify({ payment_mode: 'manual_cash' })
       });

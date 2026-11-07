@@ -2,7 +2,7 @@
  * Super Admin (SaaS control plane) and platform-wide APIs
  */
 
-import { request as coreRequest, getSuperadminApiBaseUrl } from './core';
+import { request as coreRequest, getSuperadminApiBaseUrl, getAppId, withCookieAuth } from './core';
 
 /**
  * Thin wrapper around core request() that always targets the
@@ -10,18 +10,13 @@ import { request as coreRequest, getSuperadminApiBaseUrl } from './core';
  */
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const baseUrl = getSuperadminApiBaseUrl();
-  const token =
-    typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
   };
   if (!(options.body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
   }
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-  const res = await fetch(`${baseUrl}${path}`, { ...options, headers });
+  const res = await fetch(`${baseUrl}${path}`, await withCookieAuth({ ...options, headers }));
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
     let missing: string[] = [];
@@ -518,10 +513,7 @@ export const superadminApi = {
   /** Fetch the KYC document binary as a Blob for in-browser preview. */
   fetchKYCDocument: async (docId: number): Promise<Blob> => {
     const baseUrl = getSuperadminApiBaseUrl();
-    const token =
-      typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     const res = await fetch(`${baseUrl}/api/superadmin/kyc/${docId}/document`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.blob();
@@ -619,9 +611,7 @@ export const superadminApi = {
   },
 
   downloadInvoicePdf: async (invoiceId: number, invoiceNumber: string) => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     const res = await fetch(`${getSuperadminApiBaseUrl()}/api/superadmin/billing/invoices/${invoiceId}/pdf`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!res.ok) throw new Error(`Could not download the invoice (HTTP ${res.status}).`);
     const url = URL.createObjectURL(await res.blob());
@@ -825,17 +815,13 @@ export const liveSupportApi = {
 };
 
 /**
- * Build the WebSocket URL for a live-support conversation room, carrying the
- * caller's JWT as a query param (WebSockets can't send Authorization headers).
+ * Build the WebSocket URL for a live-support conversation room. The session travels in the httpOnly cookie the
+ * browser attaches to the handshake (WebSockets cannot send Authorization headers); the URL carries only the app id.
  */
 export function supportWsUrl(conversationId: number): string {
   const httpBase = getSuperadminApiBaseUrl();
   const wsBase = httpBase.replace(/^http/i, 'ws');
-  let token = '';
-  if (typeof window !== 'undefined') {
-    token = localStorage.getItem('icms_token') || '';
-  }
-  return `${wsBase}/api/superadmin/support/ws/${conversationId}?token=${encodeURIComponent(token)}`;
+  return `${wsBase}/api/superadmin/support/ws/${conversationId}?app=${encodeURIComponent(getAppId() || '')}`;
 }
 
 export interface LoggableContainer {
@@ -924,13 +910,9 @@ export const publicApi = {
   getQuota: (slug: string) => publicRequest<any>(`/api/public/quota/${slug}`),
 };
 
-/** Same query-param-token pattern as supportWsUrl -- see above. */
+/** Same cookie-session pattern as supportWsUrl -- see above. */
 export function logStreamWsUrl(containerName: string, tail: number = 200): string {
   const httpBase = getSuperadminApiBaseUrl();
   const wsBase = httpBase.replace(/^http/i, 'ws');
-  let token = '';
-  if (typeof window !== 'undefined') {
-    token = localStorage.getItem('icms_token') || '';
-  }
-  return `${wsBase}/api/superadmin/logs/stream/${encodeURIComponent(containerName)}?token=${encodeURIComponent(token)}&tail=${tail}`;
+  return `${wsBase}/api/superadmin/logs/stream/${encodeURIComponent(containerName)}?app=${encodeURIComponent(getAppId() || '')}&tail=${tail}`;
 }

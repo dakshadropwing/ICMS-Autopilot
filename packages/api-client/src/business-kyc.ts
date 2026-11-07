@@ -1,5 +1,5 @@
 /** Business verification (KYC) — an agency's administrators submit documents about the business. */
-import { request, getToken, getApiBaseUrl, getTenantId } from './core';
+import { request, withCookieAuth, getApiBaseUrl, getTenantId } from './core';
 
 export type BusinessKycStatus = 'not_started' | 'incomplete' | 'in_review' | 'action_needed' | 'verified';
 
@@ -50,14 +50,12 @@ export const businessKycApi = {
     return request<BusinessKycDocument>(`/api/business-kyc/${docType}`, { method: 'POST', body: form });
   },
 
-  /** The document file as a Blob (the endpoint needs the sign-in token, so it cannot be a plain link). */
+  /** The document file as a Blob (the endpoint needs the session cookie, so it cannot be a plain link). */
   fetchFile: async (docId: number): Promise<Blob> => {
     const headers: Record<string, string> = {};
-    const token = getToken();
-    if (token) headers['Authorization'] = `Bearer ${token}`;
     const tenantId = getTenantId();
     if (tenantId) headers['X-Tenant-ID'] = tenantId;
-    const res = await fetch(`${getApiBaseUrl()}/api/business-kyc/${docId}/file`, { headers });
+    const res = await fetch(`${getApiBaseUrl()}/api/business-kyc/${docId}/file`, await withCookieAuth({ method: 'GET', headers }));
     if (!res.ok) {
       let detail = 'The document could not be opened.';
       try { detail = (await res.json()).detail || detail; } catch { /* keep default */ }

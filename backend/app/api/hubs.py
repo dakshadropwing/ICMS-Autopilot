@@ -36,7 +36,7 @@ from app.schemas.hub import (
 )
 from app.schemas.user import UserOut
 from app.schemas.shipment import ShipmentAdminOut
-from app.services import audit_service
+from app.services import audit_service, assignment_alert_service
 from app.services.document_service import check_shipment_has_kyc
 from app.services.status_guard import check_advancement_prerequisites
 from app.api.admin import VALID_ROLES
@@ -578,8 +578,11 @@ def assign_shipment_to_hub(
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found.")
 
+    before = assignment_alert_service.snapshot_assignment(shipment)
     shipment.hub_id = hub.id
     shipment.updated_at = datetime.datetime.utcnow()
+    assignment_alert_service.record_assignment_change(db, shipment, before, "hub_assign", current_user)
+    assignment_alert_service.queue_assignment_check(db, shipment, source="hub_assign")
     db.commit()
     db.refresh(shipment)
 
@@ -633,6 +636,7 @@ def assign_rider_to_hub_shipment(
 
     check_advancement_prerequisites(db, shipment, "pickup_assigned")
 
+    before = assignment_alert_service.snapshot_assignment(shipment)
     shipment.hub_id = hub.id
     shipment.assigned_rider_id = rider.id
     shipment.assigned_at = datetime.datetime.utcnow()
@@ -656,6 +660,8 @@ def assign_rider_to_hub_shipment(
     except Exception:
         pass
 
+    assignment_alert_service.record_assignment_change(db, shipment, before, "hub_assign_rider", current_user)
+    assignment_alert_service.queue_assignment_check(db, shipment, source="hub_assign_rider")
     audit_service.record(
         db, action="hub.shipment.assign_rider", actor=current_user,
         entity_type="shipment", entity_id=shipment.id,
@@ -787,6 +793,7 @@ def unassign_shipment_from_hub(
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not assigned to this hub.")
 
+    before = assignment_alert_service.snapshot_assignment(shipment)
     shipment.hub_id = None
     shipment.updated_at = datetime.datetime.utcnow()
     from app.services.assignment_alert_service import queue_assignment_check

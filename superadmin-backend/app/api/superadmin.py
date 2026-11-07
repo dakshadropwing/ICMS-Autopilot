@@ -19,6 +19,7 @@ from app.core.config import settings
 from app.core.deps import get_db, get_current_superadmin_claims
 from app.core.rbac import require_permission
 from app.middleware import limiter
+from app.core import auth_cookies
 from app.core.security import decode_access_token
 from app.schemas.superadmin import (
     TenantCreate, TenantUpdate, TenantStatusUpdate, TenantOut,
@@ -374,9 +375,8 @@ def get_system_health(
         if hmac.compare_digest(health_key, configured_key):
             return superadmin_service.get_system_health(db=db)
 
-    auth_header = request.headers.get("authorization", "")
-    if auth_header.startswith("Bearer "):
-        token = auth_header[7:].strip()
+    token = auth_cookies.request_token(request)
+    if token:
         payload = decode_access_token(token)
         if payload and payload.get("role") == "superadmin":
             return superadmin_service.get_system_health(db=db)

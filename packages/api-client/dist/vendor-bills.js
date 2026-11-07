@@ -75,12 +75,8 @@ export const vendorBillsApi = {
     uploadDocument: async (file) => {
         const formData = new FormData();
         formData.append('file', file);
-        const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') || localStorage.getItem('token') : null;
         const baseUrl = getApiBaseUrl();
         const headers = {};
-        if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
-        }
         const res = await fetch(`${baseUrl}/api/vendor-bills/upload`, {
             method: 'POST',
             headers,
@@ -133,12 +129,8 @@ export const vendorBillsApi = {
         formData.append('tolerance_kg', String(tolerance_kg));
         formData.append('auto_flag_dispute', String(auto_flag_dispute));
         formData.append('rate_per_kg_default', String(rate_per_kg_default));
-        const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') || localStorage.getItem('token') : null;
         const baseUrl = getApiBaseUrl();
         const headers = {};
-        if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
-        }
         const res = await fetch(`${baseUrl}/api/vendor-bills/${billId}/reconcile-csv`, {
             method: 'POST',
             headers,
@@ -161,12 +153,8 @@ export const vendorBillsApi = {
             formData.append('vendor_name', vendor_name);
         if (bill_number)
             formData.append('bill_number', bill_number);
-        const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') || localStorage.getItem('token') : null;
         const baseUrl = getApiBaseUrl();
         const headers = {};
-        if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
-        }
         const res = await fetch(`${baseUrl}/api/vendor-bills/upload-carrier-csv`, {
             method: 'POST',
             headers,

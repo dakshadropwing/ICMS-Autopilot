@@ -165,14 +165,11 @@ export const adminInvoiceApi = {
   },
 
   getPdfUrl: (shipmentIdOrInvoiceId: number) => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
-    return `${BASE_URL}/api/admin/invoices/${shipmentIdOrInvoiceId}/pdf${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+    return `${BASE_URL}/api/admin/invoices/${shipmentIdOrInvoiceId}/pdf`;
   },
 
   downloadPdf: async (shipmentIdOrInvoiceId: number, filename?: string) => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('icms_token') : null;
     const res = await fetch(`${BASE_URL}/api/admin/invoices/${shipmentIdOrInvoiceId}/pdf`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!res.ok) {
       let detail = 'Failed to download invoice PDF';

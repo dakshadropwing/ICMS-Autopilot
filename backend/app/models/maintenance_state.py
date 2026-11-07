@@ -7,7 +7,7 @@ toggle that only reliably worked for a single worker.
 """
 import datetime
 
-from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
 
 from app.base_class import Base
 
@@ -42,3 +42,7 @@ class MaintenanceState(Base):
     schedule_note = Column(Text, nullable=True)
     # JSON list of IPs / CIDR ranges that keep working during maintenance.
     bypass_ips = Column(Text, nullable=False, default="[]", server_default="[]")
+
+
+# Alias: the per-tenant maintenance table is `tenant_maintenance_state`.
+TenantMaintenance = TenantMaintenanceState

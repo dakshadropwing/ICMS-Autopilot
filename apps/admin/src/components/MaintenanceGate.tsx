@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Shippy, { type ShippyMood } from './Shippy';
-import { authApi, fetchMaintenanceStatus, getToken, onMaintenance, onTenantLocked, setRefreshToken, setToken, type MaintenanceNotice, type TenantLock } from '@uniex/api-client';
+import { authApi, clearSession, fetchMaintenanceStatus, hasSession, onMaintenance, onTenantLocked, type MaintenanceNotice, type TenantLock } from '@uniex/api-client';
 
 const POLL_IDLE_MS = 60_000;
 const POLL_ACTIVE_MS = 15_000;
@@ -136,7 +136,7 @@ export default function MaintenanceGate() {
     loop();
     const offLock = onTenantLocked(l => setLock(l));
     // An open page learns about a suspension without waiting for the user to click something.
-    const watch = setInterval(() => { if (getToken()) authApi.me().catch(() => undefined); }, 45_000);
+    const watch = setInterval(() => { if (hasSession()) authApi.me().catch(() => undefined); }, 45_000);
     const tick = setInterval(() => setNow(Date.now()), 15_000);
     const talk = setInterval(() => setBeat(b => b + 1), 4400);
     return () => { off(); offLock(); clearTimeout(timer); clearInterval(tick); clearInterval(talk); clearInterval(watch); };
@@ -158,7 +158,7 @@ export default function MaintenanceGate() {
     };
     const c = copy[lock.status] || copy.suspended;
     const signOut = () => {
-      setToken(null); setRefreshToken(null);
+      clearSession(); authApi.logout().catch(() => undefined);
       try { sessionStorage.clear(); } catch { /* ignore */ }
       window.location.href = '/login';
     };

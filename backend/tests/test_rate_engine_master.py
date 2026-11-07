@@ -335,7 +335,7 @@ def test_service_tiers_least_cost_routing(db_session):
         assert st.total == min(tier_totals)
 
 
-def test_carrier_assignment_auto_vs_manual(db_session):
+def test_carrier_assignment_auto_vs_manual(db_session, monkeypatch):
     """
     Verifies carrier assignment mode:
     - 'auto': automatically assigns the least-cost vendor for the chosen service tier
@@ -366,6 +366,14 @@ def test_carrier_assignment_auto_vs_manual(db_session):
         category="document",
         service_tier="EXPRESS",
     )
+    # The tenant's "auto" setting alone assigns nothing: vendor selection is manual unless the
+    # platform opt-in flag is also on.
+    shipment_not_opted_in = create_shipment(db_session, req_auto, user.id, tenant_id=1)
+    assert shipment_not_opted_in.carrier_assignment_status == "pending_admin_approval"
+    assert shipment_not_opted_in.carrier_code is None
+
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "AUTO_VENDOR_ASSIGNMENT_ENABLED", True)
     shipment_auto = create_shipment(db_session, req_auto, user.id, tenant_id=1)
     assert shipment_auto.service_tier == "EXPRESS"
     assert shipment_auto.carrier_assignment_status == "auto_assigned"

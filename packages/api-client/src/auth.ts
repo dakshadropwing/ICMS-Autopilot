@@ -2,7 +2,7 @@
  * Authentication and user APIs
  */
 
-import { request } from './core';
+import { request, clearSession } from './core';
 import type {
   TokenResponse,
   RegisterPayload,
@@ -74,6 +74,18 @@ export const authApi = {
     }),
 
   me: () => request<UserOut>('/api/auth/me'),
+
+  /** Restore the signed-in user from the session cookie. Also delivers the session's CSRF token. */
+  session: () => request<{ user: UserOut; csrf_token: string | null }>('/api/auth/session'),
+
+  /** Revoke the session server-side and clear the auth cookies. */
+  logout: async () => {
+    try {
+      await request<void>('/api/auth/logout', { method: 'POST' });
+    } finally {
+      clearSession();
+    }
+  },
 
   changePassword: (data: { current_password: string; new_password: string }) =>
     request<void>('/api/auth/change-password', {

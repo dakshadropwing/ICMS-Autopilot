@@ -27,7 +27,7 @@ services:
     environment:
       POSTGRES_DB: uniex
       POSTGRES_USER: uniex
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the deployment environment}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (set it in the deployment environment or secret manager; no default is provided)}
     volumes:
       - uniex_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -62,10 +62,11 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the deployment environment}
+      DATABASE_URL: postgresql://uniex:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (set it in the deployment environment or secret manager; no default is provided)}@postgres:5432/uniex
       REDIS_URL: redis://redis:6379/0
       ENV: production
       ALLOW_SQLITE_FALLBACK: "false"
+      RELEASE: ${RELEASE:-unknown}
     volumes:
       - uniex_uploads:/app/uploads
     ports:
@@ -116,7 +117,7 @@ services:
     environment:
       POSTGRES_DB: uniex_superadmin
       POSTGRES_USER: uniex
-      POSTGRES_PASSWORD: ${SUPERADMIN_POSTGRES_PASSWORD:?Set SUPERADMIN_POSTGRES_PASSWORD in the deployment environment}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERADMIN_PASSWORD:?POSTGRES_SUPERADMIN_PASSWORD is required (set it in the deployment environment or secret manager; no default is provided)}
     volumes:
       - uniex_superadmin_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -163,12 +164,13 @@ services:
     env_file:
       - ./superadmin-backend/.env
     environment:
-      DATABASE_URL: ${SUPERADMIN_DATABASE_URL:?Set SUPERADMIN_DATABASE_URL in the deployment environment}
+      DATABASE_URL: postgresql://uniex:${POSTGRES_SUPERADMIN_PASSWORD:?POSTGRES_SUPERADMIN_PASSWORD is required (set it in the deployment environment or secret manager; no default is provided)}@postgres-superadmin:5432/uniex_superadmin
       ENV: production
       MONOLITH_INTERNAL_URL: http://backend:8000
       # Read-only container list/logs, via the docker-log-proxy sidecar below --
       # this service is never handed the raw host docker.sock.
       DOCKER_LOG_PROXY_URL: http://docker-log-proxy:2375
+      RELEASE: ${RELEASE:-unknown}
     ports:
       - "8100:8100"
       - "8001:8100"
@@ -196,8 +198,9 @@ services:
         NEXT_PUBLIC_API_URL: https://apiuniex.santhoshv.xyz
         NEXT_PUBLIC_ADMIN_URL: https://admin.santhoshv.xyz
         NEXT_PUBLIC_SUPERADMIN_URL: https://superadmin.santhoshv.xyz
-        NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:-}
+        NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:?NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is required for the portal build (set it in the deployment environment; no default is provided)}
         NEXT_PUBLIC_TENANT_SLUG: uniex
+        NEXT_PUBLIC_RELEASE: ${RELEASE:-unknown}
     image: uniex_portal:latest
     container_name: uniex_portal
     restart: unless-stopped
@@ -205,6 +208,12 @@ services:
       - NEXT_PUBLIC_TENANT_SLUG=uniex
     ports:
       - "3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     depends_on:
       backend:
         condition: service_healthy
@@ -241,11 +250,18 @@ services:
         NEXT_PUBLIC_MAIN_URL: https://uniex.santhoshv.xyz
         NEXT_PUBLIC_ADMIN_URL: https://admin.santhoshv.xyz
         NEXT_PUBLIC_SUPERADMIN_URL: https://superadmin.santhoshv.xyz
+        NEXT_PUBLIC_RELEASE: ${RELEASE:-unknown}
     image: uniex_admin:latest
     container_name: uniex_admin
     restart: unless-stopped
     ports:
       - "3001:3001"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3001/api/health/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     depends_on:
       backend:
         condition: service_healthy
@@ -274,11 +290,18 @@ services:
         NEXT_PUBLIC_ADMIN_URL: https://admin.santhoshv.xyz
         NEXT_PUBLIC_SUPERADMIN_URL: https://superadmin.santhoshv.xyz
         NEXT_PUBLIC_PLATFORM_NAME: UniEx Platform
+        NEXT_PUBLIC_RELEASE: ${RELEASE:-unknown}
     image: uniex_superadmin:latest
     container_name: uniex_superadmin
     restart: unless-stopped
     ports:
       - "3002:3002"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3002/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     depends_on:
       superadmin-backend:
         condition: service_healthy

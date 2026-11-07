@@ -19,6 +19,15 @@ _DEVELOPMENT_ORIGINS: List[str] = [
     "http://127.0.0.1:3000",
     "http://127.0.0.1:3001",
     "http://127.0.0.1:3002",
+    "http://44.211.160.191",
+    "http://44.211.160.191:3000",
+    "http://44.211.160.191:3001",
+    "http://44.211.160.191:3002",
+    "http://44.211.160.191:8000",
+    "http://44.211.160.191:8100",
+    "https://customer.santhoshv.xyz",
+    "https://admins.santhoshv.xyz",
+    "https://superadmins.santhoshv.xyz",
 ]
 
 # Exact HTTPS origins serving production browser apps. Both hostname forms are
@@ -47,8 +56,18 @@ class Settings(BaseSettings):
     # --- SQLAlchemy connection pool (performance requirement) ---
     DB_POOL_SIZE: int = 10
     DB_MAX_OVERFLOW: int = 20
+    DB_POOL_TIMEOUT: int = 30      # seconds to wait for a free connection before the request fails with 503
     DB_POOL_RECYCLE: int = 300
     DB_POOL_PRE_PING: bool = True
+    # Server-side cap on any single SQL statement for every pooled connection (0 disables). Long jobs raise it
+    # for their own transaction with app.database.set_statement_timeout(db, ms).
+    DB_STATEMENT_TIMEOUT_MS: int = 30000
+    # Connection budget inputs (see docs/operations/DATABASE_AND_RATE_LIMITS.md): uvicorn workers, connections
+    # other processes sharing this PostgreSQL may open, the server's max_connections, and admin headroom.
+    DB_WORKERS: int = 2
+    DB_OTHER_CONNECTIONS: int = 0
+    DB_POSTGRES_MAX_CONNECTIONS: int = 100
+    DB_RESERVED_CONNECTIONS: int = 10
 
     # --- JWT (verification only -- this service never mints tokens) ---
     # MUST be byte-for-byte identical to the monolith's JWT_SECRET/JWT_ALGORITHM.
@@ -74,6 +93,16 @@ class Settings(BaseSettings):
     # endpoints respond 503) rather than silently falling back to a
     # dangerous default.
     DOCKER_LOG_PROXY_URL: str = ""
+
+    # --- Cookie-based browser authentication (mirrors backend/app/core/config.py) ---
+    # This service never issues cookies; it reads the access cookie the monolith set (same JWT secret) when the
+    # super-admin app sends `X-UniEx-App`. The cookie reaches this host because the monolith sets it with
+    # AUTH_COOKIE_DOMAIN (e.g. ".santhoshv.xyz") in production.
+    AUTH_COOKIES_ENABLED: bool = True
+    # While true, a `?token=` query token is still accepted on WebSockets (old cached frontends).
+    AUTH_LEGACY_TOKEN_BODY: bool = True
+    # Must match the monolith's value; REFRESH_TOKEN_DAYS bounds CSRF token validity the same way.
+    REFRESH_TOKEN_DAYS: int = 30
 
     # --- CORS ---
     ALLOWED_ORIGINS: Union[List[str], str] = []
@@ -118,9 +147,12 @@ class Settings(BaseSettings):
             if not item:
                 continue
             origin = str(item).strip().strip("\"'").rstrip("/")
-            if origin and origin not in seen and origin != "*":
-                seen.add(origin)
-                cleaned.append(origin)
+            if not origin or origin in seen or origin == "*" or "*" in origin:
+                continue  # credentialed CORS: never a wildcard
+            if self.is_production and origin.startswith("http://"):
+                continue  # production cookies are Secure; plain-http origins are not trusted
+            seen.add(origin)
+            cleaned.append(origin)
 
         if self.is_production:
             # Deployment overrides cannot add staging, HTTP, IP, or
@@ -170,10 +202,23 @@ class Settings(BaseSettings):
     WEBHOOK_ALLOW_PRIVATE: bool = False
     WEBHOOK_ALLOW_INSECURE: bool = False
 
+    # --- Observability (docs/operations/MONITORING_AND_ALERTING.md; same meaning as in the monolith) ---
+    SERVICE_NAME: str = "superadmin-backend"
+    RELEASE: str = "unknown"          # git SHA, set by the deploy workflow
+    ERROR_REPORTING_ENABLED: bool = True
+    ALERT_WEBHOOK_URL: Optional[str] = None   # contains a secret token: environment/secret manager only; never logged
+    ERROR_ALERT_COOLDOWN_SECONDS: int = 600
+
     # --- Rate limiting ---
     API_RATE_LIMIT: str = "120/minute"
     MUTATION_RATE_LIMIT: str = "30/minute"
     RATE_LIMITS_ENABLED: bool = True
+
+    # Per-tenant limit for authenticated non-super-admin callers (tenant from the verified token's claim), shared
+    # across workers via REDIS_URL. Several windows: "50/second;1200/minute". Super-admins are not counted.
+    TENANT_RATE_LIMITS_ENABLED: bool = True
+    TENANT_RATE_LIMIT: str = "1200/minute"
+    TENANT_RATE_LIMIT_OVERRIDES: str = ""  # server-side JSON, e.g. {"12": "5000/minute"}
 
     # Optional Redis URL for health-check probe (redis://host:port/0).
     # Leave empty to report Redis as "Not configured" on the health page.

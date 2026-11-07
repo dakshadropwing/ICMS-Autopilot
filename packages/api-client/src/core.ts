@@ -168,63 +168,152 @@ export function initApiClient(options?: {
   }
 }
 
-// ─── Token Management ────────────────────────────────────────────────────────
+// ─── Cookie session ──────────────────────────────────────────────────────────
+//
+// The access and refresh tokens live only in httpOnly cookies set by the backend; JavaScript never reads,
+// stores or sends them. Every call to the API carries `credentials: 'include'`, the app id (so each app has
+// its own cookies) and, for state-changing methods, the CSRF token the backend issues with the session.
 
-let activeToken: string | null = null;
-let activeRefreshToken: string | null = null;
+export type AppId = 'portal' | 'admin' | 'super-admin';
 
-export function getToken(): string | null {
-  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
-    return localStorage.getItem('icms_token') || activeToken;
-  }
-  return activeToken;
+let appId: AppId | null = null;
+let csrfToken: string | null = null;
+let csrfPromise: Promise<string | null> | null = null;
+let fetchInstalled = false;
+
+const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+/** Declare which app this is (call once at start-up). Also routes the app's raw `fetch` calls to the API through the cookie rules. */
+export function setAppId(id: AppId): void {
+  appId = id;
+  purgeLegacyTokens();
+  installApiFetch();
 }
 
-export function setToken(token: string | null): void {
-  activeToken = token;
-  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
-    if (token) localStorage.setItem('icms_token', token);
-    else localStorage.removeItem('icms_token');
+/** Tokens used to live in localStorage; remove any a previous release left in this browser. */
+function purgeLegacyTokens(): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.removeItem('icms_token');
+    localStorage.removeItem('icms_refresh_token');
+    localStorage.removeItem('token');
+  } catch {
+    /* storage unavailable */
   }
 }
 
-export function getRefreshToken(): string | null {
-  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
-    return localStorage.getItem('icms_refresh_token') || activeRefreshToken;
-  }
-  return activeRefreshToken;
+export function getAppId(): AppId | null {
+  return appId;
 }
 
-export function setRefreshToken(refreshToken: string | null): void {
-  activeRefreshToken = refreshToken;
-  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
-    if (refreshToken) localStorage.setItem('icms_refresh_token', refreshToken);
-    else localStorage.removeItem('icms_refresh_token');
+// A non-secret "this browser probably has a session" marker (not a token): it lets the page skip the
+// session-restore calls for anonymous visitors. The httpOnly cookies remain the only credential.
+const SESSION_HINT_KEY = 'uniex_session_hint';
+
+function writeSessionHint(on: boolean): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (on) localStorage.setItem(SESSION_HINT_KEY, '1');
+    else localStorage.removeItem(SESSION_HINT_KEY);
+  } catch {
+    /* storage unavailable */
   }
+}
+
+/** True when this browser has signed in (cookie session marker); the httpOnly cookies themselves are not readable. */
+export function hasSession(): boolean {
+  return hasSessionHint();
+}
+
+function hasSessionHint(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(SESSION_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setCsrfToken(token: string | null): void {
+  csrfToken = token;
+  if (token) writeSessionHint(true);
+}
+
+export function getCsrfToken(): string | null {
+  return csrfToken;
+}
+
+/** Forget the in-memory CSRF token (sign-out / auth failure). The cookies themselves are cleared by the backend. */
+export function clearSession(): void {
+  csrfToken = null;
+  writeSessionHint(false);
+  purgeLegacyTokens();
+}
+
+function isApiUrl(url: string): boolean {
+  const bases = [getApiBaseUrl(), getSuperadminApiBaseUrl()];
+  return bases.some((b) => !!b && url.startsWith(b));
+}
+
+/** The CSRF token for the signed-in session, fetched from the backend when this page does not have one yet. */
+export async function ensureCsrfToken(): Promise<string | null> {
+  if (csrfToken) return csrfToken;
+  if (csrfPromise) return csrfPromise;
+  csrfPromise = (async () => {
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/auth/session`, {
+        credentials: 'include',
+        headers: appId ? { 'X-UniEx-App': appId } : {},
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      setCsrfToken(typeof data?.csrf_token === 'string' ? data.csrf_token : null);
+      return csrfToken;
+    } catch {
+      return null;
+    } finally {
+      csrfPromise = null;
+    }
+  })();
+  return csrfPromise;
+}
+
+/** Apply the cookie-auth rules to a request: credentials, app id, CSRF token; never an Authorization header. */
+export async function withCookieAuth(init: RequestInit = {}, options: { csrf?: boolean } = {}): Promise<RequestInit> {
+  const headers = new Headers(init.headers as HeadersInit | undefined);
+  headers.delete('Authorization');
+  if (appId) headers.set('X-UniEx-App', appId);
+  if (options.csrf !== false && UNSAFE_METHODS.has((init.method || 'GET').toUpperCase())) {
+    const token = await ensureCsrfToken();
+    if (token) headers.set('X-CSRF-Token', token);
+  }
+  return { ...init, headers, credentials: 'include' };
+}
+
+function installApiFetch(): void {
+  if (fetchInstalled || typeof window === 'undefined' || typeof window.fetch !== 'function') return;
+  fetchInstalled = true;
+  const original = window.fetch.bind(window);
+  window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
+    if (input instanceof Request || !isApiUrl(url)) return original(input, init);
+    return original(input, await withCookieAuth(init));
+  }) as typeof window.fetch;
 }
 
 // In-flight refresh promise to prevent multiple concurrent token rotation calls
-let refreshPromise: Promise<string | null> | null = null;
+let refreshPromise: Promise<boolean> | null = null;
 
-async function attemptTokenRefresh(): Promise<string | null> {
+/** Rotate the session cookies using the refresh cookie. True when the backend issued a fresh session. */
+async function attemptTokenRefresh(): Promise<boolean> {
   if (refreshPromise) {
     return refreshPromise;
   }
 
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) {
-    return null;
-  }
-
   refreshPromise = (async () => {
     try {
-      const primaryBaseUrl = getApiBaseUrl();
+      const refreshHeaders: Record<string, string> = {};
       const currentTenantId = getTenantId();
       const currentTenantSlug = getTenantSlug();
-
-      const refreshHeaders: Record<string, string> = {
-        'Content-Type': 'application/json',
-      };
       if (currentTenantId) {
         refreshHeaders['X-Tenant-ID'] = currentTenantId;
       }
@@ -232,12 +321,11 @@ async function attemptTokenRefresh(): Promise<string | null> {
         refreshHeaders['x-tenant-slug'] = currentTenantSlug;
       }
 
-      const res = await fetch(`${primaryBaseUrl}/api/auth/refresh`, {
+      const res = await fetch(`${getApiBaseUrl()}/api/auth/refresh`, {
         method: 'POST',
-        headers: refreshHeaders,
-        body: JSON.stringify({ refresh_token: refreshToken }),
+        // Refresh is not CSRF-token protected (the page may have none after a reload); the backend checks Origin instead.
+        ...(await withCookieAuth({ method: 'POST', headers: refreshHeaders }, { csrf: false })),
       });
-
       if (!res.ok) {
         if (res.status === 503) {
           // Maintenance, not a bad session: keep the user signed in and tell the app.
@@ -247,20 +335,13 @@ async function attemptTokenRefresh(): Promise<string | null> {
             raiseMaintenance(typeof body?.detail === 'string' ? body.detail : 'The platform is under maintenance.');
           } catch { raiseMaintenance('The platform is under maintenance.'); }
         }
-        return null;
+        return false;
       }
-
       const data = await res.json();
-      if (data && data.access_token) {
-        setToken(data.access_token);
-        if (data.refresh_token) {
-          setRefreshToken(data.refresh_token);
-        }
-        return data.access_token as string;
-      }
-      return null;
+      setCsrfToken(typeof data?.csrf_token === 'string' ? data.csrf_token : null);
+      return true;
     } catch {
-      return null;
+      return false;
     } finally {
       refreshPromise = null;
     }
@@ -269,9 +350,31 @@ async function attemptTokenRefresh(): Promise<string | null> {
   return refreshPromise;
 }
 
+/**
+ * Restore the signed-in user after a page load. Never redirects: anonymous visitors simply get null.
+ * Skips the network entirely when this browser has no session marker.
+ */
+export async function restoreSession<T = unknown>(): Promise<{ user: T; csrf_token: string | null } | null> {
+  if (!hasSessionHint()) return null;
+  try {
+    const call = async () =>
+      fetch(`${getApiBaseUrl()}/api/auth/session`, await withCookieAuth({ method: 'GET' }));
+    let res = await call();
+    if (res.status === 401 && (await attemptTokenRefresh())) res = await call();
+    if (!res.ok) {
+      if (res.status === 401) clearSession();
+      return null;
+    }
+    const data = await res.json();
+    setCsrfToken(typeof data?.csrf_token === 'string' ? data.csrf_token : null);
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 function handleAuthFailure(): void {
-  setToken(null);
-  setRefreshToken(null);
+  clearSession();
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('uniex:unauthorized'));
 
@@ -283,6 +386,50 @@ function handleAuthFailure(): void {
       window.location.href = loginUrl;
     }
   }
+}
+
+// ─── Maintenance (HTTP 503 with `maintenance: true`) ─────────────────────────
+
+export interface MaintenanceInfo {
+  message: string;
+  scope: 'global' | 'tenant';
+  /** ISO-8601 UTC time the maintenance is expected to end, when the server knows it. */
+  expiresAt: string | null;
+  retryAfterSeconds: number;
+}
+
+export class MaintenanceError extends Error {
+  readonly maintenance = true;
+  readonly info: MaintenanceInfo;
+  constructor(info: MaintenanceInfo) {
+    super(info.message);
+    this.name = 'MaintenanceError';
+    this.info = info;
+  }
+}
+
+export const MAINTENANCE_EVENT = 'uniex:maintenance';
+export const MAINTENANCE_CLEARED_EVENT = 'uniex:maintenance-cleared';
+
+let maintenanceActive = false;
+
+function publishMaintenance(info: MaintenanceInfo): void {
+  maintenanceActive = true;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(MAINTENANCE_EVENT, { detail: info }));
+  }
+}
+
+function clearMaintenanceIfActive(): void {
+  if (!maintenanceActive) return;
+  maintenanceActive = false;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(MAINTENANCE_CLEARED_EVENT));
+  }
+}
+
+export function isMaintenanceError(err: unknown): err is MaintenanceError {
+  return err instanceof MaintenanceError || (err as any)?.maintenance === true;
 }
 
 export function isDevelopmentEnvironment(): boolean {
@@ -360,7 +507,6 @@ export async function request<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const token = getToken();
   const tenantId = getTenantId();
   const tenantSlug = getTenantSlug();
 
@@ -374,18 +520,14 @@ export async function request<T>(
     headers['Content-Type'] = headers['Content-Type'] || 'application/json';
   }
 
-  if (token) {
-    headers['Authorization'] = headers['Authorization'] || `Bearer ${token}`;
-  }
-
   const primaryBaseUrl = getApiBaseUrl();
+
+  const send = async (base: string): Promise<Response> =>
+    fetch(`${base}${path}`, await withCookieAuth({ ...options, headers }));
 
   let res: Response;
   try {
-    res = await fetch(`${primaryBaseUrl}${path}`, {
-      ...options,
-      headers,
-    });
+    res = await send(primaryBaseUrl);
   } catch (primaryErr: any) {
     if (isDevelopmentEnvironment()) {
       const altBaseUrl = primaryBaseUrl.includes('localhost')
@@ -396,10 +538,7 @@ export async function request<T>(
 
       if (altBaseUrl) {
         try {
-          res = await fetch(`${altBaseUrl}${path}`, {
-            ...options,
-            headers,
-          });
+          res = await send(altBaseUrl);
         } catch {
           throw new Error(
             'Unable to connect to server. Please check your network connection or try again.'
@@ -420,7 +559,16 @@ export async function request<T>(
     }
   }
 
-  // Handle 401 Unauthorized with token auto-refresh and redirect
+  // A stale or missing CSRF token (expired, or the session was re-issued elsewhere): fetch a new one and retry once.
+  if (res.status === 403 && UNSAFE_METHODS.has((options.method || 'GET').toUpperCase())) {
+    const detail = await res.clone().text().catch(() => '');
+    if (detail.includes('CSRF')) {
+      csrfToken = null;
+      res = await send(primaryBaseUrl);
+    }
+  }
+
+  // Handle 401 Unauthorized with cookie refresh and redirect
   if (res.status === 401) {
     const isAuthEndpoint =
       path.includes('/api/auth/login') ||
@@ -430,20 +578,12 @@ export async function request<T>(
 
     if (!isAuthEndpoint) {
       refreshBlockedByMaintenance = false;
-      const newAccessToken = await attemptTokenRefresh();
-      if (!newAccessToken && refreshBlockedByMaintenance) {
+      const refreshed = await attemptTokenRefresh();
+      if (!refreshed && refreshBlockedByMaintenance) {
         throw new Error('The platform is under maintenance. Please try again shortly.');
       }
-      if (newAccessToken) {
-        const retryHeaders = {
-          ...headers,
-          Authorization: `Bearer ${newAccessToken}`,
-        };
-        const retryRes = await fetch(`${primaryBaseUrl}${path}`, {
-          ...options,
-          headers: retryHeaders,
-        });
-
+      if (refreshed) {
+        const retryRes = await send(primaryBaseUrl);
         if (retryRes.ok) {
           if (retryRes.status === 204) return undefined as T;
           return retryRes.json() as Promise<T>;
@@ -474,6 +614,14 @@ export async function request<T>(
         const err = JSON.parse(text);
         if (res.status === 503 && err && err.maintenance === true) {
           raiseMaintenance(typeof err.detail === 'string' ? err.detail : 'The platform is under maintenance.');
+          const info: MaintenanceInfo = {
+            message: typeof err.detail === 'string' ? err.detail : 'The system is under maintenance.',
+            scope: err.scope === 'tenant' ? 'tenant' : 'global',
+            expiresAt: typeof err.expires_at === 'string' ? err.expires_at : null,
+            retryAfterSeconds: Number(err.retry_after_seconds) || Number(res.headers.get('Retry-After')) || 300,
+          };
+          publishMaintenance(info);
+          throw new MaintenanceError(info);
         }
         if (typeof err.detail === 'string') {
           detail = err.detail;
@@ -484,21 +632,137 @@ export async function request<T>(
         } else if (err.message) {
           detail = err.message;
         }
-      } catch {
+      } catch (parseErr) {
+        if (isMaintenanceError(parseErr)) throw parseErr;
         if (text && !text.includes('<!DOCTYPE') && !text.includes('<html')) {
           detail = text.slice(0, 150);
         }
       }
-    } catch {}
+    } catch (e) {
+      if (isMaintenanceError(e)) throw e;
+    }
     throw new Error(detail);
   }
+
+  clearMaintenanceIfActive();
 
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   try {
-    return JSON.parse(text) as T;
+    const data = JSON.parse(text);
+    // Login, refresh, session, SSO verify and impersonation redeem all return the session's CSRF token.
+    if (data && typeof data === 'object' && typeof (data as { csrf_token?: unknown }).csrf_token === 'string') {
+      setCsrfToken((data as { csrf_token: string }).csrf_token);
+    }
+    return data as T;
   } catch {
     throw new Error(`Invalid response format from server (${res.status})`);
   }
 }
 
+// ─── Browser error reporting (sanitized, rate-limited; POST /api/client-errors) ─────────────
+//
+// Uncaught errors, unhandled rejections and React render errors (each app's error.tsx) are reported without tokens, cookies,
+// headers, form values, a tenant id or the query string: only app, kind, release, message, stack and the route. The server adds
+// service/environment, the correlation id and, from a valid session only, the tenant id.
+
+export type ClientErrorKind = 'error' | 'unhandledrejection' | 'render';
+
+export interface ClientErrorReport {
+  app: AppId;
+  kind: ClientErrorKind;
+  release: string;
+  message: string;
+  stack: string;
+  route: string;
+}
+
+const MAX_MESSAGE = 500;
+const MAX_STACK = 3000;
+const MAX_PER_PAGE_SESSION = 10;
+const DEDUP_WINDOW_MS = 60_000;
+
+const REDACTIONS: Array<[RegExp, string]> = [
+  [/\bBearer\s+[A-Za-z0-9._~+/=-]{6,}/gi, 'Bearer [redacted]'],
+  [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g, '[jwt]'],
+  [/\buniex_[a-z-]+_(?:at|rt|csrf)=[^\s;,]+/gi, '[session-cookie]'],
+  [/(["']?(?:authorization|cookie|x-csrf-token|api[_-]?key|secret|password|passwd|token|access[_-]?token|refresh[_-]?token|session|otp|code|signature)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;&"'}\]]+)/gi, '$1[redacted]'],
+  [/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]'],
+  [/(?<![\w.])\+?\d[\d\s().-]{8,}\d(?![\w.])/g, '[number]'],
+  [/\b[A-Fa-f0-9]{32,}\b/g, '[hex]'],
+  [/\?[^\s)'"]*/g, '?[query-removed]'],
+  [/#[^\s)'"]+/g, '#[fragment-removed]'],
+];
+
+/** Remove credentials, personal data and URL query strings from text and cap its length. */
+export function sanitizeClientText(value: unknown, limit: number): string {
+  let text = value === null || value === undefined ? '' : String(value);
+  for (const [pattern, replacement] of REDACTIONS) text = text.replace(pattern, replacement);
+  return text.slice(0, limit);
+}
+
+const IGNORED = [/ResizeObserver loop/i, /^Script error\.?$/i, /chrome-extension:\/\//i, /moz-extension:\/\//i, /Non-Error promise rejection/i];
+
+let installed = false;
+let sentThisPage = 0;
+let reporting = false;
+const recent = new Map<string, number>();
+
+function currentRoute(): string {
+  if (typeof window === 'undefined' || !window.location) return '';
+  return window.location.pathname.slice(0, 200); // never the query string or fragment
+}
+
+/** Send one report. Never throws, never recurses, drops duplicates and anything over the per-page budget. */
+export async function reportClientError(kind: ClientErrorKind, error: unknown, release?: string): Promise<boolean> {
+  try {
+    const app = getAppId();
+    if (!app || reporting || sentThisPage >= MAX_PER_PAGE_SESSION) return false;
+    const err = error as { message?: unknown; stack?: unknown } | string | null;
+    const message = sanitizeClientText(typeof err === 'string' ? err : err?.message ?? 'unknown error', MAX_MESSAGE);
+    if (!message || IGNORED.some((re) => re.test(message))) return false;
+    const stack = sanitizeClientText(typeof err === 'object' && err ? err.stack ?? '' : '', MAX_STACK);
+    const key = `${kind}|${message}`;
+    const now = Date.now();
+    const last = recent.get(key);
+    if (last !== undefined && now - last < DEDUP_WINDOW_MS) return false;
+    recent.set(key, now);
+    sentThisPage += 1;
+    reporting = true;
+    const report: ClientErrorReport = {
+      app, kind, release: sanitizeClientText(release ?? process.env['NEXT_PUBLIC_RELEASE'] ?? 'unknown', 40),
+      message, stack, route: sanitizeClientText(currentRoute(), 200),
+    };
+    const res = await fetch(`${getApiBaseUrl()}/api/client-errors`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(report),
+      keepalive: true,
+    });
+    return res.status === 204;
+  } catch {
+    return false; // reporting must never raise
+  } finally {
+    reporting = false;
+  }
+}
+
+/** Install window-level handlers once per page. Call after setAppId(). */
+export function installErrorReporting(options: { release?: string } = {}): void {
+  if (installed || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+  installed = true;
+  window.addEventListener('error', (event: ErrorEvent) => {
+    void reportClientError('error', event.error ?? event.message, options.release);
+  });
+  window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
+    void reportClientError('unhandledrejection', event.reason, options.release);
+  });
+}
+
+/** Test hook. */
+export function _resetErrorReportingForTests(): void {
+  installed = false;
+  sentThisPage = 0;
+  reporting = false;
+  recent.clear();
+}

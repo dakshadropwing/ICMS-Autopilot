@@ -106,10 +106,8 @@ export default function CommandPalette() {
     if (query.trim().length < 2) { setEntityResults([]); return; }
     searchTimer.current = setTimeout(async () => {
       setLoading(true);
-      const token = localStorage.getItem('icms_token');
       try {
         const res = await fetch(`${getApiBaseUrl()}/api/search?q=${encodeURIComponent(query)}&limit=8`, {
-          headers: { Authorization: `Bearer ${token}` },
         });
         if (res.ok) {
           const data = await res.json();

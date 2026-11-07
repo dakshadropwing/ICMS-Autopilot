@@ -98,7 +98,10 @@ def main():
     import hmac
     import hashlib
     # Compute authoritative HMAC-SHA256 signature
-    key_secret = "rzp_test_secret_12345"
+    # Test-mode Razorpay secret for the demo environment only; supply it, it is not stored in the repository.
+    key_secret = os.environ.get("RAZORPAY_TEST_KEY_SECRET", "")
+    if not key_secret:
+        raise SystemExit("RAZORPAY_TEST_KEY_SECRET is not set (test-mode secret for the demo flow).")
     pay_id = f"pay_demo_{int(time.time())}"
     body = f"{order_id}|{pay_id}"
     sig = hmac.new(key_secret.encode(), body.encode(), hashlib.sha256).hexdigest()

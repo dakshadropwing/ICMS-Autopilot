@@ -78,7 +78,7 @@ def manifest_lane():
         db.close()
 
 
-def test_manifest_api_endpoints_workflow(client, make_user, manifest_lane):
+def test_manifest_api_endpoints_workflow(client, make_user, manifest_lane, db, make_hub):
     """Test /api/manifest endpoints for listing, PDF generation and dispatch."""
     ops_user = make_user(role="operations")
 
@@ -113,11 +113,15 @@ def test_manifest_api_endpoints_workflow(client, make_user, manifest_lane):
     )
     assert book_resp.status_code == 201, book_resp.text
     shipment_id = book_resp.json()["id"]
+    hub = make_hub()
+    from app.models.shipment import Shipment
+    db.query(Shipment).filter(Shipment.id == shipment_id).update({"hub_id": hub.id})
+    db.commit()
 
     # 2. List manifest candidate shipments
     assigned_carrier = book_resp.json().get("courier_name") or "DHL"
     list_resp = client.get(
-        f"/api/manifest/shipments?carrier_code={assigned_carrier}",
+        f"/api/manifest/shipments?carrier_code={assigned_carrier}&hub_id={hub.id}",
         headers=ops_user["headers"],
     )
     assert list_resp.status_code == 200, list_resp.text
@@ -133,6 +137,7 @@ def test_manifest_api_endpoints_workflow(client, make_user, manifest_lane):
             "manifest_no": "MAN-DHL-TEST-01",
             "date": "21-09-2026",
             "carrier_code": assigned_carrier,
+            "hub_id": hub.id,
             "shipment_ids": [shipment_id],
         },
     )
@@ -147,6 +152,7 @@ def test_manifest_api_endpoints_workflow(client, make_user, manifest_lane):
         json={
             "manifest_no": "MAN-DHL-TEST-01",
             "carrier_code": assigned_carrier,
+            "hub_id": hub.id,
             "shipment_ids": [shipment_id],
             "remarks": "Handed over to airport linehaul feeder vehicle",
         },

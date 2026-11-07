@@ -10,8 +10,8 @@
     "src"
   ],
   "scripts": {
-    "build": "node init && tsc",
-    "dev": "node init && tsc --watch"
+    "build": "tsc",
+    "dev": "tsc --watch"
   },
   "dependencies": {
     "@uniex/api-client": "workspace:*",

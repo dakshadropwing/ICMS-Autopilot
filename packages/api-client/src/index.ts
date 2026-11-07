@@ -23,12 +23,24 @@ export {
   setTenantSlug,
   getTenantSlug,
   initApiClient,
-  getToken,
-  setToken,
-  getRefreshToken,
-  setRefreshToken,
+  setAppId,
+  getAppId,
+  setCsrfToken,
+  getCsrfToken,
+  clearSession,
+  hasSession,
+  installErrorReporting,
+  reportClientError,
+  sanitizeClientText,
+  restoreSession,
+  ensureCsrfToken,
+  withCookieAuth,
+  MaintenanceError,
+  isMaintenanceError,
+  MAINTENANCE_EVENT,
+  MAINTENANCE_CLEARED_EVENT,
 } from './core';
-export type { MaintenanceNotice, TenantLock } from './core';
+export type { MaintenanceNotice, TenantLock, MaintenanceInfo, AppId, ClientErrorKind } from './core';
 
 // API namespaces and methods
 export { authApi, usersApi } from './auth';

@@ -20,8 +20,8 @@ export declare const manifestApi: {
         page?: number;
         limit?: number;
     }) => Promise<ManifestHistoryResponse>;
-    getById: (manifestId: number) => Promise<ManifestDetailResponse>;
-    downloadPdf: (manifestId: number) => Promise<Blob>;
+    getById: (manifestId: number, hubId?: number) => Promise<ManifestDetailResponse>;
+    downloadPdf: (manifestId: number, hubId?: number) => Promise<Blob>;
     dispatch: (payload: DispatchManifestPayload) => Promise<DispatchManifestResponse>;
 };
 //# sourceMappingURL=manifest.d.ts.map

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { authApi, fetchMaintenanceStatus, getToken, onMaintenance, onTenantLocked, setRefreshToken, setToken, type MaintenanceNotice, type TenantLock } from '@uniex/api-client';
+import { authApi, clearSession, fetchMaintenanceStatus, hasSession, onMaintenance, onTenantLocked, type MaintenanceNotice, type TenantLock } from '@uniex/api-client';
 import { useTenantConfig } from '@/contexts/TenantConfigContext';
 
 /**
@@ -101,7 +101,7 @@ export default function MaintenanceGate() {
     refresh();
     const off = onMaintenance(n => { activeRef.current = true; setNotice(prev => ({ ...prev, ...n, active: true })); });
     const offLock = onTenantLocked(l => setLock(l));
-    const watch = setInterval(() => { if (getToken()) authApi.me().catch(() => undefined); }, 45_000);
+    const watch = setInterval(() => { if (hasSession()) authApi.me().catch(() => undefined); }, 45_000);
     let timer: ReturnType<typeof setTimeout>;
     const loop = () => { timer = setTimeout(async () => { await refresh(); loop(); }, activeRef.current ? POLL_ACTIVE_MS : POLL_IDLE_MS); };
     loop();
@@ -138,7 +138,7 @@ export default function MaintenanceGate() {
   // ── The agency's service is paused (suspended / expired / cancelled) ──
   if (lock) {
     const signOut = () => {
-      setToken(null); setRefreshToken(null);
+      clearSession(); authApi.logout().catch(() => undefined);
       try { sessionStorage.clear(); } catch { /* ignore */ }
       window.location.href = '/login';
     };

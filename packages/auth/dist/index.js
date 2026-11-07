@@ -8,9 +8,9 @@
  * - Session management
  * - Role/permission checking
  * - Impersonation helpers
- * - Cookie management (once migrated to httpOnly)
+ * - Tenant selection storage (tokens are httpOnly cookies handled by the backend and @uniex/api-client)
  */
 export { verifyToken, decodeToken, createToken } from './jwt';
-export { getAuthHeader, setAuthCookie, clearAuthCookie, getStoredToken, setStoredToken, getStoredRefreshToken, setStoredRefreshToken, getStoredTenantId, setStoredTenantId, clearStoredTokens, } from './storage';
+export { getStoredTenantId, setStoredTenantId, clearLegacyStoredTokens } from './storage';
 export { checkPermission, hasRole, hasAnyRole } from './permissions';
 //# sourceMappingURL=index.js.map

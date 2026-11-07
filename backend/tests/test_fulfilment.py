@@ -34,10 +34,12 @@ def test_real_multipart_upload(client, make_user, png_bytes):
                            files={"file": ("p.png", png_bytes, "image/png")})
     assert response.status_code == 201
     body = response.json()
-    assert body["file_url"].startswith("/uploads/")
+    # KYC files are no longer public: the response carries a short-lived signed link, not a /uploads path.
+    assert body["file_url"].startswith("/api/kyc/signed/") and "/uploads/" not in body["file_url"]
     assert body["mime_type"] == "image/png"
     assert body["size_bytes"] == len(png_bytes)
-    assert client.get(body["file_url"]).status_code == 200
+    fetched = client.get(body["file_url"])
+    assert fetched.status_code == 200 and fetched.content == png_bytes
 
 
 def test_executable_upload_is_rejected(client, make_user):

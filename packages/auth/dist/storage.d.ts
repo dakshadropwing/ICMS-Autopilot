@@ -1,17 +1,11 @@
 /**
- * Storage utilities for authentication tokens
+ * Browser storage helpers.
  *
- * Phase 1: localStorage (temporary)
- * Phase 7: httpOnly cookies (production)
+ * Authentication tokens are NOT stored in the browser: the backend issues them as httpOnly cookies and the
+ * API client (@uniex/api-client) sends them. Only the non-secret tenant selection is kept here.
  */
-export declare function getAuthHeader(): Record<string, string>;
-export declare function setAuthCookie(token: string, refreshToken?: string): void;
-export declare function clearAuthCookie(): void;
-export declare function getStoredToken(): string | null;
-export declare function setStoredToken(token: string): void;
-export declare function getStoredRefreshToken(): string | null;
-export declare function setStoredRefreshToken(refreshToken: string): void;
 export declare function getStoredTenantId(): string | null;
 export declare function setStoredTenantId(tenantId: string | number): void;
-export declare function clearStoredTokens(): void;
+/** Remove any token a previous release left in this browser's localStorage. */
+export declare function clearLegacyStoredTokens(): void;
 //# sourceMappingURL=storage.d.ts.map

@@ -4,10 +4,12 @@ This service has NO User table and makes NO database/network call to verify
 identity on ordinary requests -- it decodes the monolith-issued JWT
 (signature only) and trusts the `role`/`sub` claims embedded in it.
 """
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core import request_context
+from app.core import auth_cookies, tenant_rate_limit
 from app.core.security import decode_access_token
 from app.database import SessionLocal
 
@@ -22,8 +24,26 @@ def get_db():
         db.close()
 
 
+def _raw_token(credentials, request):
+    """(token, from_cookie): the browser apps' session cookie wins over a stray Authorization header."""
+    cookie = auth_cookies.read_access_cookie(request) if request is not None else None
+    if cookie:
+        return cookie, True
+    return (credentials.credentials if credentials is not None else None), False
+
+
+def _enforce_cookie_csrf(request, payload, from_cookie):
+    if from_cookie:
+        try:
+            user_id = int(payload.get("sub"))
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
+        auth_cookies.enforce_csrf(request, user_id)
+
+
 def get_current_claims(
     credentials: HTTPAuthorizationCredentials = Depends(security),
+    request: Request = None,
 ) -> dict:
     """Decode and verify the bearer JWT; return claims for ANY valid user.
 
@@ -32,13 +52,14 @@ def get_current_claims(
     tenant-side requesters legitimately reach (e.g. platform live support,
     where a tenant admin opens a chat and a super-admin answers it).
     """
-    if credentials is None:
+    raw_token, from_cookie = _raw_token(credentials, request)
+    if raw_token is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Not authenticated",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    payload = decode_access_token(credentials.credentials)
+    payload = decode_access_token(raw_token)
     if payload is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -59,25 +80,30 @@ def get_current_claims(
             detail="Token has been revoked",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    _enforce_cookie_csrf(request, payload, from_cookie)
+    request_context.set_tenant_from_claims(payload)
+    tenant_rate_limit.enforce(request, payload.get("tenant_id"), payload.get("role"))
     return payload
 
 
 def get_current_superadmin_claims(
     credentials: HTTPAuthorizationCredentials = Depends(security),
+    request: Request = None,
 ) -> dict:
     """Decode and verify the bearer JWT, then require role == 'superadmin'.
 
     Returns the raw claims dict: {sub, role, email?, tenant_id?, exp, iat, jti}.
     No DB query, no network call -- purely a signature + claims check.
     """
-    if credentials is None:
+    raw_token, from_cookie = _raw_token(credentials, request)
+    if raw_token is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Not authenticated",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    payload = decode_access_token(credentials.credentials)
+    payload = decode_access_token(raw_token)
     if payload is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -107,6 +133,8 @@ def get_current_superadmin_claims(
             detail="Super admin privileges required",
         )
 
+    _enforce_cookie_csrf(request, payload, from_cookie)
+    request_context.set_tenant_from_claims(payload)
     return payload
 
 
