@@ -72,3 +72,56 @@ def test_delete_unused_plan_still_works(client, db):
     plan = Plan(name="Unused-del", code="unused-del", price_monthly=1, price_annual=1)
     db.add(plan); db.commit()
     assert client.delete(f"/api/superadmin/plans/{plan.id}", headers=_sa_headers()).status_code == 200
+
+
+# ── shared token revocation ────────────────────────────────────────────────────
+
+def _token(jti, role="superadmin"):
+    from conftest import _mint_token
+    from jose import jwt
+    import datetime
+    # mint with a specific jti
+    now = datetime.datetime.utcnow()
+    return jwt.encode(
+        {"sub": "1", "role": role, "email": "sa@example.com", "iat": now,
+         "exp": now + datetime.timedelta(hours=1), "jti": jti},
+        "test-secret-key-that-is-long-enough-to-pass-checks", algorithm="HS256")
+
+
+def test_revoke_and_is_revoked_roundtrip():
+    from app.core.revocation import revoke_jti, is_revoked
+    assert not is_revoked("jti-new-1")
+    revoke_jti("jti-new-1")
+    assert is_revoked("jti-new-1")
+    assert not is_revoked(None)
+
+
+def test_revoked_token_rejected_on_rest(client):
+    from app.core.revocation import revoke_jti
+    tok = _token("jti-rest-1")
+    h = {"Authorization": f"Bearer {tok}"}
+    assert client.get(DV_TOKEN, headers=h).status_code == 200
+    revoke_jti("jti-rest-1")
+    assert client.get(DV_TOKEN, headers=h).status_code == 401
+
+
+def test_websocket_handlers_consult_revocation_store(client, monkeypatch):
+    """Both WebSocket endpoints must check the revoked-JTI store (they previously did not)."""
+    import pytest
+    from starlette.websockets import WebSocketDisconnect
+    import app.core.revocation as rev
+    seen = []
+    monkeypatch.setattr(rev, "is_revoked", lambda jti: seen.append(jti) or True)
+    tok = _token("jti-ws-1")
+    for path in ("/api/superadmin/logs/stream/anything", "/api/superadmin/support/ws/1"):
+        with pytest.raises(WebSocketDisconnect):
+            with client.websocket_connect(f"{path}?token={tok}"):
+                pass
+    assert seen.count("jti-ws-1") == 2
+
+
+def test_usage_listing_still_works_with_batched_plans(client, monkeypatch):
+    from app.services import monolith_client
+    monkeypatch.setattr(monolith_client, "get_monthly_usage", lambda month_key, ids: {})
+    r = client.get("/api/superadmin/usage", headers=_sa_headers())
+    assert r.status_code == 200

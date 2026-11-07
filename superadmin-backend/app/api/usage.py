@@ -198,9 +198,13 @@ def list_tenant_usage(
     # they stay at zero. A failure here surfaces as a clear error rather than fake zeros.
     live = monolith_client.get_monthly_usage(month_key, [t.id for t in tenants]) or {}
 
+    # one query for all plans instead of one per tenant
+    plan_ids = {t.plan_id for t in tenants if t.plan_id}
+    plans_by_id = {p.id: p for p in db.query(Plan).filter(Plan.id.in_(plan_ids)).all()} if plan_ids else {}
+
     result = []
     for tenant in tenants:
-        plan = db.query(Plan).filter(Plan.id == tenant.plan_id).first() if tenant.plan_id else None
+        plan = plans_by_id.get(tenant.plan_id) if tenant.plan_id else None
         counts = live.get(str(tenant.id), {})
 
         def _used(metric: str) -> int:

@@ -54,6 +54,13 @@ async def stream_logs(
     if claims is None or claims.get("role") != "superadmin":
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
+    if claims.get("mfa_pending"):
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+    from app.core.revocation import is_revoked
+    if is_revoked(claims.get("jti")):
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
     if container_name not in log_service.ALLOWED_CONTAINERS:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return

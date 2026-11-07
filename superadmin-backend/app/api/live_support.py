@@ -269,6 +269,13 @@ async def support_ws(websocket: WebSocket, conversation_id: int, token: Optional
     if claims is None or claims.get("sub") is None:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
+    if claims.get("mfa_pending"):
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+    from app.core.revocation import is_revoked
+    if is_revoked(claims.get("jti")):
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
 
     db = SessionLocal()
     try:

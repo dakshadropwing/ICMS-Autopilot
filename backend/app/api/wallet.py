@@ -112,6 +112,9 @@ def admin_lookup_wallet(
     """
     query = db.query(User)
     if current_user.role != "superadmin":
+        if tenant_id is None:
+            # `User.tenant_id == None` would match users with no tenant: refuse instead
+            raise HTTPException(status_code=400, detail="Tenant context is required for wallet lookup.")
         query = query.filter(User.tenant_id == tenant_id)
 
     user: Optional[User] = None

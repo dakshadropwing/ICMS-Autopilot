@@ -101,5 +101,4 @@ config.bat
 *.tsbuildinfo
 
 # real production env files must never be tracked
-.env.production
 **/.env.production
