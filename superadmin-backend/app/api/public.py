@@ -22,7 +22,8 @@ from pydantic import BaseModel, EmailStr, field_validator
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.deps import get_db
+from app.core.deps import get_db, get_current_superadmin_claims
+from app.middleware import limiter
 from app.models.tenant import Tenant, TenantBranding, TenantDomain, TenantSubscription, Plan
 from app.models.audit_log import AuditLog
 
@@ -182,6 +183,7 @@ def _domain_challenge_token(tenant_id: int, domain: str) -> str:
 def get_domain_verification_token(
     tenant_id: int,
     domain: str,
+    claims: dict = Depends(get_current_superadmin_claims),
     db: Session = Depends(get_db),
 ):
     """Return the DNS TXT record value the tenant must add to verify ownership.
@@ -208,6 +210,7 @@ def get_domain_verification_token(
 def verify_domain(
     tenant_id: int,
     domain: str,
+    claims: dict = Depends(get_current_superadmin_claims),
     db: Session = Depends(get_db),
 ):
     """Perform DNS TXT lookup to verify domain ownership.
@@ -287,6 +290,7 @@ class TrialSignupIn(BaseModel):
 
 
 @router.post("/signup/trial", status_code=status.HTTP_201_CREATED)
+@limiter.limit("3/minute")
 def self_service_trial_signup(
     body: TrialSignupIn,
     request: Request,
@@ -372,11 +376,20 @@ def self_service_trial_signup(
     # Fire-and-forget provisioning (best-effort; superadmin can retry)
     try:
         from app.services import superadmin_service as svc
-        from app.models.provisioning import TenantProvisioningEvent
+        # The call used to pass keyword arguments the function does not accept; the TypeError
+        # was swallowed below, so provisioning silently never ran. Idempotent: the
+        # subscription created above is detected and skipped.
         svc._advance_tenant_provisioning(
-            tenant=tenant,
-            admin_claims={"sub": None, "email": body.admin_email, "role": "self_signup"},
             db=db,
+            tenant=tenant,
+            duration_months=settings.TRIAL_DURATION_MONTHS,
+            sub_amount=0.0,
+            plan_id_for_sub=plan.id if plan else 0,
+            now=now,
+            ends_at=trial_end,
+            features_to_enable=svc._DEFAULT_ENABLED_FEATURES,
+            target_status="trial",
+            admin_password=None,
         )
     except Exception:
         _log.exception("Self-signup provisioning failed for tenant %s; will need retry", tenant.id)

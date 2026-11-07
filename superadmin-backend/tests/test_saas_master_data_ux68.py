@@ -194,9 +194,11 @@ class TestCustomDomainsAndDNSVerification:
         lookup_res = client.get(f"/api/public/tenant-by-domain?domain={custom_domain}")
         assert lookup_res.status_code == 404
 
+        dv_headers = sa_headers()  # domain verification now requires a super-admin session
         # 5. Fetch domain verification token
         token_res = client.get(
-            f"/api/public/domain-verification-token?tenant_id={tenant_id}&domain={custom_domain}"
+            f"/api/public/domain-verification-token?tenant_id={tenant_id}&domain={custom_domain}",
+            headers=dv_headers,
         )
         assert token_res.status_code == 200
         token_data = token_res.json()
@@ -207,7 +209,8 @@ class TestCustomDomainsAndDNSVerification:
         # 6. Attempt verification without DNS setup -> should fail gracefully
         with patch("dns.resolver.resolve", side_effect=Exception("NXDOMAIN")):
             verify_res = client.post(
-                f"/api/public/domain-verification?tenant_id={tenant_id}&domain={custom_domain}"
+                f"/api/public/domain-verification?tenant_id={tenant_id}&domain={custom_domain}",
+                headers=dv_headers,
             )
             assert verify_res.status_code == 200
             assert verify_res.json()["verified"] is False
@@ -217,7 +220,8 @@ class TestCustomDomainsAndDNSVerification:
         mock_answer.strings = [challenge_token.encode("utf-8")]
         with patch("dns.resolver.resolve", return_value=[mock_answer]):
             verify_res = client.post(
-                f"/api/public/domain-verification?tenant_id={tenant_id}&domain={custom_domain}"
+                f"/api/public/domain-verification?tenant_id={tenant_id}&domain={custom_domain}",
+                headers=dv_headers,
             )
             assert verify_res.status_code == 200
             assert verify_res.json()["verified"] is True

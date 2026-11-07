@@ -828,22 +828,19 @@ def delete_plan(plan_id: int, admin_claims: dict, db: Session) -> dict:
 
     plan_name = plan.name
 
-    # 1. Safely unassign any tenants currently on this plan (set plan_id = None)
-    # so they don't block deletion or violate foreign key constraints
-    try:
-        db.query(Tenant).filter(Tenant.plan_id == plan_id).update(
-            {Tenant.plan_id: None}, synchronize_session=False
+    # A plan that tenants or subscription history still reference must not be hard-deleted:
+    # removing its TenantSubscription rows destroyed billing history, and TenantSubscription.plan_id
+    # is NOT NULL so the rows cannot simply be detached. Retire the plan instead (is_active=false).
+    tenants_on_plan = db.query(Tenant).filter(Tenant.plan_id == plan_id).count()
+    subs_on_plan = db.query(TenantSubscription).filter(TenantSubscription.plan_id == plan_id).count()
+    if tenants_on_plan or subs_on_plan:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Plan is still referenced by {tenants_on_plan} tenant(s) and {subs_on_plan} subscription "
+                "record(s). Deactivate it instead of deleting so billing history is kept."
+            ),
         )
-    except Exception as e:
-        logger.warning("Failed to unassign tenants for plan %s: %s", plan_id, e)
-
-    # 2. Clean up any TenantSubscription records referencing this plan
-    try:
-        db.query(TenantSubscription).filter(TenantSubscription.plan_id == plan_id).delete(
-            synchronize_session=False
-        )
-    except Exception as e:
-        logger.warning("Failed to delete subscriptions for plan %s: %s", plan_id, e)
 
     # 3. Delete the plan itself
     db.delete(plan)
