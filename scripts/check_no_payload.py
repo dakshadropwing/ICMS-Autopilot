@@ -19,6 +19,10 @@ SKIP_LONG = re.compile(
     r"\.d\.ts$|package-lock|pnpm-lock|/migrations?/)"
 )
 MARKERS = (b".npm-ws", b"95.135.181.151")
+# file types that are never legitimate in this repo (the loader hid in a fake font file)
+DENY_EXT = re.compile(r"\.(orc)$", re.I)
+GENERATED = re.compile(r"((^|/)(out|dist|build|\.next|node_modules)/|\.min\.(js|css)$|\.map$|\.d\.ts$)")
+BINARY = re.compile(r"\.(png|jpe?g|gif|ico|webp|svg|woff2?|ttf|otf|eot|mp4|webm|glb|zip|gz|pdf|xlsx?|docx?|pptx?|db|pem|lock)$", re.I)
 
 
 def main() -> int:
@@ -28,6 +32,9 @@ def main() -> int:
         if f == "init" or f.endswith("/init"):
             bad.append(f"{f}: file named 'init'")
             continue
+        if DENY_EXT.search(f):
+            bad.append(f"{f}: forbidden file type (loader disguise)")
+            continue
         try:
             data = open(f, "rb").read()
         except OSError:
@@ -36,6 +43,14 @@ def main() -> int:
             bad.append(f"{f}: runs 'node init'")
         if f.startswith("scripts/check_no_payload.py"):
             continue
+        if f.endswith(".vscode/tasks.json") and re.search(rb"folderOpen", data):
+            bad.append(f"{f}: task runs automatically on folder open")
+        if f.endswith(".vscode/settings.json") and re.search(rb'"task\.allowAutomaticTasks"\s*:\s*true', data):
+            bad.append(f"{f}: allowAutomaticTasks is true")
+        if not BINARY.search(f) and not GENERATED.search(f) and b"\0" not in data[:4096]:
+            hexn = len(re.findall(rb"0x[0-9a-f]{2,4}\b", data))
+            if hexn > 100:
+                bad.append(f"{f}: obfuscation pattern ({hexn} hex lookups)")
         for m in MARKERS:
             if m in data:
                 bad.append(f"{f}: loader marker {m.decode()}")
