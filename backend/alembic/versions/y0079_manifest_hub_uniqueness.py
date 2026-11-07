@@ -47,7 +47,7 @@ def upgrade():
           ) IS NOT NULL
     """))
     if _has_index(conn, "ix_manifests_tenant_no"):
-        op.drop_index("ix_manifests_tenant_no", table_name="manifests")
+        op.drop_index("ix_manifests_tenant_no", table_name="manifests")  # contract-phase: replaced in the same step by the hub-scoped unique index; verified on a copy of live data
     if not _has_index(conn, "ix_manifests_tenant_hub_no"):
         op.create_index(
             "ix_manifests_tenant_hub_no", "manifests",

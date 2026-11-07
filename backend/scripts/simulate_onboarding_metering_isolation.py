@@ -14,6 +14,7 @@ Simulates & Verifies:
 6. Metering & Plan Quota Enforcement (Shipment Limits, Staff User Limits, Usage Reporting)
 """
 import os
+import secrets
 import sys
 import time
 import uuid
@@ -27,8 +28,8 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fi
 BACKEND_DIR = os.path.join(REPO_ROOT, "backend")
 SUPERADMIN_DIR = os.path.join(REPO_ROOT, "superadmin-backend")
 
-SHARED_INTERNAL_SECRET = "sim-shared-secret-key-32-chars-long-00000"
-SHARED_JWT_SECRET = "sim-jwt-secret-key-at-least-32-chars-long-000"
+SHARED_INTERNAL_SECRET = os.environ.get("SIM_INTERNAL_SECRET") or secrets.token_hex(32)
+SHARED_JWT_SECRET = os.environ.get("SIM_JWT_SECRET") or secrets.token_hex(32)
 
 MONOLITH_PORT = 8005
 SUPERADMIN_PORT = 8105
