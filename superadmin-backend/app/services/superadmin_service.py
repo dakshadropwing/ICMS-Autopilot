@@ -518,7 +518,10 @@ def _advance_tenant_provisioning(
             db.commit()
 
     except Exception as exc:
+        tenant_id = tenant.id
         db.rollback()
+        # re-fetch: the rollback expired the instance and a half-applied step may have changed the row
+        tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first() or tenant
         failing_step = tenant.provisioning_status or STEP_CREATED
         tenant.provisioning_error = str(exc)[:2000]
         db.commit()
@@ -1594,8 +1597,8 @@ def revoke_superadmin_sessions(session_ids: List[str], actor_user_id: Optional[i
 
 
 def revoke_superadmin_session_by_jti(token_jti: str, actor_user_id: Optional[int], db: Session) -> dict:
-    from app.core.cache import token_blacklist_cache
-    token_blacklist_cache.set(f"revoked_jti:{token_jti}", True, ttl_seconds=86400)
+    from app.core.revocation import revoke_jti
+    revoke_jti(token_jti)
     try:
         result = monolith_client.revoke_session_by_jti(token_jti, actor_user_id)
     except Exception:
