@@ -41,6 +41,8 @@ PERMISSION_CATALOG: List[tuple[str, str, str]] = [
     ("billing.view", "View billing & revenue", "Commercial"),
     ("billing.invoice", "Issue tax invoices and edit the seller profile", "Commercial"),
     ("subscriptions.manage", "Extend / change / cancel subscriptions", "Commercial"),
+    ("leads.view", "View website enquiries (marketing leads)", "Commercial"),
+    ("leads.manage", "Triage website enquiries", "Commercial"),
     # Features & integrations
     ("features.manage", "Toggle tenant feature flags", "Platform"),
     ("integrations.view", "View platform integrations", "Platform"),

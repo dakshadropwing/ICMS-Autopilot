@@ -25,8 +25,10 @@ from app.models.live_support import SupportConversation, SupportMessage
 from app.models.provisioning import TenantProvisioningEvent
 from app.models.usage import TenantUsage
 from app.models.announcement import SystemAnnouncement
+from app.models.lead import MarketingLead
 
 __all__ = [
+    "MarketingLead",
     "TenantProvisioningEvent",
     "Role",
     "Permission",
