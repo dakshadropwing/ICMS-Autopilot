@@ -900,13 +900,14 @@ async function publicRequest<T>(path: string): Promise<T> {
 
 export const publicApi = {
   getBranding: (slug: string) => publicRequest<PublicBranding>(`/api/public/branding/${slug}`),
+  // These two endpoints now require a super-admin session (cookie + CSRF), so they go through
+  // the authenticated request() helper instead of an anonymous fetch.
   getDomainVerificationToken: (tenantId: number, domain: string) =>
-    publicRequest<{ domain: string; record_type: string; record_name: string; record_value: string; instructions: string }>(
+    request<{ domain: string; record_type: string; record_name: string; record_value: string; instructions: string }>(
       `/api/public/domain-verification-token?tenant_id=${tenantId}&domain=${encodeURIComponent(domain)}`
     ),
   verifyDomain: (tenantId: number, domain: string) =>
-    fetch(`${getSuperadminApiBaseUrl()}/api/public/domain-verification?tenant_id=${tenantId}&domain=${encodeURIComponent(domain)}`, { method: 'POST' })
-      .then(r => r.json()),
+    request<any>(`/api/public/domain-verification?tenant_id=${tenantId}&domain=${encodeURIComponent(domain)}`, { method: 'POST' }),
   getQuota: (slug: string) => publicRequest<any>(`/api/public/quota/${slug}`),
 };
 
