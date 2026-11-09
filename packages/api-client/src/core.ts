@@ -410,6 +410,9 @@ export class MaintenanceError extends Error {
 
 export const MAINTENANCE_EVENT = 'uniex:maintenance';
 export const MAINTENANCE_CLEARED_EVENT = 'uniex:maintenance-cleared';
+/** Fired when the API rejects a request because a tenant module is switched off. */
+export const FEATURE_DISABLED_EVENT = 'uniex:feature-disabled';
+const FEATURE_DISABLED_PREFIX = 'FEATURE_DISABLED:';
 
 let maintenanceActive = false;
 
@@ -640,6 +643,15 @@ export async function request<T>(
       }
     } catch (e) {
       if (isMaintenanceError(e)) throw e;
+    }
+    if (res.status === 403 && detail.startsWith(FEATURE_DISABLED_PREFIX)) {
+      detail = detail.slice(FEATURE_DISABLED_PREFIX.length).trim();
+      if (typeof window !== 'undefined') {
+        // The app's cached feature flags are stale (e.g. a module was switched
+        // off in another tab); listeners refetch them so the UI can lock the
+        // section instead of showing this error inside the page.
+        window.dispatchEvent(new CustomEvent(FEATURE_DISABLED_EVENT, { detail: { message: detail } }));
+      }
     }
     throw new Error(detail);
   }

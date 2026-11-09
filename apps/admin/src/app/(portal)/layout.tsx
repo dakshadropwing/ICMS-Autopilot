@@ -1187,10 +1187,24 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <div className="flex flex-1 items-center justify-center py-16">
                   <div className="max-w-md rounded-2xl border border-[var(--border-subtle,rgba(128,128,128,0.25))] p-10 text-center">
                     <ShieldAlert className="mx-auto mb-4 h-10 w-10 opacity-60" aria-hidden />
-                    <h2 className="text-lg font-bold">This section isn&apos;t included in your plan</h2>
-                    <p className="mt-2 text-sm opacity-70">
-                      <strong>{blockedItem.name}</strong> is not enabled for your account. Ask your platform administrator to enable {blockedItem.name}.
-                    </p>
+                    <h2 className="text-lg font-bold">This module isn&apos;t enabled</h2>
+                    {user?.role === 'admin' || user?.role === 'superadmin' ? (
+                      <>
+                        <p className="mt-2 text-sm opacity-70">
+                          <strong>{blockedItem.name}</strong> is switched off for your organization. Turn on its module to use this section.
+                        </p>
+                        <Link
+                          href="/plugins"
+                          className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+                        >
+                          Enable in Plugins &amp; Add-ons
+                        </Link>
+                      </>
+                    ) : (
+                      <p className="mt-2 text-sm opacity-70">
+                        <strong>{blockedItem.name}</strong> is switched off for your organization. Ask your administrator to enable it.
+                      </p>
+                    )}
                   </div>
                 </div>
               ) : children}

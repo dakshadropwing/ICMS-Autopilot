@@ -9,8 +9,15 @@ import {
 } from 'lucide-react';
 import { tenantApi } from '@uniex/api-client';
 import { Button } from '@uniex/shared-ui';
+import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
 import PageIntro from './PageIntro';
 import Link from 'next/link';
+
+type Toast = { message: string; tone: 'success' | 'error' };
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 export interface PluginItem {
   code: string;
@@ -60,7 +67,27 @@ export default function PluginsSection() {
   const [configModalPlugin, setConfigModalPlugin] = useState<PluginItem | null>(null);
   const [configJsonStr, setConfigJsonStr] = useState<string>('{}');
   const [saveConfigLoading, setSaveConfigLoading] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [configError, setConfigError] = useState<string | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const { refresh: refreshFeatureFlags } = useFeatureFlags();
+
+  const showToast = (message: string, tone: Toast['tone'] = 'success') => {
+    setToast({ message, tone });
+    setTimeout(() => setToast(null), tone === 'error' ? 5000 : 3500);
+  };
+
+  const closeConfigModal = () => {
+    if (saveConfigLoading) return;
+    setConfigModalPlugin(null);
+    setConfigError(null);
+  };
+
+  useEffect(() => {
+    if (!configModalPlugin) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeConfigModal(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   const loadPlugins = async () => {
     try {
@@ -87,16 +114,17 @@ export default function PluginsSection() {
       const newStatus = !plugin.is_enabled;
       const api = tenantApi as any;
       const res = await api.togglePlugin(plugin.key, newStatus);
-      
-      // Update local state
+      const enabled = typeof res?.is_enabled === 'boolean' ? res.is_enabled : newStatus;
+
       setPlugins(prev =>
-        prev.map(p => (p.key === plugin.key ? { ...p, is_enabled: newStatus } : p))
+        prev.map(p => (p.key === plugin.key ? { ...p, is_enabled: enabled } : p))
       );
-      
-      setToastMessage(res.message);
-      setTimeout(() => setToastMessage(null), 3500);
+      showToast(res?.message || `${plugin.name} ${enabled ? 'activated' : 'deactivated'}.`);
+      // Sidebar sections and route locks read the feature flags; refresh them
+      // now instead of waiting for the next full page load.
+      void refreshFeatureFlags();
     } catch (err: any) {
-      alert(err?.message || 'Failed to update plugin state.');
+      showToast(err?.message || 'Failed to update plugin state.', 'error');
     } finally {
       setActionLoading(null);
     }
@@ -104,32 +132,42 @@ export default function PluginsSection() {
 
   const handleOpenConfigModal = (plugin: PluginItem) => {
     setConfigModalPlugin(plugin);
+    setConfigError(null);
     setConfigJsonStr(JSON.stringify(plugin.config || plugin.default_config || {}, null, 2));
   };
 
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!configModalPlugin) return;
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(configJsonStr);
+    } catch (err: any) {
+      setConfigError(`This isn't valid JSON: ${err?.message || 'check for missing brackets, quotes or trailing commas'}.`);
+      return;
+    }
+    if (!isPlainObject(parsed)) {
+      setConfigError('The configuration must be a JSON object, e.g. { "dpi": 203 }.');
+      return;
+    }
+
     try {
       setSaveConfigLoading(true);
-      let parsed = {};
-      try {
-        parsed = JSON.parse(configJsonStr);
-      } catch (e) {
-        alert('Invalid JSON formatting in configuration editor.');
-        return;
-      }
-
+      setConfigError(null);
       const api = tenantApi as any;
-      await api.updatePluginConfig(configModalPlugin.key, parsed);
+      const res = await api.updatePluginConfig(configModalPlugin.key, parsed);
+      // Show what the server stored (defaults merged in), not just what was typed.
+      const savedConfig = isPlainObject(res?.config) ? res.config : parsed;
       setPlugins(prev =>
-        prev.map(p => (p.key === configModalPlugin.key ? { ...p, config: parsed } : p))
+        prev.map(p => (p.key === configModalPlugin.key
+          ? { ...p, config: savedConfig, ...(typeof res?.is_enabled === 'boolean' ? { is_enabled: res.is_enabled } : {}) }
+          : p))
       );
-      setToastMessage(`Configuration for ${configModalPlugin.name} saved.`);
-      setTimeout(() => setToastMessage(null), 3000);
+      showToast(`Configuration for ${configModalPlugin.name} saved.`);
       setConfigModalPlugin(null);
     } catch (err: any) {
-      alert(err?.message || 'Failed to save plugin configuration.');
+      setConfigError(err?.message || 'Failed to save plugin configuration.');
     } finally {
       setSaveConfigLoading(false);
     }
@@ -154,13 +192,32 @@ export default function PluginsSection() {
     );
   }
 
+  if (error && plugins.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px] text-center px-4" role="alert">
+        <AlertCircle className="mb-3 text-red-500" size={28} />
+        <h2 className="text-sm font-bold text-[var(--text-primary)]">Couldn&apos;t load the plugins catalog</h2>
+        <p className="text-xs text-[var(--text-secondary)] mt-1 max-w-md">{error}</p>
+        <Button variant="secondary" size="sm" className="mt-4 flex items-center gap-1.5" onClick={loadPlugins}>
+          <RefreshCw size={13} />
+          <span>Retry</span>
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6">
       {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-zinc-900 text-white rounded-xl shadow-2xl border border-zinc-700 text-xs font-semibold animate-in slide-in-from-bottom duration-200">
-          <CheckCircle2 size={16} className="text-emerald-400" />
-          <span>{toastMessage}</span>
+      {toast && (
+        <div
+          role={toast.tone === 'error' ? 'alert' : 'status'}
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-zinc-900 text-white rounded-xl shadow-2xl border border-zinc-700 text-xs font-semibold animate-in slide-in-from-bottom duration-200"
+        >
+          {toast.tone === 'error'
+            ? <AlertCircle size={16} className="text-red-400" />
+            : <CheckCircle2 size={16} className="text-emerald-400" />}
+          <span>{toast.message}</span>
         </div>
       )}
 
@@ -182,7 +239,7 @@ export default function PluginsSection() {
               <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">100% Deterministic</span>
             </div>
             <p className="text-xs text-zinc-300 mt-1 max-w-2xl leading-relaxed">
-              Every add-on is engineered as high-throughput, mission-critical business software. Zero halluncinations, strict cryptographic audit logs, and sub-millisecond barcode scan latencies.
+              Every add-on is engineered as high-throughput, mission-critical business software. Zero hallucinations, strict cryptographic audit logs, and sub-millisecond barcode scan latencies.
             </p>
           </div>
         </div>
@@ -305,6 +362,7 @@ export default function PluginsSection() {
                       checked={plugin.is_enabled}
                       disabled={isToggling}
                       onChange={() => handleToggle(plugin)}
+                      aria-label={`${plugin.is_enabled ? 'Disable' : 'Enable'} ${plugin.name}`}
                       className="sr-only peer"
                     />
                     <div className="w-11 h-6 bg-zinc-200 peer-focus:outline-none rounded-full peer dark:bg-zinc-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-zinc-600 peer-checked:bg-emerald-500"></div>
@@ -375,15 +433,24 @@ export default function PluginsSection() {
 
       {/* Configuration Modal */}
       {configModalPlugin && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          onClick={closeConfigModal}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="plugin-config-title"
+            onClick={e => e.stopPropagation()}
+            className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4"
+          >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 bg-[var(--bg-surface-hover)] rounded-lg">
                   <Sliders size={18} className="text-[var(--brand-primary)]" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                  <h3 id="plugin-config-title" className="text-sm font-bold text-[var(--text-primary)]">
                     {configModalPlugin.name} Configuration
                   </h3>
                   <p className="text-[11px] text-[var(--text-secondary)] font-mono">
@@ -392,7 +459,9 @@ export default function PluginsSection() {
                 </div>
               </div>
               <button
-                onClick={() => setConfigModalPlugin(null)}
+                type="button"
+                onClick={closeConfigModal}
+                aria-label="Close"
                 className="p-1 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]"
               >
                 <X size={18} />
@@ -409,10 +478,21 @@ export default function PluginsSection() {
                 </p>
                 <textarea
                   value={configJsonStr}
-                  onChange={e => setConfigJsonStr(e.target.value)}
+                  onChange={e => { setConfigJsonStr(e.target.value); if (configError) setConfigError(null); }}
                   rows={8}
-                  className="w-full font-mono text-xs p-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-hover)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                  spellCheck={false}
+                  aria-invalid={configError ? true : undefined}
+                  aria-describedby={configError ? 'plugin-config-error' : undefined}
+                  className={`w-full font-mono text-xs p-3 rounded-xl border bg-[var(--bg-surface-hover)] text-[var(--text-primary)] focus:outline-none focus:ring-2 ${
+                    configError ? 'border-red-500 focus:ring-red-500/40' : 'border-[var(--border-strong)] focus:ring-[var(--brand-primary)]'
+                  }`}
                 />
+                {configError && (
+                  <p id="plugin-config-error" role="alert" className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium text-red-600 dark:text-red-400">
+                    <AlertCircle size={13} className="shrink-0 mt-px" />
+                    <span>{configError}</span>
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border-subtle)]">
@@ -420,7 +500,7 @@ export default function PluginsSection() {
                   type="button"
                   variant="secondary"
                   size="sm"
-                  onClick={() => setConfigModalPlugin(null)}
+                  onClick={closeConfigModal}
                   disabled={saveConfigLoading}
                 >
                   Cancel

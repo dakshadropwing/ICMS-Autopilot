@@ -56,6 +56,8 @@ export declare class MaintenanceError extends Error {
 }
 export declare const MAINTENANCE_EVENT = "uniex:maintenance";
 export declare const MAINTENANCE_CLEARED_EVENT = "uniex:maintenance-cleared";
+/** Fired when the API rejects a request because a tenant module is switched off. */
+export declare const FEATURE_DISABLED_EVENT = "uniex:feature-disabled";
 export declare function isMaintenanceError(err: unknown): err is MaintenanceError;
 export declare function isDevelopmentEnvironment(): boolean;
 export interface MaintenanceNotice {

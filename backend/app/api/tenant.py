@@ -865,7 +865,8 @@ def toggle_modular_plugin(
         TenantFeature.feature_key == plugin_key,
     ).first()
 
-    old_state = feat.is_enabled if feat else False
+    # With no override row the effective state is the plan entitlement, not False.
+    old_state = feat.is_enabled if feat else _plugin_effective_state(db, tenant_id, plugin_key)["is_enabled"]
     new_state = payload.enabled
 
     if not feat:
@@ -912,14 +913,20 @@ def update_modular_plugin_config(
     tenant_id: int = Depends(get_tenant_id),
     current_user: User = Depends(require_role("admin", "superadmin")),
 ):
-    """Update configuration parameters for an active modular plugin."""
+    """Replace the configuration of a modular plugin.
+
+    Saving a config never changes whether the plugin is enabled (that is a
+    billing decision made only through /toggle), and the saved object
+    replaces the previous one, so keys removed in the editor are removed."""
     import json
     from app.core.plugins import PLUGINS_BY_KEY
     from app.models.tenant import TenantFeature
+    from app.models.audit_log import AuditLog
 
     if plugin_key not in PLUGINS_BY_KEY:
         raise HTTPException(status_code=404, detail=f"Plugin '{plugin_key}' not recognized in canonical registry")
 
+    before = _plugin_effective_state(db, tenant_id, plugin_key)
     feat = db.query(TenantFeature).filter(
         TenantFeature.tenant_id == tenant_id,
         TenantFeature.feature_key == plugin_key,
@@ -929,24 +936,43 @@ def update_modular_plugin_config(
         feat = TenantFeature(
             tenant_id=tenant_id,
             feature_key=plugin_key,
-            is_enabled=True,
+            is_enabled=before["is_enabled"],
             config=json.dumps(payload.config),
         )
         db.add(feat)
     else:
-        try:
-            curr = json.loads(feat.config) if feat.config else {}
-        except Exception:
-            curr = {}
-        curr.update(payload.config)
-        feat.config = json.dumps(curr)
+        feat.config = json.dumps(payload.config)
 
+    db.add(AuditLog(
+        tenant_id=tenant_id,
+        actor_id=current_user.id,
+        actor_email=current_user.email,
+        actor_role=current_user.role,
+        action="PLUGIN_CONFIG_UPDATED",
+        entity_type="TenantFeature",
+        entity_id=str(tenant_id),
+        old_value=json.dumps({"plugin": plugin_key, "config": before["config"]}),
+        new_value=json.dumps({"plugin": plugin_key, "config": payload.config}),
+    ))
     db.commit()
+
+    after = _plugin_effective_state(db, tenant_id, plugin_key)
     return {
         "success": True,
         "key": plugin_key,
-        "config": json.loads(feat.config),
+        "config": after["config"],
+        "is_enabled": after["is_enabled"],
         "message": "Plugin configuration updated successfully.",
     }
+
+
+def _plugin_effective_state(db: Session, tenant_id: int, plugin_key: str) -> dict:
+    """The plugin's current effective state (plan entitlement + overrides),
+    as GET /plugins reports it."""
+    from app.core.plugins import get_plugin_status_for_tenant
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant organization not found")
+    return next(p for p in get_plugin_status_for_tenant(tenant, db) if p["key"] == plugin_key)
 
 

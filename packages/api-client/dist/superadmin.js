@@ -344,6 +344,24 @@ export const systemAnnouncementsApi = {
         method: 'DELETE',
     }),
 };
+export const marketingLeadsApi = {
+    list: (filters = {}) => {
+        const qs = new URLSearchParams();
+        for (const [key, value] of Object.entries(filters)) {
+            if (value === undefined || value === '' || value === false)
+                continue;
+            qs.set(key, String(value));
+        }
+        const query = qs.toString();
+        return request(`/api/superadmin/leads${query ? `?${query}` : ''}`);
+    },
+    setStatus: (id, status) => request(`/api/superadmin/leads/${encodeURIComponent(id)}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+    }),
+    /** Permanently erase an enquiry (GDPR erasure). Needs leads.manage; audited server-side. */
+    remove: (id) => request(`/api/superadmin/leads/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
 async function publicRequest(path) {
     const base = getSuperadminApiBaseUrl();
     const res = await fetch(`${base}${path}`, { method: 'GET' });
@@ -353,9 +371,10 @@ async function publicRequest(path) {
 }
 export const publicApi = {
     getBranding: (slug) => publicRequest(`/api/public/branding/${slug}`),
-    getDomainVerificationToken: (tenantId, domain) => publicRequest(`/api/public/domain-verification-token?tenant_id=${tenantId}&domain=${encodeURIComponent(domain)}`),
-    verifyDomain: (tenantId, domain) => fetch(`${getSuperadminApiBaseUrl()}/api/public/domain-verification?tenant_id=${tenantId}&domain=${encodeURIComponent(domain)}`, { method: 'POST' })
-        .then(r => r.json()),
+    // These two endpoints now require a super-admin session (cookie + CSRF), so they go through
+    // the authenticated request() helper instead of an anonymous fetch.
+    getDomainVerificationToken: (tenantId, domain) => request(`/api/public/domain-verification-token?tenant_id=${tenantId}&domain=${encodeURIComponent(domain)}`),
+    verifyDomain: (tenantId, domain) => request(`/api/public/domain-verification?tenant_id=${tenantId}&domain=${encodeURIComponent(domain)}`, { method: 'POST' }),
     getQuota: (slug) => publicRequest(`/api/public/quota/${slug}`),
 };
 /** Same cookie-session pattern as supportWsUrl -- see above. */

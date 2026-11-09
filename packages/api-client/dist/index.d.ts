@@ -6,7 +6,7 @@
  * This is the main export file. All API methods and types are re-exported here
  * for easy importing across all frontend applications.
  */
-export { getApiBaseUrl, getSuperadminApiBaseUrl, BASE_URL, SUPERADMIN_BASE_URL, isDevelopmentEnvironment, request, onMaintenance, onTenantLocked, fetchMaintenanceStatus, setTenantId, getTenantId, setTenantSlug, getTenantSlug, initApiClient, setAppId, getAppId, setCsrfToken, getCsrfToken, clearSession, hasSession, installErrorReporting, reportClientError, sanitizeClientText, restoreSession, ensureCsrfToken, withCookieAuth, MaintenanceError, isMaintenanceError, MAINTENANCE_EVENT, MAINTENANCE_CLEARED_EVENT, } from './core';
+export { getApiBaseUrl, getSuperadminApiBaseUrl, BASE_URL, SUPERADMIN_BASE_URL, isDevelopmentEnvironment, request, onMaintenance, onTenantLocked, fetchMaintenanceStatus, setTenantId, getTenantId, setTenantSlug, getTenantSlug, initApiClient, setAppId, getAppId, setCsrfToken, getCsrfToken, clearSession, hasSession, installErrorReporting, reportClientError, sanitizeClientText, restoreSession, ensureCsrfToken, withCookieAuth, MaintenanceError, isMaintenanceError, MAINTENANCE_EVENT, MAINTENANCE_CLEARED_EVENT, FEATURE_DISABLED_EVENT, } from './core';
 export type { MaintenanceNotice, TenantLock, MaintenanceInfo, AppId, ClientErrorKind } from './core';
 export { authApi, usersApi } from './auth';
 export { settingsApi } from './settings';
@@ -27,7 +27,8 @@ export { announcementsApi } from './announcements';
 export { pricingAdminApi } from './pricing-admin';
 export { crmApi } from './crm';
 export type { BillingSellerProfile, BillingSellerProfileInput } from './superadmin';
-export { superadminApi, systemAnnouncementsApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl, logsApi, logStreamWsUrl, usageApi, publicApi } from './superadmin';
+export { superadminApi, systemAnnouncementsApi, marketingLeadsApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl, logsApi, logStreamWsUrl, usageApi, publicApi } from './superadmin';
+export type { MarketingLead, MarketingLeadFilters, MarketingLeadStatus } from './superadmin';
 export type { TenantUsageRow, PublicBranding } from './superadmin';
 export type { RbacPermission, RbacRole, LoggableContainer } from './superadmin';
 export { tenantLiveSupportApi, tenantSupportWsUrl } from './live-support';

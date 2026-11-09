@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { authApi, usersApi, settingsApi, type AuthSessionItem, type AuthSecurityEvent, type OpsDefaultsSettings } from '@/lib/api';
 import {
@@ -154,9 +155,29 @@ function mapSecurityEvent(e: AuthSecurityEvent): SecurityLog {
   };
 }
 
+// Deep-link aliases for ?tab=. There is no separate branding tab: the
+// white-label part of the branding module (custom SMTP) lives under Notifications.
+const TAB_ALIASES: Record<string, { tab: string; anchor?: string }> = {
+  branding: { tab: 'notifications', anchor: 'white-label-smtp' },
+};
+
 export default function SettingsSection() {
   const { user, refreshUser } = useAuth();
   const [activeTab, setActiveTab] = useState<string>('security');
+
+  // Deep links such as /settings?tab=notifications (used by the Plugins page).
+  const tabParam = useSearchParams()?.get('tab') ?? '';
+  useEffect(() => {
+    if (!tabParam) return;
+    const alias = TAB_ALIASES[tabParam];
+    const target = alias?.tab ?? tabParam;
+    if (!TABS.some(t => t.id === target)) return;
+    setActiveTab(target);
+    if (alias?.anchor) {
+      const id = alias.anchor;
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
+  }, [tabParam]);
 
   // Password state
   const [password, setPassword] = useState({ current: '', new: '', confirm: '' });
@@ -1923,7 +1944,7 @@ export default function SettingsSection() {
               </form>
 
               {/* ─── Per-Tenant Custom White-Label SMTP Gateway ─── */}
-              <div className="border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-5">
+              <div id="white-label-smtp" className="scroll-mt-24 border border-[var(--border-soft)] rounded-xl p-6 bg-[var(--bg-card)] space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border-soft)] pb-4">
                   <div>
                     <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">

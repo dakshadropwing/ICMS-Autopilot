@@ -39,6 +39,7 @@ export {
   isMaintenanceError,
   MAINTENANCE_EVENT,
   MAINTENANCE_CLEARED_EVENT,
+  FEATURE_DISABLED_EVENT,
 } from './core';
 export type { MaintenanceNotice, TenantLock, MaintenanceInfo, AppId, ClientErrorKind } from './core';
 

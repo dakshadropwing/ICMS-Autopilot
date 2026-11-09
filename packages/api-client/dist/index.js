@@ -7,7 +7,7 @@
  * for easy importing across all frontend applications.
  */
 // Core API utilities and configuration
-export { getApiBaseUrl, getSuperadminApiBaseUrl, BASE_URL, SUPERADMIN_BASE_URL, isDevelopmentEnvironment, request, onMaintenance, onTenantLocked, fetchMaintenanceStatus, setTenantId, getTenantId, setTenantSlug, getTenantSlug, initApiClient, setAppId, getAppId, setCsrfToken, getCsrfToken, clearSession, hasSession, installErrorReporting, reportClientError, sanitizeClientText, restoreSession, ensureCsrfToken, withCookieAuth, MaintenanceError, isMaintenanceError, MAINTENANCE_EVENT, MAINTENANCE_CLEARED_EVENT, } from './core';
+export { getApiBaseUrl, getSuperadminApiBaseUrl, BASE_URL, SUPERADMIN_BASE_URL, isDevelopmentEnvironment, request, onMaintenance, onTenantLocked, fetchMaintenanceStatus, setTenantId, getTenantId, setTenantSlug, getTenantSlug, initApiClient, setAppId, getAppId, setCsrfToken, getCsrfToken, clearSession, hasSession, installErrorReporting, reportClientError, sanitizeClientText, restoreSession, ensureCsrfToken, withCookieAuth, MaintenanceError, isMaintenanceError, MAINTENANCE_EVENT, MAINTENANCE_CLEARED_EVENT, FEATURE_DISABLED_EVENT, } from './core';
 // API namespaces and methods
 export { authApi, usersApi } from './auth';
 export { settingsApi } from './settings';
@@ -24,7 +24,7 @@ export { blogApi } from './blog';
 export { announcementsApi } from './announcements';
 export { pricingAdminApi } from './pricing-admin';
 export { crmApi } from './crm';
-export { superadminApi, systemAnnouncementsApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl, logsApi, logStreamWsUrl, usageApi, publicApi } from './superadmin';
+export { superadminApi, systemAnnouncementsApi, marketingLeadsApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl, logsApi, logStreamWsUrl, usageApi, publicApi } from './superadmin';
 export { tenantLiveSupportApi, tenantSupportWsUrl } from './live-support';
 export { carrierApi } from './carriers';
 export { walletApi } from './wallet';

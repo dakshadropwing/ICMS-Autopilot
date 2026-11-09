@@ -490,6 +490,43 @@ export declare const systemAnnouncementsApi: {
         id: number;
     }>;
 };
+/** Website enquiries (demo / quote / contact) from the ShippySoft marketing site. */
+export type MarketingLeadStatus = 'new' | 'contacted' | 'qualified' | 'demo_scheduled' | 'closed_won' | 'closed_lost';
+export type MarketingLead = {
+    id: string;
+    source: string;
+    intent: 'demo' | 'quote' | 'contact' | 'waitlist';
+    full_name: string;
+    email: string;
+    company: string;
+    job_title: string | null;
+    website: string | null;
+    country: string;
+    volume_tier: string | null;
+    improvement_notes: string;
+    contact_method: string | null;
+    phone: string | null;
+    consent_given: boolean;
+    status: MarketingLeadStatus;
+    is_priority: boolean;
+    submitted_at: string | null;
+    created_at: string;
+};
+export type MarketingLeadFilters = {
+    intent?: MarketingLead['intent'];
+    status?: MarketingLeadStatus;
+    priority_only?: boolean;
+    date_from?: string;
+    date_to?: string;
+    limit?: number;
+    offset?: number;
+};
+export declare const marketingLeadsApi: {
+    list: (filters?: MarketingLeadFilters) => Promise<MarketingLead[]>;
+    setStatus: (id: string, status: MarketingLeadStatus) => Promise<MarketingLead>;
+    /** Permanently erase an enquiry (GDPR erasure). Needs leads.manage; audited server-side. */
+    remove: (id: string) => Promise<void>;
+};
 export interface PublicBranding {
     slug: string;
     portal_name: string;
