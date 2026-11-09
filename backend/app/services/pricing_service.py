@@ -1211,6 +1211,8 @@ def calculate_pricing_for_customer(req: PricingRequest, db: Session, tenant_id: 
         option.recommended_vendor_name = None
 
     for st in response.service_tiers:
+        # Which tier is most profitable internally is a margin signal too.
+        st.internal_recommended = False
         st.gross_margin_amount = 0.0
         st.margin_amount = 0.0
         st.gross_margin_percentage = 0.0

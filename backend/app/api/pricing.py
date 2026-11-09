@@ -106,10 +106,15 @@ def calculate_rate(
     if current_user:
         tenant_id = getattr(current_user, "tenant_id", None)
     else:
-        # Public quotes use only a mapped request host to identify the tenant;
-        # caller-controlled tenant headers cannot select another tenant's gate.
-        from app.core.deps import resolve_tenant_for_authentication
-        tenant_id = resolve_tenant_for_authentication(request, db)
+        # Public quotes resolve the calling storefront the same way the public
+        # tenant config/branding does (X-Tenant-ID/slug, then the browser Origin,
+        # then Host). Every portal calls one shared API host, so a Host-only
+        # lookup quoted every tenant's storefront with the API host's tenant.
+        # Unmapped callers get the platform default (never tenant 1). Public
+        # quotes are sanitized and carry no customer-specific rules, so a
+        # spoofed header can only reveal what that tenant's own site shows.
+        from app.core.deps import resolve_tenant_from_request
+        tenant_id = resolve_tenant_from_request(request, db)
     if current_user and current_user.role == "superadmin" and x_tenant_id:
         try:
             tenant_id = int(x_tenant_id)
