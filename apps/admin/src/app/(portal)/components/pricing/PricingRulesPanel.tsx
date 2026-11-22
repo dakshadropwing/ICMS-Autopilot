@@ -573,18 +573,15 @@ function GlobalDefaultsSubpanel({
             <label className="flex flex-col gap-1.5">
               <span className="font-bold text-[var(--text-secondary)] dark:text-slate-300">Carrier Routing Mode</span>
               <select
-                value={config.carrier_assignment_mode || 'auto'}
-                onChange={(e) => handleChange('carrier_assignment_mode', e.target.value)}
-                className="px-3 py-2 bg-[var(--bg-surface)]/80 dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10 rounded-xl text-xs font-semibold text-[var(--text-primary)] dark:text-white focus:bg-[var(--bg-card)] dark:focus:bg-slate-900 focus:border-emerald-600 dark:focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/15 outline-none cursor-pointer transition-all"
+                value="manual"
+                disabled
+                className="px-3 py-2 bg-[var(--bg-surface)]/80 dark:bg-[var(--bg-card)]/5 border border-[var(--border-soft)] dark:border-white/10 rounded-xl text-xs font-semibold text-[var(--text-primary)] dark:text-white opacity-90 cursor-not-allowed"
               >
-                <option value="auto">Auto-Assign (Auto bind least-cost vendor for chosen tier)</option>
-                <option value="manual">Manual Admin Review (Keep pending with recommendation)</option>
+                <option value="manual">Manual Admin Review (Strict policy: Always pending admin assignment)</option>
               </select>
             </label>
             <p className="text-[11px] text-[var(--text-muted)] dark:text-slate-400 leading-relaxed">
-              {(config.carrier_assignment_mode || 'auto') === 'auto'
-                ? 'When a customer books a service tier, the system automatically assigns the lowest-cost 3PL vendor. Admins can still override.'
-                : 'When a customer books, carrier assignment is held in "Pending Admin Approval" with the lowest-cost vendor recommended for 1-click approval.'}
+              Automatic vendor assigning is completely disabled. When a customer books, carrier assignment is held in &quot;Pending Admin Approval&quot; with the lowest-cost vendor recommended for 1-click staff/admin assignment before handover.
             </p>
           </div>
         </div>

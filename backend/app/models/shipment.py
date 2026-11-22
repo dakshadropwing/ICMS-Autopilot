@@ -78,7 +78,7 @@ class Shipment(Base):
     carrier_code = Column(String, nullable=True, index=True)                          # 3PL vendor code: DHL, FEDEX, ATLANTIC, etc.
     recommended_carrier_code = Column(String, nullable=True, index=True)              # System evaluated lowest cost vendor code
     recommended_courier_name = Column(String, nullable=True)                          # System evaluated lowest cost vendor name
-    carrier_assignment_status = Column(String, default="auto_assigned", nullable=True, index=True) # auto_assigned, pending_admin_approval, admin_assigned
+    carrier_assignment_status = Column(String, default="pending_admin_approval", nullable=True, index=True) # pending_admin_approval, admin_assigned
     base_price = Column(Float, nullable=True)
     fuel_surcharge = Column(Float, nullable=True)
     remote_area_surcharge = Column(Float, default=0.0)

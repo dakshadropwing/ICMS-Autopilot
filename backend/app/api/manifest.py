@@ -73,6 +73,19 @@ def _resolve_hub(
         hub_id = current_user.hub_id
 
     if hub_id is None:
+        if current_user.hub_id:
+            hub_id = current_user.hub_id
+        else:
+            default_hub = (
+                db.query(Hub)
+                .filter(Hub.tenant_id == tenant_id, Hub.is_active.is_(True))
+                .order_by(Hub.id.asc())
+                .first()
+            )
+            if default_hub:
+                hub_id = default_hub.id
+
+    if hub_id is None:
         if required:
             raise HTTPException(status_code=400, detail="hub_id is required: select the hub for this manifest")
         return None

@@ -1481,18 +1481,12 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Service Tier &amp; Carrier Assignment</span>
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                          shipment.carrier_assignment_status === 'pending_admin_approval'
+                          vendorUnassigned || shipment.carrier_assignment_status === 'pending_admin_approval'
                             ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-300 dark:border-amber-700'
-                            : shipment.carrier_assignment_status === 'auto_assigned'
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-700'
                             : 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-300 dark:border-blue-700'
                         }`}>
-                          {vendorUnassigned
-                            ? 'No Vendor Assigned'
-                            : shipment.carrier_assignment_status === 'pending_admin_approval'
-                            ? 'Pending Admin Approval'
-                            : shipment.carrier_assignment_status === 'auto_assigned'
-                            ? 'Auto-Assigned'
+                          {vendorUnassigned || shipment.carrier_assignment_status === 'pending_admin_approval'
+                            ? 'Pending Admin Assignment'
                             : 'Admin-Assigned'}
                         </span>
                       </div>

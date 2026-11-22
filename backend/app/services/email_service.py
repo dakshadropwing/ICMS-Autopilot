@@ -478,7 +478,7 @@ def send_password_reset(to_email: str, reset_token: str, full_name: str = "") ->
         return
 
     name_str  = full_name or "there"
-    reset_url = f"{PORTAL_URL}/reset-password?token={reset_token}&email={to_email}"
+    reset_url = f"{PORTAL_URL}/login?view=reset&email={to_email}&token={reset_token}"
     subject   = "Reset your UniEx password"
 
     html = f"""<!DOCTYPE html><html><head>{_CSS}</head><body>

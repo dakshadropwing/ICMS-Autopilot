@@ -35,10 +35,8 @@ _ALLOCATABLE_STATUSES = ("received_hub", "weight_verified", "awb_generated")
 
 
 def auto_assignment_opted_in(configured_mode: Optional[str]) -> bool:
-    """True only when the tenant asks for "auto" AND the platform opt-in flag is on."""
-    return (configured_mode or "").strip().lower() == "auto" and bool(
-        getattr(settings, "AUTO_VENDOR_ASSIGNMENT_ENABLED", False)
-    )
+    """Always False: auto assignment is completely disabled across the platform."""
+    return False
 
 
 def vendor_assigned(shipment: Shipment) -> bool:

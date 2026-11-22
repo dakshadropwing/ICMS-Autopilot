@@ -348,12 +348,15 @@ def verify_login_otp(email: str, otp: str, db: Session, user_id: Optional[int] =
         detail="Invalid or expired OTP. Please request a new one.",
     )
 
-    challenge = (
-        db.query(EmailOTP)
-        .filter(EmailOTP.email == key, EmailOTP.user_id == user_id, EmailOTP.consumed_at.is_(None))
-        .order_by(EmailOTP.id.desc())
-        .first()
+    query = db.query(EmailOTP).filter(
+        EmailOTP.email == key,
+        EmailOTP.consumed_at.is_(None),
     )
+    if user_id is not None:
+        from sqlalchemy import or_
+        query = query.filter(or_(EmailOTP.user_id == user_id, EmailOTP.user_id.is_(None)))
+
+    challenge = query.order_by(EmailOTP.id.desc()).first()
 
     if challenge is None or challenge.expires_at < now:
         raise generic_failure

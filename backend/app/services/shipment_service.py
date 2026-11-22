@@ -291,16 +291,12 @@ def _resolve_pricing(
         carrier_code = req.carrier_code
         courier_name = chosen.courier_name
         assignment_status = "admin_assigned"
-    elif assign_mode == "manual":
-        # No vendor is chosen automatically; an admin assigns one. The recommendation is display-only.
+    else:
+        # Manual assignment only: all bookings remain pending for admin review.
+        # Auto-assignment is completely disabled across the platform.
         carrier_code = None
         courier_name = "Pending Admin Assignment"
         assignment_status = "pending_admin_approval"
-    else:
-        # Auto-assign lowest cost vendor in chosen service tier
-        carrier_code = chosen.carrier_code
-        courier_name = chosen.courier_name
-        assignment_status = "auto_assigned"
 
     return {
         "courier_name": courier_name,

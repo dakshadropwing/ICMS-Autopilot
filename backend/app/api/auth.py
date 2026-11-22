@@ -536,6 +536,21 @@ def forgot_password(request: Request, body: ForgotPasswordRequest, db: Session =
         full_name=user.full_name or "",
     )
 
+    if user.phone:
+        try:
+            from app.services.notification_service import send_sms, send_twilio_whatsapp
+            sms_text = f"Your UniEx password reset code is {token}. Valid for 15 minutes. Do not share."
+            send_sms(user.phone, sms_text, otp_code=token, tenant_id=user.tenant_id)
+            wa_text = (
+                f"🔐 *UniEx Password Reset*\n\n"
+                f"Your reset code is: *{token}*\n\n"
+                f"⏱ Valid for 15 minutes.\n"
+                f"⚠️ Do not share this code with anyone."
+            )
+            send_twilio_whatsapp(user.phone, wa_text, tenant_id=user.tenant_id)
+        except Exception as _sms_err:
+            logging.getLogger("icms.auth").warning("Failed to dispatch reset code via SMS/WhatsApp to %s: %s", user.phone, _sms_err)
+
     if not settings.is_production:
         print(f"\n[DEV MODE] Password reset code for {user.email}: {token}\n", flush=True)
 
@@ -632,7 +647,7 @@ def login_otp_complete(
         if not totp.verify(body.otp, valid_window=1) and not _consume_backup_code(db, user, body.otp):
             raise HTTPException(status_code=400, detail="Invalid 2FA code.")
     else:
-        verify_login_otp(user.email, body.otp, db)
+        verify_login_otp(user.email, body.otp, db, user_id=user.id)
     user.is_verified = True
     db.commit()
 

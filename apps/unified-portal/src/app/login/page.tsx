@@ -152,6 +152,17 @@ function LoginContent() {
     if (err) {
       setError(decodeURIComponent(err));
     }
+    const token = searchParams.get('token');
+    const email = searchParams.get('email');
+    const reqView = searchParams.get('view');
+    if (token || reqView === 'reset') {
+      setView('reset');
+      if (token) setFpCode(token);
+      if (email) setFpEmail(decodeURIComponent(email));
+    } else if (reqView === 'forgot') {
+      setView('forgot');
+      if (email) setFpEmail(decodeURIComponent(email));
+    }
   }, [searchParams]);
 
   const routeByRole = useCallback(
