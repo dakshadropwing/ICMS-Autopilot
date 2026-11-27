@@ -452,9 +452,8 @@ def login_user(db: Session, req: LoginRequest, client_ip: str = "unknown", reque
             dev_otp=dev_code,
         )
 
-    # Email OTP 2FA is bypassed for admin and super admin panel staff,
-    # and bypassed in development / when ALLOW_DEV_OTP is enabled.
-    if user.role == "customer" and (settings.is_production and not getattr(settings, "ALLOW_DEV_OTP", False)):
+    # Email OTP 2FA for customers only if MFA is explicitly enabled on the account
+    if user.role == "customer" and user.mfa_enabled:
         from app.services.otp_service import generate_login_otp
         dev_code = generate_login_otp(user.email, db, user_id=user.id)
         mfa_token = create_access_token(

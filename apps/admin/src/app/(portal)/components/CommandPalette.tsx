@@ -52,7 +52,6 @@ const NAV_PAGES: { label: string; href: string; group: string; roles?: string[] 
   { label: 'Staff Management', href: '/staff', group: 'People', roles: [] },
   { label: 'KYC Queue', href: '/kyc', group: 'People', roles: ['operations'] },
   { label: 'Blog Articles', href: '/blog', group: 'Marketing & Content', roles: ['crm', 'marketing'] },
-  { label: 'Website CMS', href: '/cms', group: 'Marketing & Content', roles: ['crm', 'marketing'] },
   { label: 'Promo Coupons', href: '/coupons', group: 'Marketing & Content', roles: ['crm', 'marketing'] },
   { label: 'Support Helpdesk', href: '/support', group: 'Marketing & Content', roles: ['operations', 'crm', 'marketing'] },
   { label: 'Live Support', href: '/live-support', group: 'Marketing & Content', roles: ['operations', 'crm', 'marketing'] },

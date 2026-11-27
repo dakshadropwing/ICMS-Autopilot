@@ -7,6 +7,11 @@ export const businessKycApi = {
         form.append('file', file, file.name);
         return request(`/api/business-kyc/${docType}`, { method: 'POST', body: form });
     },
+    review: (docId, status, rejectionReason) =>
+        request(`/api/business-kyc/${docId}/review`, {
+            method: 'POST',
+            body: JSON.stringify({ status, rejection_reason: rejectionReason }),
+        }),
     /** The document file as a Blob (the endpoint needs the session cookie, so it cannot be a plain link). */
     fetchFile: async (docId) => {
         const headers = {};

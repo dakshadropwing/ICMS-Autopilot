@@ -311,14 +311,14 @@ function MiniSparkline({
     tone === 'brand'
       ? '#2e7d32'
       : tone === 'sky'
-      ? '#0284c7'
-      : tone === 'indigo'
-      ? '#4f46e5'
-      : tone === 'amber'
-      ? '#d97706'
-      : tone === 'teal'
-      ? '#0d9488'
-      : '#64748b';
+        ? '#0284c7'
+        : tone === 'indigo'
+          ? '#4f46e5'
+          : tone === 'amber'
+            ? '#d97706'
+            : tone === 'teal'
+              ? '#0d9488'
+              : '#64748b';
 
   return (
     <svg width={w} height={h} className="shrink-0 overflow-visible" aria-hidden="true">
@@ -352,7 +352,7 @@ export function PricingKpiStrip({
   onNavigateTab,
 }: {
   data: PricingKpiData;
-  onNavigateTab: (tab: 'rates' | 'rules' | 'import' | 'overview') => void;
+  onNavigateTab: (tab: 'rates' | 'rules' | 'import' | 'overview' | 'calculator') => void;
 }) {
   const kpis = [
     {
@@ -371,7 +371,7 @@ export function PricingKpiStrip({
       key: 'zones',
       label: 'Mapped Zones',
       value: num.format(data.totalZones),
-      note: 'Worldwide corridors',
+      note: 'Global destinations',
       noteTone: 'sky' as Tone,
       icon: Globe,
       tone: 'sky' as Tone,
@@ -381,7 +381,7 @@ export function PricingKpiStrip({
     },
     {
       key: 'slabs',
-      label: 'Rate Slabs Master',
+      label: 'Weight Slabs',
       value: num.format(data.totalSlabs),
       note: 'Weight breaks active',
       noteTone: 'indigo' as Tone,
@@ -393,20 +393,20 @@ export function PricingKpiStrip({
     },
     {
       key: 'margin',
-      label: 'Baseline Margin',
+      label: 'Profit Margin',
       value: `${data.globalMargin.toFixed(1)}%`,
-      note: 'System commercial floor',
+      note: 'Platform default floor',
       icon: Percent,
       tone: 'brand' as Tone,
       featured: true,
-      title: 'Configure commercial margin',
+      title: 'Configure commercial profit margin',
       onClick: () => onNavigateTab('rules'),
     },
     {
       key: 'fuel',
-      label: 'Avg Fuel Index',
+      label: 'Avg Fuel Surcharge',
       value: `${data.avgFuelSurcharge.toFixed(1)}%`,
-      note: 'Aviation jet index',
+      note: 'Carrier surcharge',
       noteTone: 'amber' as Tone,
       icon: Fuel,
       tone: 'amber' as Tone,
@@ -416,13 +416,13 @@ export function PricingKpiStrip({
     },
     {
       key: 'health',
-      label: 'Tariff Integrity',
+      label: 'Rate Card Health',
       value: `${data.healthScore}%`,
-      note: data.criticalIssues === 0 ? '0 anomalies detected' : `${data.criticalIssues} critical fixes needed`,
+      note: data.criticalIssues === 0 ? 'All rates verified' : `${data.criticalIssues} critical fixes needed`,
       noteTone: (data.criticalIssues === 0 ? 'teal' : 'red') as Tone,
       icon: Activity,
       tone: (data.criticalIssues === 0 ? 'teal' : 'red') as Tone,
-      title: 'Review tariff anomalies & health',
+      title: 'Review rate card anomalies & health',
       onClick: () => {
         const el = document.getElementById('tariff-health-audit-section');
         if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -488,8 +488,8 @@ export function PricingKpiStrip({
                     featured
                       ? 'text-white/85'
                       : kpi.noteTone
-                      ? TONES[kpi.noteTone].text
-                      : 'text-[var(--text-subtle)]'
+                        ? TONES[kpi.noteTone].text
+                        : 'text-[var(--text-subtle)]'
                   )}
                 >
                   <span className="truncate font-medium">{kpi.note}</span>
@@ -551,7 +551,7 @@ export function CarrierPortfolioPanel({
   onSelectPartner: (code: string) => void;
   onToggleActive: (partner: DeliveryPartner, active: boolean) => void;
   onOpenAddModal: () => void;
-  onNavigateTab?: (tab: 'rates' | 'rules') => void;
+  onNavigateTab?: (tab: 'rates' | 'rules' | 'overview' | 'calculator' | 'import') => void;
 }) {
   return (
     <Panel
@@ -671,22 +671,21 @@ export function CarrierPortfolioPanel({
                     </span>
                   </div>
 
-                  {isSelected ? (
-                    <div className="flex items-center gap-2">
-                      {onNavigateTab && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onNavigateTab('rates');
-                          }}
-                          className="text-[11px] font-bold text-[var(--brand-hover)] hover:underline flex items-center gap-0.5"
-                        >
-                          Manage Slabs <ChevronRight size={11} />
-                        </button>
-                      )}
-                    </div>
-                  ) : null}
+                  <div className="flex items-center gap-2">
+                    {onNavigateTab && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectPartner(p.code);
+                          onNavigateTab('rates');
+                        }}
+                        className="text-[11px] font-bold text-[var(--brand-hover)] dark:text-emerald-400 hover:underline flex items-center gap-0.5 cursor-pointer"
+                      >
+                        Manage Rates <ChevronRight size={11} />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             );
@@ -969,8 +968,8 @@ export function AutomatedTariffHealthPanel({
                 item.level === 'critical'
                   ? 'bg-rose-50/80 border-rose-200 text-rose-900 dark:bg-rose-500/10 dark:border-rose-400/20 dark:text-rose-200'
                   : item.level === 'warning'
-                  ? 'bg-amber-50/80 border-amber-200 text-amber-900 dark:bg-amber-500/10 dark:border-amber-400/20 dark:text-amber-200'
-                  : 'bg-emerald-50/80 border-emerald-200 text-emerald-900 dark:bg-emerald-500/10 dark:border-emerald-400/20 dark:text-emerald-200'
+                    ? 'bg-amber-50/80 border-amber-200 text-amber-900 dark:bg-amber-500/10 dark:border-amber-400/20 dark:text-amber-200'
+                    : 'bg-emerald-50/80 border-emerald-200 text-emerald-900 dark:bg-emerald-500/10 dark:border-emerald-400/20 dark:text-emerald-200'
               )}
             >
               <div className="flex items-start justify-between gap-2">
@@ -1016,7 +1015,7 @@ export function EmbeddedRateSandboxPanel({
 }: {
   partners: DeliveryPartner[];
   activePartnerCode: string;
-  onNavigateTab: (tab: 'rates' | 'rules') => void;
+  onNavigateTab?: (tab: 'rates' | 'rules' | 'overview' | 'calculator' | 'import') => void;
 }) {
   const [destinationCountry, setDestinationCountry] = useState('United States');
   const [actualWeight, setActualWeight] = useState<number>(2.5);
@@ -1134,7 +1133,7 @@ Generated via UNiEx Pricing Intelligence`;
             </label>
             <SearchableCountrySelect
               value={destinationCountry}
-              onChange={(c) => setDestinationCountry(c)}
+              onChange={(c: string) => setDestinationCountry(c)}
               placeholder="Search destination country..."
             />
           </div>
@@ -1264,8 +1263,8 @@ Generated via UNiEx Pricing Intelligence`;
                 const badgeClass = isExpress
                   ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-300 border-amber-300/80'
                   : isEconomy
-                  ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-900 dark:text-emerald-300 border-emerald-300/80'
-                  : 'bg-blue-100 dark:bg-blue-500/20 text-blue-900 dark:text-blue-300 border-blue-300/80';
+                    ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-900 dark:text-emerald-300 border-emerald-300/80'
+                    : 'bg-blue-100 dark:bg-blue-500/20 text-blue-900 dark:text-blue-300 border-blue-300/80';
 
                 return (
                   <div
@@ -1473,7 +1472,7 @@ export function PricingAutomationsPanel({
   onBatchSyncFuel,
   onOpenMarginAdjuster,
 }: {
-  onNavigateTab: (tab: 'rates' | 'rules' | 'import') => void;
+  onNavigateTab: (tab: 'rates' | 'rules' | 'import' | 'overview' | 'calculator') => void;
   onOpenUploadModal: () => void;
   onOpenTestBench: () => void;
   onExportCsv: () => void;
@@ -1482,40 +1481,40 @@ export function PricingAutomationsPanel({
 }) {
   const tools = [
     {
-      title: 'Universal AI Rate Importer',
-      desc: 'Process PDF or Excel rate sheets instantly using AWS Textract OCR table recognition.',
-      icon: Upload,
-      tone: 'brand' as Tone,
-      action: () => onNavigateTab('import'),
-      btnText: 'Launch Importer',
+      title: 'Live Rate Calculator',
+      desc: 'Simulate customer shipping prices, compare carriers side-by-side, and copy instant quotes.',
+      icon: Calculator,
+      tone: 'indigo' as Tone,
+      action: onOpenTestBench,
+      btnText: 'Open Calculator',
     },
     {
-      title: 'Batch Sync Jet Fuel Surcharge',
-      desc: 'One-click sync of active carrier fuel surcharge against monthly aviation jet indices.',
-      icon: Fuel,
-      tone: 'amber' as Tone,
-      action: onBatchSyncFuel,
-      btnText: 'Sync Index',
-    },
-    {
-      title: 'Baseline Margin Quick-Shift',
-      desc: 'Quickly adjust system commercial margin floor across all active booking routes.',
+      title: 'Adjust Profit Margin',
+      desc: 'Set baseline commercial profit margin (currently applied on top of carrier costs).',
       icon: Percent,
       tone: 'brand' as Tone,
       action: onOpenMarginAdjuster || (() => onNavigateTab('rules')),
       btnText: 'Adjust Margin',
     },
     {
-      title: 'Full Rate Calculator Bench',
-      desc: 'Advanced multi-box dimensional volumetric weight simulator & margin stress-tester.',
-      icon: Calculator,
-      tone: 'indigo' as Tone,
-      action: onOpenTestBench,
-      btnText: 'Open Bench',
+      title: 'Sync Fuel Surcharges',
+      desc: 'Update aviation fuel surcharge percentage across all active carriers in one click.',
+      icon: Fuel,
+      tone: 'amber' as Tone,
+      action: onBatchSyncFuel,
+      btnText: 'Sync Surcharge',
     },
     {
-      title: 'Export Tariff Master (CSV)',
-      desc: 'Download all zones, slabs, and pricing rules as a structured Excel/CSV file.',
+      title: 'Rate Sheet Importer',
+      desc: 'Upload PDF or Excel rate sheets with automated OCR table extraction.',
+      icon: Upload,
+      tone: 'brand' as Tone,
+      action: () => onNavigateTab('import'),
+      btnText: 'Upload Sheet',
+    },
+    {
+      title: 'Export Tariff Sheets',
+      desc: 'Download all zones, weight slabs, and pricing rules as a CSV spreadsheet.',
       icon: Download,
       tone: 'teal' as Tone,
       action: onExportCsv,
@@ -1525,7 +1524,7 @@ export function PricingAutomationsPanel({
 
   return (
     <Panel
-      title="Pricing Automations & Quick Toolbench"
+      title="Quick Actions & Pricing Tools"
       icon={Zap}
       tone="violet"
       className="lg:col-span-3 @4xl:col-span-3"

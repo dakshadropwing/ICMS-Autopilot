@@ -32,7 +32,7 @@ import {
   CARRIER_BRAND_CONFIG,
 } from './pricing/PricingDashboardPanels';
 
-export type PricingTab = 'overview' | 'rates' | 'rules' | 'import';
+export type PricingTab = 'overview' | 'calculator' | 'rates' | 'rules' | 'import';
 
 interface VendorPricingMasterSectionProps {
   initialTab?: PricingTab;
@@ -371,7 +371,7 @@ export default function VendorPricingMasterSection({
             </h1>
           </div>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Enterprise tariff matrix management, automated margin protection & rate card intelligence
+            Manage carrier shipping rates, fuel surcharges, profit margins, and calculate live quotes.
           </p>
         </div>
 
@@ -394,9 +394,9 @@ export default function VendorPricingMasterSection({
           </Button>
 
           <Button
-            variant="outline"
+            variant={activeTab === 'calculator' ? 'primary' : 'outline'}
             className="btn-compact"
-            onClick={() => setIsBenchOpen(true)}
+            onClick={() => setActiveTab('calculator')}
           >
             <Calculator size={14} className="mr-1.5" />
             Rate Calculator
@@ -423,10 +423,57 @@ export default function VendorPricingMasterSection({
             onClick={() => setShowAddVendorModal(true)}
           >
             <Plus size={14} className="mr-1.5" />
-            Add Vendor
+            Add Carrier
           </Button>
         </div>
       </header>
+
+      {/* ── Visual Pricing Formula & Quick Margin Helper ── */}
+      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:px-5 rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-emerald-50/90 via-teal-50/60 to-emerald-50/90 dark:from-emerald-950/30 dark:via-teal-950/20 dark:to-emerald-950/30 dark:border-emerald-500/20 shadow-2xs">
+        <div className="flex items-center gap-3 flex-wrap text-xs sm:text-sm">
+          <span className="inline-flex items-center justify-center size-7 rounded-xl bg-emerald-600 text-white font-black text-xs shadow-xs">
+            ₹
+          </span>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+            <span className="font-bold text-emerald-950 dark:text-emerald-200">
+              Live Pricing Formula:
+            </span>
+            <div className="flex items-center gap-1.5 flex-wrap font-medium text-emerald-900 dark:text-emerald-300 text-xs">
+              <span className="px-2 py-0.5 rounded-md bg-white/80 dark:bg-white/10 font-semibold border border-emerald-200 dark:border-white/10">Base Carrier Cost</span>
+              <span className="text-emerald-600 font-bold">+</span>
+              <span className="px-2 py-0.5 rounded-md bg-white/80 dark:bg-white/10 font-semibold border border-emerald-200 dark:border-white/10" title="Aviation Jet Fuel Surcharge">Fuel (~{kpiData.avgFuelSurcharge.toFixed(1)}%)</span>
+              <span className="text-emerald-600 font-bold">+</span>
+              <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white font-bold shadow-2xs" title="Platform Profit Margin">Profit Margin ({globalConfig.margin_percentage ?? 22}%)</span>
+              <span className="text-emerald-600 font-bold">+</span>
+              <span className="px-2 py-0.5 rounded-md bg-white/80 dark:bg-white/10 font-semibold border border-emerald-200 dark:border-white/10" title="Goods & Services Tax">GST ({globalConfig.gst_percentage ?? 18}%)</span>
+              <span className="text-emerald-600 font-bold">=</span>
+              <span className="px-2.5 py-0.5 rounded-md bg-emerald-800 text-white font-black">Customer Quote</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 ml-auto">
+          <button
+            type="button"
+            onClick={() => {
+              setMarginModalValue(globalConfig.margin_percentage ?? 22);
+              setShowMarginModal(true);
+            }}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 font-bold text-xs border border-emerald-300 dark:border-emerald-600 transition-all shadow-2xs cursor-pointer"
+          >
+            <Sliders size={12} />
+            <span>Adjust Margin ({globalConfig.margin_percentage ?? 22}%)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('calculator')}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition-all shadow-xs cursor-pointer"
+          >
+            <Calculator size={12} />
+            <span>Test a Quote</span>
+          </button>
+        </div>
+      </div>
 
       {error && (
         <div className="bg-rose-50 dark:bg-rose-500/15 border border-rose-200 text-rose-800 p-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2">
@@ -439,10 +486,11 @@ export default function VendorPricingMasterSection({
       {/* ── Top-Level Navigation Tabs (High-End Pill Bar) ── */}
       <div className="flex items-center gap-1.5 p-1 bg-[var(--bg-surface-hover)] dark:bg-slate-800/60 rounded-xl border border-[var(--border-default)] overflow-x-auto shadow-2xs">
         {[
-          { id: 'overview' as const, label: 'Overview & Automations', desc: 'KPIs · simulator · health', icon: Activity, badge: `${partners.length} Carriers` },
-          { id: 'rates' as const, label: 'Rates & Zones', desc: 'slabs · zone map', icon: Layers, badge: `${zones.length} Zones` },
-          { id: 'rules' as const, label: 'Pricing Rules', desc: 'margins · surcharges', icon: Sliders, badge: `${globalConfig.margin_percentage}% Margin` },
-          { id: 'import' as const, label: 'AI Import (Textract)', desc: 'universal rate sheets', icon: FileSpreadsheet, badge: 'OCR' },
+          { id: 'overview' as const, label: 'Overview & Carriers', desc: 'network · portfolio', icon: Activity, badge: `${partners.length} Carriers` },
+          { id: 'calculator' as const, label: 'Rate Calculator', desc: 'live quote simulator', icon: Calculator, badge: 'Live Quotes' },
+          { id: 'rates' as const, label: 'Carrier Rates & Zones', desc: 'slabs · country zones', icon: Layers, badge: `${zones.length} Zones` },
+          { id: 'rules' as const, label: 'Margins & Surcharges', desc: 'fuel · GST · profit floor', icon: Sliders, badge: `${globalConfig.margin_percentage}% Margin` },
+          { id: 'import' as const, label: 'Import & Export', desc: 'upload · download CSV', icon: FileSpreadsheet, badge: 'OCR / CSV' },
         ].map((tab) => {
           const isActive = activeTab === tab.id;
           const Icon = tab.icon;
@@ -472,8 +520,8 @@ export default function VendorPricingMasterSection({
         })}
       </div>
 
-      {/* ── Context Carrier Selector Ribbon (Shown on non-overview tabs) ── */}
-      {activeTab !== 'overview' && (
+      {/* ── Context Carrier Selector Ribbon (Shown on rates, rules, and import tabs) ── */}
+      {activeTab !== 'overview' && activeTab !== 'calculator' && (
         <div className="flex flex-col gap-2.5 p-3.5 sm:p-4 rounded-2xl border border-[var(--border-soft)]/90 dark:border-white/10 bg-[var(--bg-card)] dark:bg-slate-900/80 shadow-xs">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 max-w-full">
@@ -582,7 +630,7 @@ export default function VendorPricingMasterSection({
       )}
 
       {/* ── System Defaults Banner (shown on rates & rules tabs) ── */}
-      {activeTab !== 'overview' && (
+      {(activeTab === 'rates' || activeTab === 'rules') && (
         <SystemDefaultsStrip
           globalGst={globalConfig.gst_percentage}
           globalMargin={globalConfig.margin_percentage}
@@ -637,13 +685,6 @@ export default function VendorPricingMasterSection({
                 }}
               />
 
-              {/* Embedded Live Rate Sandbox & Quotation Simulator */}
-              <EmbeddedRateSandboxPanel
-                partners={partners}
-                activePartnerCode={activePartnerCode}
-                onNavigateTab={setActiveTab}
-              />
-
               {/* Pricing Automations & Batch Operations */}
               <PricingAutomationsPanel
                 onNavigateTab={setActiveTab}
@@ -652,7 +693,7 @@ export default function VendorPricingMasterSection({
                   setUploadFile(null);
                   setShowUploadModal(true);
                 }}
-                onOpenTestBench={() => setIsBenchOpen(true)}
+                onOpenTestBench={() => setActiveTab('calculator')}
                 onExportCsv={handleExportCsv}
                 onBatchSyncFuel={() => setShowSyncFuelModal(true)}
                 onOpenMarginAdjuster={() => {
@@ -662,6 +703,15 @@ export default function VendorPricingMasterSection({
               />
             </div>
           </div>
+        </div>
+
+        {/* Tab 2: Dedicated Live Rate Calculator Workspace */}
+        <div className={activeTab === 'calculator' ? 'block space-y-6' : 'hidden'}>
+          <EmbeddedRateSandboxPanel
+            partners={partners}
+            activePartnerCode={activePartnerCode}
+            onNavigateTab={setActiveTab}
+          />
         </div>
 
         {/* Tab 2: Rates & Zones */}

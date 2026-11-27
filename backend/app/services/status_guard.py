@@ -88,9 +88,10 @@ def is_shipment_payment_pending(shipment: Shipment, target_status: str) -> Tuple
     bal_val = float(shipment.balance_due or 0.0)
 
     if is_cash:
-        # Cash on pickup is allowed to be assigned for pickup so executive can go collect the cash.
+        # Cash on pickup is allowed to be assigned for pickup so executive can go collect the cash,
+        # and vendor can be chosen/assigned before physical handover.
         # But it CANNOT be marked picked_up or move to any hub/transit/delivery stage without cash collected!
-        if norm_target in ("pickup_assigned", "assigned", "driver_assigned"):
+        if norm_target in ("booked", "confirmed", "pickup_assigned", "assigned", "driver_assigned", "vendor_allocated"):
             return False, None
         if p_status not in ("paid", "cash_collected"):
             return True, f"Cash on Pickup of ₹{total_val:,.2f} must be collected and verified before advancing to '{norm_target}'"
@@ -105,7 +106,8 @@ def is_shipment_payment_pending(shipment: Shipment, target_status: str) -> Tuple
         "awb_generated", "awb_assigned", "vendor_allocated", "carrier_handed_over",
         "manifested", "dispatched", "in_transit", "delivered"
     }:
-        return True, f"Re-weight balance due of ₹{bal_val:,.2f} is pending payment"
+        if not (is_cash and norm_target == "vendor_allocated"):
+            return True, f"Re-weight balance due of ₹{bal_val:,.2f} is pending payment"
 
     return False, None
 

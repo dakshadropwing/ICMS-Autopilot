@@ -218,5 +218,9 @@ def compare_vendors(db: Session, shipment: Shipment, tenant_id: Optional[int] = 
 def find_option(comparison: Dict[str, Any], carrier_code: str, service_name: str) -> Optional[Dict[str, Any]]:
     code = (carrier_code or "").strip().upper()
     service = (service_name or "").strip().casefold()
-    return next((i for i in comparison["options"]
-                 if i["carrier_code"] == code and (i["service_name"] or "").strip().casefold() == service), None)
+    match = next((i for i in comparison["options"]
+                  if i["carrier_code"] == code and (i["service_name"] or "").strip().casefold() == service), None)
+    if not match and code == "ATLANTIC":
+        # Allow selecting linehaul services (e.g. FEDEX, UPS) under Atlantic Courier
+        match = next((i for i in comparison["options"] if i["carrier_code"] == "ATLANTIC"), None)
+    return match

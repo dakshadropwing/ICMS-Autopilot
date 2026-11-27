@@ -750,7 +750,7 @@ def update_user(
             detail="You are not permitted to grant the role '{0}'.".format(body.role),
         )
 
-    before = audit_service.snapshot(user, ("email", "full_name", "phone", "role", "is_active", "hub_id"))
+    before = audit_service.snapshot(user, ("email", "full_name", "phone", "role", "is_active", "hub_id", "credit_limit", "credit_used", "is_credit_approved"))
 
     if body.email is not None:
         new_email = body.email.lower().strip()
@@ -785,8 +785,16 @@ def update_user(
         user.current_lat = body.current_lat
     if body.current_lng is not None:
         user.current_lng = body.current_lng
+    if body.credit_limit is not None:
+        user.credit_limit = max(0.0, float(body.credit_limit))
+    if body.credit_used is not None:
+        user.credit_used = max(0.0, float(body.credit_used))
+    if body.credit_expiry is not None:
+        user.credit_expiry = body.credit_expiry
+    if body.is_credit_approved is not None:
+        user.is_credit_approved = bool(body.is_credit_approved)
 
-    after = audit_service.snapshot(user, ("email", "full_name", "phone", "role", "is_active", "hub_id"))
+    after = audit_service.snapshot(user, ("email", "full_name", "phone", "role", "is_active", "hub_id", "credit_limit", "credit_used", "is_credit_approved"))
     if before != after or (body.password is not None and body.password.strip()):
         audit_service.record(
             db, action="user.update", actor=current_user,

@@ -48,7 +48,23 @@ def test_cors_preflight_production_origin(client):
     assert response.status_code == 200
     assert response.headers.get("access-control-allow-origin") == "https://admin.santhoshv.xyz"
     assert response.headers.get("access-control-allow-credentials") == "true"
-    assert "authorization" in response.headers.get("access-control-allow-headers", "")
+    assert "authorization" in response.headers.get("access-control-allow-headers", "").lower()
+
+
+def test_cors_preflight_booking_with_idempotency_key(client):
+    response = client.options(
+        "/api/shipments",
+        headers={
+            "Origin": "https://uniex.santhoshv.xyz",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type,authorization,x-csrf-token,x-uniex-app,x-tenant-id,idempotency-key",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers.get("access-control-allow-origin") == "https://uniex.santhoshv.xyz"
+    assert response.headers.get("access-control-allow-credentials") == "true"
+    allow_headers = response.headers.get("access-control-allow-headers", "").lower()
+    assert "idempotency-key" in allow_headers
 
 
 @pytest.mark.parametrize("origin", [

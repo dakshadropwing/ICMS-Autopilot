@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from typing import Optional
 
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user_optional
 from app.models.user import User
 from app.services.address_validation_service import validate_address
 
@@ -37,7 +37,7 @@ class AddressValidationOut(BaseModel):
 @router.post("/validate", response_model=AddressValidationOut)
 def validate_address_endpoint(
     req: AddressValidationRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_current_user_optional),
 ):
     """Validate a shipment address: Google Address Validation when
     configured, a free Nominatim/OpenStreetMap lookup otherwise or on any

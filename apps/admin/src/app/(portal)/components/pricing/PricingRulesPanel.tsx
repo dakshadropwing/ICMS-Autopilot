@@ -140,9 +140,8 @@ function FuelGstMarginSubpanel({
       </div>
 
       {msg && (
-        <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
-          msg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 border-emerald-200' : 'bg-rose-50 dark:bg-rose-500/15 text-rose-800 border-rose-200'
-        }`}>
+        <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 border ${msg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 border-emerald-200' : 'bg-rose-50 dark:bg-rose-500/15 text-rose-800 border-rose-200'
+          }`}>
           {msg.type === 'success' ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
           <span>{msg.text}</span>
           <button type="button" onClick={() => setMsg(null)} className="ml-auto text-current opacity-60 hover:opacity-100">×</button>
@@ -379,9 +378,8 @@ function GlobalDefaultsSubpanel({
       </div>
 
       {msg && (
-        <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
-          msg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 border-emerald-200' : 'bg-rose-50 dark:bg-rose-500/15 text-rose-800 border-rose-200'
-        }`}>
+        <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 border ${msg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 border-emerald-200' : 'bg-rose-50 dark:bg-rose-500/15 text-rose-800 border-rose-200'
+          }`}>
           {msg.type === 'success' ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
           <span>{msg.text}</span>
           <button onClick={() => setMsg(null)} className="ml-auto text-current opacity-60 hover:opacity-100">×</button>
@@ -765,9 +763,8 @@ function CountryLaneOverridesSubpanel({
   return (
     <div className="space-y-6">
       {msg && (
-        <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
-          msg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 border-emerald-200' : 'bg-rose-50 dark:bg-rose-500/15 text-rose-800 border-rose-200'
-        }`}>
+        <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 border ${msg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 border-emerald-200' : 'bg-rose-50 dark:bg-rose-500/15 text-rose-800 border-rose-200'
+          }`}>
           {msg.type === 'success' ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
           <span>{msg.text}</span>
           <button onClick={() => setMsg(null)} className="ml-auto text-current opacity-60 hover:opacity-100">×</button>
@@ -1004,7 +1001,7 @@ function CountryLaneOverridesSubpanel({
               <span>Country *</span>
               <SearchableCountrySelect
                 value={countryForm.country_name}
-                onChange={(name) => setCountryForm({ ...countryForm, country_name: name })}
+                onChange={(name: string) => setCountryForm({ ...countryForm, country_name: name })}
                 placeholder="Search country..."
                 showPopularShortcuts={true}
               />
@@ -1227,9 +1224,8 @@ function CustomerRulesSubpanel({
       </div>
 
       {msg && (
-        <div className={`p-3.5 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
-          msg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/40'
-        }`}>
+        <div className={`p-3.5 rounded-xl text-xs font-semibold flex items-center gap-2 border ${msg.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/40'
+          }`}>
           {msg.type === 'success' ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
           <span>{msg.text}</span>
           <button onClick={() => setMsg(null)} className="ml-auto text-current opacity-60 hover:opacity-100">×</button>
@@ -1625,11 +1621,11 @@ export default function PricingRulesPanel({
       {/* Chip / Segmented Row */}
       <div className="flex items-center gap-1.5 p-1 bg-[var(--bg-surface-hover)] dark:bg-[var(--bg-card)]/5 rounded-xl border border-[var(--border-default)] overflow-x-auto shadow-2xs">
         {[
-          { id: 'surcharges', label: 'Fuel, GST & Margin', icon: Percent, scope: partner.code },
-          { id: 'global', label: 'Global Defaults', icon: Sliders, scope: 'system' },
-          { id: 'lane', label: 'Country/Lane', icon: Globe, scope: partner.code },
-          { id: 'customer', label: 'Customer Rules', icon: Users, scope: partner.code },
-          { id: 'legacy', label: 'Legacy Lanes', icon: Layers, scope: 'legacy' },
+          { id: 'surcharges', label: 'Carrier Fuel & GST', icon: Percent, scope: partner.code },
+          { id: 'global', label: 'Global Profit Margin', icon: Sliders, scope: 'All Carriers' },
+          { id: 'lane', label: 'Country Lane Rules', icon: Globe, scope: partner.code },
+          { id: 'customer', label: 'Customer Contract Rates', icon: Users, scope: 'B2B' },
+          { id: 'legacy', label: 'Master Rate Cards', icon: Layers, scope: 'Legacy' },
         ].map((chip) => {
           const isActive = activeChip === chip.id;
           const Icon = chip.icon;
@@ -1638,22 +1634,20 @@ export default function PricingRulesPanel({
               key={chip.id}
               type="button"
               onClick={() => setActiveChip(chip.id as PricingRulesChip)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-2 cursor-pointer ${
-                isActive
-                  ? 'bg-[var(--bg-card)] dark:bg-slate-900 text-[var(--brand-hover)] dark:text-emerald-300 font-bold shadow-xs ring-1 ring-black/5 dark:ring-white/10'
-                  : 'text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:text-[var(--text-primary)] dark:hover:text-white hover:bg-[var(--bg-card)]/50'
-              }`}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-2 cursor-pointer ${isActive
+                ? 'bg-[var(--bg-card)] dark:bg-slate-900 text-[var(--brand-hover)] dark:text-emerald-300 font-bold shadow-xs ring-1 ring-black/5 dark:ring-white/10'
+                : 'text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:text-[var(--text-primary)] dark:hover:text-white hover:bg-[var(--bg-card)]/50'
+                }`}
             >
               <Icon size={13} className={isActive ? 'text-[var(--brand-primary)]' : 'text-[var(--text-muted)]'} />
               <span>{chip.label}</span>
               <span
-                className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold uppercase tracking-wider ${
-                  isActive
-                    ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
-                    : chip.scope === 'system'
+                className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold uppercase tracking-wider ${isActive
+                  ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+                  : chip.scope === 'system'
                     ? 'bg-amber-100 dark:bg-amber-500/15 text-amber-800'
                     : 'bg-slate-200/80 text-[var(--text-secondary)] dark:bg-[var(--bg-card)]/10'
-                }`}
+                  }`}
               >
                 {chip.scope}
               </span>

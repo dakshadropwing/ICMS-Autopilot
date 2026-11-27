@@ -937,6 +937,35 @@ def create_shipment(
     booking_number = awb_num
     invoice_num = awb_num
 
+    raw_mode = (req.payment_mode or "prepaid_online").strip().lower()
+    is_cash = raw_mode in ("cash_on_pickup", "pay_on_pickup")
+    is_credit = raw_mode in ("approved_credit", "credit", "monthly_credit")
+
+    customer = db.query(User).filter(User.id == customer_id).first()
+    if is_credit:
+        if not customer:
+            raise HTTPException(status_code=400, detail="Customer account not found for credit booking.")
+        if not getattr(customer, "is_credit_approved", False):
+            raise HTTPException(
+                status_code=400,
+                detail="Customer does not have an approved monthly credit facility. Please contact administration or choose another payment method."
+            )
+        expiry = getattr(customer, "credit_expiry", None)
+        if expiry and expiry < datetime.datetime.utcnow():
+            raise HTTPException(
+                status_code=400,
+                detail=f"Customer credit facility expired on {expiry.strftime('%Y-%m-%d')}. Credit bookings cannot be placed until the account is renewed."
+            )
+        limit = float(getattr(customer, "credit_limit", 0.0) or 0.0)
+        used = float(getattr(customer, "credit_used", 0.0) or 0.0)
+        available = max(0.0, round(limit - used, 2))
+        if total_price > available:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Credit limit exceeded. Available balance: ₹{available:,.2f}, booking total: ₹{total_price:,.2f}."
+            )
+        customer.credit_used = round(used + total_price, 2)
+
     boxes_json = req.boxes_detail
     if not boxes_json and req.boxes:
         boxes_json = json.dumps([b.model_dump() for b in req.boxes])
@@ -1013,10 +1042,10 @@ def create_shipment(
         # rather than comparing against a total_price that's since moved.
         advance_amount=total_price if getattr(req, "weight_pending", False) else None,
         balance_due=0.0,
-        status="booked" if (req.payment_mode in ("cash_on_pickup", "pay_on_pickup")) else "payment_pending",
-        payment_mode=req.payment_mode or "prepaid_online",
-        # Always starts unpaid. Only the payment flow may advance this.
-        payment_status="pending",
+        status="booked" if (is_cash or is_credit) else "payment_pending",
+        payment_mode="approved_credit" if is_credit else ("cash_on_pickup" if is_cash else (req.payment_mode or "prepaid_online")),
+        # Credit facility bookings are immediately confirmed on credit account.
+        payment_status="credit_account" if is_credit else "pending",
     )
     db.add(shipment)
     db.flush()
@@ -1033,9 +1062,28 @@ def create_shipment(
             discount_amount=discount_amount or 0.0,
         ))
 
-    is_cash = (req.payment_mode in ("cash_on_pickup", "pay_on_pickup"))
+    if is_credit:
+        event = TrackingEvent(
+            shipment_id=shipment.id,
+            status="booked",
+            title="Booking Confirmed (Monthly Credit Facility)",
+            source="Admin / B2B Portal",
+            location="India",
+            description=f"Shipment booked against approved monthly credit account. Amount ₹{total_price:,.2f} charged to ledger.",
+            timestamp=datetime.datetime.utcnow(),
+        )
+        db.add(event)
+        auto_assign_pickup(db, shipment)
 
-    if is_cash:
+        notif = Notification(
+            user_id=customer_id,
+            title="Shipment Booked on Credit",
+            message=f"Your booking {shipment.booking_number} with approved Monthly Credit was created successfully.",
+            type="shipment",
+            reference_id=shipment.booking_number,
+        )
+        db.add(notif)
+    elif is_cash:
         # Add initial tracking event for cash on pickup
         event = TrackingEvent(
             shipment_id=shipment.id,

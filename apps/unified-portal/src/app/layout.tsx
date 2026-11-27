@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Outfit } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import NavbarClient from "@/components/NavbarClient";
 import ScrollToTop from "@/components/ScrollToTop";
@@ -14,10 +14,10 @@ export const viewport: Viewport = {
   maximumScale: 5,
 };
 
-const outfit = Outfit({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-outfit",
-  weight: ["300", "400", "500", "600", "700", "800", "900"],
+  variable: "--font-plus-jakarta",
+  weight: ["300", "400", "500", "600", "700"],
   display: "swap",
 });
 
@@ -75,16 +75,16 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-theme="light" data-scroll-behavior="smooth" className={`${outfit.variable}`}>
+    <html lang="en" data-theme="light" data-scroll-behavior="smooth" className={`${plusJakarta.variable}`}>
       <head>
         <meta name="theme-color" content="#1F7A3D" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
       </head>
       <body
         className="bg-[var(--bg-page)] text-[var(--text-primary)] antialiased font-normal text-base min-h-screen"
-        style={{ fontFamily: "var(--font-outfit), 'Inter', system-ui, sans-serif" }}
+        style={{ fontFamily: "var(--font-plus-jakarta), 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}
       >
         <ThemeProvider>
           <TenantConfigProvider>

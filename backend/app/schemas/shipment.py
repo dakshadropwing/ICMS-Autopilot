@@ -371,6 +371,7 @@ class ShipmentOut(BaseModel):
     id: int
     booking_number: str
     customer_id: int
+    tenant_id: Optional[int] = None
 
     sender_name: str
     sender_phone: Optional[str] = None

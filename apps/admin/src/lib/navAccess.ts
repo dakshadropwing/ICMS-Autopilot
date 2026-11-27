@@ -89,7 +89,6 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/customers',
       '/coupons',
       '/blog',
-      '/cms',
       '/support',
       '/live-support',
       '/analytics',

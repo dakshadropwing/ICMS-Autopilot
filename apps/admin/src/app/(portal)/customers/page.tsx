@@ -1,5 +1,7 @@
 'use client';
 
-import { CustomersSection } from '../page';
+import CustomersSection from '../components/CustomersSection';
 
-export default function Page() { return <CustomersSection />; }
+export default function CustomersPage() {
+  return <CustomersSection />;
+}

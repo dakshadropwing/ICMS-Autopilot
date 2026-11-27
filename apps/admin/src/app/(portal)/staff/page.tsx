@@ -1,5 +1,7 @@
 'use client';
 
-import { StaffSection } from '../page';
+import StaffSection from '../components/StaffSection';
 
-export default function Page() { return <StaffSection />; }
+export default function StaffPage() {
+  return <StaffSection />;
+}

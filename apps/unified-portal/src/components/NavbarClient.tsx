@@ -147,7 +147,7 @@ export default function NavbarClient() {
 
       {/* Top Utility Strip: Dark Emerald Luxury */}
       <div className="border-b border-emerald-950/60 bg-[#0A1F0D] px-4 py-2 text-xs text-emerald-100 sm:px-6">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
+        <div className="mx-auto flex max-w-[1580px] items-center justify-between gap-4 px-4 sm:px-8 lg:px-12">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-200">
               <span className="relative flex h-2 w-2">
@@ -189,7 +189,7 @@ export default function NavbarClient() {
             : 'bg-white/90 backdrop-blur-md border-b border-gray-150/70 py-3'
         }`}
       >
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[1580px] px-4 sm:px-8 lg:px-12">
           <div className="flex items-center justify-between gap-4">
             {/* Logo */}
             <Link

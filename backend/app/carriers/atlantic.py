@@ -363,14 +363,15 @@ class AtlanticAdapter(CarrierAdapter):
                         "PerformaIGSTAmount": "0",
                     })
 
-                # Determine service name based on request or default to FEDEX/UPS
+                # Determine service name based on request. Account pan050 on Atlantic Cloud API
+                # routes live bookings through FEDEX or UPS linehaul.
                 req_service = str(getattr(request, "service_code", "") or getattr(request, "service_name", "")).upper()
                 if "UPS" in req_service:
                     active_service = "UPS"
                 elif "FEDEX" in req_service:
                     active_service = "FEDEX"
                 else:
-                    active_service = self.default_service_name or "FEDEX"
+                    active_service = self.default_service_name if self.default_service_name in ("UPS", "FEDEX") else "FEDEX"
 
                 payload = {
                     "UserID": self.username,

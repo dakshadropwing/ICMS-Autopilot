@@ -62,7 +62,7 @@ const railText = (collapsed: boolean) =>
   }`;
 
 /** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
-const DARK_READY_ROUTES = ['/', '/settings', '/subscription', '/plugins', '/claims', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/wallet', '/blog', '/cms', '/coupons', '/pickup-executives', '/my-wallet', '/my-incentives'];
+const DARK_READY_ROUTES = ['/', '/settings', '/subscription', '/plugins', '/claims', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/wallet', '/blog', '/coupons', '/pickup-executives', '/my-wallet', '/my-incentives'];
 
 // Per-item RBAC gating for the sidebar:
 // - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)
@@ -71,84 +71,60 @@ const DARK_READY_ROUTES = ['/', '/settings', '/subscription', '/plugins', '/clai
 // - Admin / Superadmin: unrestricted full access including staff credential management.
 const NAV_CATEGORIES = [
   {
-    name: 'CRM & Sales',
-    feature: 'crm' as const,
-    items: [
-      { href: '/crm',           label: 'Dashboard',         icon: LayoutDashboard, roles: ['crm', 'marketing'] },
-      { href: '/crm/leads',     label: 'Leads & Prospects', icon: Target,          feature: 'crm_leads', roles: ['crm', 'marketing'] },
-      { href: '/crm/pipeline',  label: 'Pipeline',          icon: GitBranch,       feature: 'crm_pipeline', roles: ['crm', 'marketing'] },
-      { href: '/crm/followups', label: 'Follow-ups',        icon: Bell,            feature: 'crm_followups', roles: ['crm', 'marketing'] },
-      { href: '/crm/tasks',     label: 'Sales Tasks',       icon: CheckSquare,     feature: 'crm_tasks', roles: ['crm', 'marketing'] },
-      { href: '/crm/quotes',    label: 'Quotations',        icon: Quote,           feature: 'crm_quotes', roles: ['crm', 'marketing'] },
-    ],
-  },
-  {
-    name: 'Operations',
+    name: 'Operations & Logistics',
     feature: 'operations' as const,
     items: [
-      { href: '/',               label: 'Overview',            icon: LayoutDashboard, roles: ['operations'] },
-      { href: '/shipments',      label: 'Shipments',           icon: Package,         roles: ['operations', 'finance', 'hub_manager'] },
-      { href: '/package-categories', label: 'Package Categories', icon: Package,      feature: 'ops_package_categories', roles: ['operations', 'finance', 'hub_manager', 'admin', 'superadmin'] },
-      { href: '/booking',        label: 'New Booking',         icon: PlusSquare,      roles: ['operations'] },
-      { href: '/manifest',       label: 'Manifest',            icon: FileSpreadsheet, feature: 'ops_manifest', roles: ['operations', 'pickup_executive', 'driver', 'finance', 'hub_manager'] },
-      { href: '/reports/day-end',label: 'Day-End Report',      icon: FileSpreadsheet, feature: 'ops_day_end_report', roles: ['operations'] },
-      { href: '/delivery',       label: 'Field Operations',    icon: Truck,           feature: 'ops_field_operations', roles: ['operations', 'pickup_executive', 'driver'] },
-      { href: '/claims',         label: 'Claims & Disputes',   icon: ShieldAlert,     feature: 'ops_claims', roles: ['operations', 'finance', 'admin', 'superadmin', 'hub_manager'] },
-      { href: '/my-incentives',  label: 'My Incentives',       icon: Award,           feature: 'ops_staff_earnings', roles: ['operations', 'pickup_executive', 'driver', 'hub_manager'] },
-      { href: '/my-wallet',      label: 'My Wallet',           icon: Wallet,          feature: 'ops_staff_earnings', roles: ['operations', 'pickup_executive', 'driver', 'hub_manager'] },
+      { href: '/',                  label: 'Overview',            icon: LayoutDashboard, roles: ['operations'] },
+      { href: '/shipments',         label: 'Shipments',           icon: Package,         roles: ['operations', 'finance', 'hub_manager'] },
+      { href: '/booking',           label: 'New Booking',         icon: PlusSquare,      roles: ['operations'] },
+      { href: '/manifest',          label: 'Manifest & Bags',     icon: FileSpreadsheet, feature: 'ops_manifest', roles: ['operations', 'pickup_executive', 'driver', 'finance', 'hub_manager'] },
+      { href: '/pickup-executives', label: 'Fleet & Executives',   icon: Truck,           roles: ['operations', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/delivery',          label: 'Field Operations',    icon: Navigation2,     feature: 'ops_field_operations', roles: ['operations', 'pickup_executive', 'driver'] },
+      { href: '/reports/day-end',   label: 'Day-End Report',      icon: FileSpreadsheet, feature: 'ops_day_end_report', roles: ['operations'] },
+      { href: '/claims',            label: 'Claims & Disputes',   icon: ShieldAlert,     feature: 'ops_claims', roles: ['operations', 'finance', 'admin', 'superadmin', 'hub_manager'] },
+      { href: '/my-incentives',     label: 'My Incentives',       icon: Award,           feature: 'ops_staff_earnings', roles: ['pickup_executive', 'driver'] },
+      { href: '/my-wallet',         label: 'My Wallet',           icon: Wallet,          feature: 'ops_staff_earnings', roles: ['pickup_executive', 'driver'] },
     ],
   },
   {
-    name: 'Hub Management',
+    name: 'Hub Operations',
     items: [
-      { href: '/hubs', label: 'Hub Workspaces', icon: Building2, feature: 'ops_hubs', roles: ['operations', 'hub_manager'] },
-      { href: '/hub-reports', label: 'Hub Reports', icon: BarChart3, feature: 'ops_hubs', roles: ['operations', 'hub_manager'] },
+      { href: '/hubs',        label: 'Hub Workspaces', icon: Building2, feature: 'ops_hubs', roles: ['operations', 'hub_manager'] },
+      { href: '/hub-reports', label: 'Hub Reports',    icon: BarChart3, feature: 'ops_hubs', roles: ['operations', 'hub_manager'] },
     ],
   },
   {
-    name: 'Finance',
+    name: 'Sales & CRM',
+    feature: 'crm' as const,
+    items: [
+      { href: '/crm',           label: 'Leads & Pipeline',  icon: LayoutDashboard, roles: ['crm', 'marketing'] },
+      { href: '/crm/leads',     label: 'Leads List',        icon: Target,          feature: 'crm_leads', roles: ['crm', 'marketing'] },
+      { href: '/crm/quotes',    label: 'Quotations',        icon: Quote,           feature: 'crm_quotes', roles: ['crm', 'marketing'] },
+      { href: '/customers',     label: 'Customers',         icon: Users,           roles: ['operations', 'crm', 'marketing'] },
+      { href: '/analytics',     label: 'Analytics',         icon: BarChart3,       feature: 'rep_analytics', roles: ['finance', 'crm', 'marketing'] },
+    ],
+  },
+  {
+    name: 'Finance & Pricing',
     feature: 'invoices' as const,
     items: [
-      { href: '/finance',                   label: 'Overview',                icon: LayoutDashboard, roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
-      { href: '/invoices',                  label: 'Proforma Invoices',       icon: Receipt,         feature: 'fin_proforma_invoices', roles: ['finance', 'admin', 'superadmin', 'operations', 'hub_manager'] },
-      { href: '/payments',                  label: 'Payments',                icon: CreditCard,      feature: 'fin_payments', roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
-      { href: '/vendor-bills',              label: 'Vendor Bills',            icon: Landmark,        feature: 'fin_vendor_bills', roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
-      { href: '/cash-reconciliation',       label: 'Cash Reconciliation',     icon: Banknote,        feature: 'fin_cash_reconciliation', roles: ['operations', 'finance', 'hub_manager'] },
-      { href: '/incentives',                label: 'Incentives',              icon: Award,           feature: 'fin_incentives', roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
-      { href: '/wallet',                    label: 'Wallet Lookup',           icon: Wallet,          feature: 'fin_wallet_lookup', roles: ['finance', 'operations', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/finance',             label: 'Overview',          icon: LayoutDashboard, roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/invoices',            label: 'Proforma Invoices', icon: Receipt,         feature: 'fin_proforma_invoices', roles: ['finance', 'admin', 'superadmin', 'operations', 'hub_manager'] },
+      { href: '/payments',            label: 'Payments',          icon: CreditCard,      feature: 'fin_payments', roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/cash-reconciliation', label: 'Cash Desk',         icon: Banknote,        feature: 'fin_cash_reconciliation', roles: ['operations', 'finance', 'hub_manager'] },
+      { href: '/vendor-bills',        label: 'Vendor Bills',      icon: Landmark,        feature: 'fin_vendor_bills', roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
+      { href: '/pricing',             label: 'Pricing Console',   icon: Percent,         feature: 'pricing', roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
+      { href: '/incentives',          label: 'Incentives',        icon: Award,           feature: 'fin_incentives', roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/wallet',              label: 'Wallet Lookup',     icon: Wallet,          feature: 'fin_wallet_lookup', roles: ['finance', 'operations', 'hub_manager', 'admin', 'superadmin'] },
     ],
   },
   {
-    name: 'Analytics',
-    feature: 'reports' as const,
+    name: 'Administration & Tools',
     items: [
-      { href: '/analytics', label: 'Analytics Dashboard', icon: BarChart3, feature: 'rep_analytics', roles: ['finance', 'crm', 'marketing'] },
-    ],
-  },
-  {
-    name: 'Pricing',
-    items: [
-      { href: '/pricing', label: 'Pricing Console', icon: Percent, feature: 'pricing', roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
-    ],
-  },
-  
-  {
-    name: 'People',
-    items: [
-      { href: '/customers', label: 'Customers', icon: Users,       roles: ['operations', 'crm', 'marketing'] },
-      { href: '/staff',     label: 'Staff Management', icon: UserCheck,  roles: [] },
-      { href: '/kyc',       label: 'KYC Queue',  icon: ShieldCheck, roles: ['operations'] },
-      { href: '/business-kyc', label: 'Business Verification', icon: BadgeCheck, roles: ['admin'] },
-    ],
-  },
-  {
-    name: 'Marketing & Content',
-    items: [
-      { href: '/blog',         label: 'Blog Articles',     icon: Newspaper,     feature: 'mkt_blog', roles: ['crm', 'marketing'] },
-      { href: '/cms',          label: 'Website CMS',       icon: LayoutList,    feature: 'mkt_cms', roles: ['crm', 'marketing'] },
+      { href: '/staff',        label: 'Staff Management',  icon: UserCheck,     roles: [] },
+      { href: '/kyc',          label: 'KYC Verification',  icon: ShieldCheck,   roles: ['operations'] },
       { href: '/coupons',      label: 'Promo Coupons',     icon: Tag,           feature: 'mkt_coupons', roles: ['crm', 'marketing'] },
       { href: '/support',      label: 'Support Helpdesk',  icon: LifeBuoy,      feature: 'sup_helpdesk', roles: ['operations', 'crm', 'marketing'] },
-      { href: '/live-support', label: 'Live Support Chat', icon: MessageCircle, feature: 'sup_live_chat', roles: ['operations', 'crm', 'marketing'] },
       { href: '/settings',     label: 'Settings',          icon: Settings,      roles: [] },
       { href: '/subscription', label: 'Plan & Billing',    icon: CreditCard,    roles: ['admin', 'superadmin'] },
       { href: '/plugins',      label: 'Plugins & Add-ons', icon: Boxes,         roles: ['admin', 'superadmin'] },

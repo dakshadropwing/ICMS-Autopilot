@@ -181,8 +181,8 @@ export default function ManifestSection() {
         setHubs(active);
         if (user?.role === 'hub_manager' && user.hub_id && active.some((h) => h.id === user.hub_id)) {
           setSelectedHubId(user.hub_id);
-        } else if (active.length === 1) {
-          setSelectedHubId(active[0].id);
+        } else if (active.length > 0) {
+          setSelectedHubId((prev) => prev ?? active[0].id);
         }
       })
       .catch((err) => {

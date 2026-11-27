@@ -36,6 +36,7 @@ export interface BusinessKycChecklist extends BusinessKycSummary {
 export declare const businessKycApi: {
     get: () => Promise<BusinessKycChecklist>;
     upload: (docType: string, file: File) => Promise<BusinessKycDocument>;
+    review: (docId: number, status: 'approved' | 'rejected', rejectionReason?: string) => Promise<BusinessKycDocument>;
     /** The document file as a Blob (the endpoint needs the session cookie, so it cannot be a plain link). */
     fetchFile: (docId: number) => Promise<Blob>;
 };

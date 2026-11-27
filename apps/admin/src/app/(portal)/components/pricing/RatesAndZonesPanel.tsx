@@ -259,7 +259,7 @@ export default function RatesAndZonesPanel({
     increment_step_kg: '1.0',
   });
   const [savingEntry, setSavingEntry] = useState(false);
-  const [viewMode, setViewMode] = useState<'ALL' | 'SLABS' | 'ZONES'>('ALL');
+  const [viewMode, setViewMode] = useState<'ALL' | 'SLABS' | 'ZONES'>('SLABS');
   const [entryModalMode, setEntryModalMode] = useState<'SLAB' | 'ZONE'>('SLAB');
 
   // Delete states
@@ -1034,17 +1034,6 @@ export default function RatesAndZonesPanel({
           <div className="flex items-center gap-1 p-1 bg-[var(--bg-surface-hover)] dark:bg-[var(--bg-card)]/5 rounded-xl border border-[var(--border-soft)] dark:border-white/10 overflow-x-auto shrink-0 shadow-2xs">
             <button
               type="button"
-              onClick={() => setViewMode('ALL')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
-                viewMode === 'ALL'
-                  ? 'bg-[var(--bg-card)] dark:bg-slate-800 text-[var(--text-primary)] dark:text-white font-bold shadow-2xs'
-                  : 'text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:text-[var(--text-primary)] dark:hover:text-white'
-              }`}
-            >
-              All Records ({mergedRows.length})
-            </button>
-            <button
-              type="button"
               onClick={() => setViewMode('SLABS')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                 viewMode === 'SLABS'
@@ -1053,7 +1042,7 @@ export default function RatesAndZonesPanel({
               }`}
             >
               <Layers size={13} />
-              <span>Rate Slabs Matrix ({slabs.length})</span>
+              <span>Weight Slabs ({slabs.length})</span>
             </button>
             <button
               type="button"
@@ -1065,7 +1054,18 @@ export default function RatesAndZonesPanel({
               }`}
             >
               <Globe size={13} />
-              <span>Country Corridors ({zones.length})</span>
+              <span>Country Zones ({zones.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('ALL')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
+                viewMode === 'ALL'
+                  ? 'bg-[var(--bg-card)] dark:bg-slate-800 text-[var(--text-primary)] dark:text-white font-bold shadow-2xs'
+                  : 'text-[var(--text-secondary)] dark:text-[var(--text-muted)] hover:text-[var(--text-primary)] dark:hover:text-white'
+              }`}
+            >
+              Combined View ({mergedRows.length})
             </button>
           </div>
 

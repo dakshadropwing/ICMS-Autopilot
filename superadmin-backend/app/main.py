@@ -201,11 +201,8 @@ app.add_middleware(
     # Credentialed CORS: only these exact origins (no wildcard, no regex). Production drops plain-http origins.
     allow_origins=settings.get_allowed_origins(),
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=[
-        "Authorization", "Content-Type", "Accept", "X-Requested-With", "X-System-Health-Key",
-        "X-Tenant-ID", "X-Tenant-Slug", "X-UniEx-App", "X-CSRF-Token",
-    ],
+    allow_methods=["*"],
+    allow_headers=["*"],
     expose_headers=["X-Request-ID", "Content-Disposition", "Retry-After"],
 )
 

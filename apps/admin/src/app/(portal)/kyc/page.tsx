@@ -11,6 +11,7 @@ import {
 import PageIntro from '../components/PageIntro';
 import PortalModal from '../components/PortalModal';
 import { IconChip, Tone } from '../components/crm/CrmDashboardPanels';
+import BusinessKycSection from '../components/BusinessKycSection';
 
 const STATUS_STYLES: Record<string, { pill: string; label: string }> = {
   pending:  { pill: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20',  label: 'Pending' },
@@ -178,7 +179,8 @@ function DocPreviewBlock({ fileUrl, fileName, mimeType }: { fileUrl: string; fil
   );
 }
 
-export default function KYCPage() {
+export default function KYCPage({ initialMainTab = 'individual' }: { initialMainTab?: 'individual' | 'business' } = {}) {
+  const [mainTab, setMainTab] = useState<'individual' | 'business'>(initialMainTab);
   const [activeTab, setActiveTab] = useState<'verification' | 'updation'>('verification');
   const [selectedRole, setSelectedRole] = useState<string>('all');
   const [docs, setDocs] = useState<KYCDoc[]>([]);
@@ -462,6 +464,45 @@ export default function KYCPage() {
         }
       />
 
+      {/* Top-Level Category Toggle: Individual vs Business */}
+      <div className="flex items-center gap-2 border-b border-[var(--border-default)] pb-1">
+        <button
+          type="button"
+          onClick={() => setMainTab('individual')}
+          className={`px-4 py-2.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-2 ${
+            mainTab === 'individual'
+              ? 'bg-[var(--brand-primary)] text-white shadow-sm'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
+          }`}
+        >
+          <Users size={14} />
+          <span>Individual Accounts KYC</span>
+          {totalPendingInQueue > 0 && (
+            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+              mainTab === 'individual' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
+            }`}>
+              {totalPendingInQueue}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setMainTab('business')}
+          className={`px-4 py-2.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-2 ${
+            mainTab === 'business'
+              ? 'bg-[var(--brand-primary)] text-white shadow-sm'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
+          }`}
+        >
+          <Building2 size={14} />
+          <span>Business & Enterprise KYC</span>
+        </button>
+      </div>
+
+      {mainTab === 'business' ? (
+        <BusinessKycSection />
+      ) : (
+        <>
       {/* Batch Auto-Validation Summary Banner */}
       {batchSummary && (
         <div className="p-4 rounded-xl border border-emerald-500/20 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 text-xs font-semibold flex items-center justify-between">
@@ -1212,6 +1253,8 @@ export default function KYCPage() {
             </div>
           </div>
         </PortalModal>
+      )}
+        </>
       )}
     </div>
   );

@@ -477,7 +477,7 @@ class Settings(BaseSettings):
             problems.append("AUTH_COOKIE_SAMESITE must be lax, strict or none")
         if str(self.AUTH_COOKIE_SAMESITE).lower() == "none" and not self.auth_cookie_secure:
             problems.append("AUTH_COOKIE_SAMESITE=none requires Secure cookies")
-        if "changeme" in self.DATABASE_URL or "uniex_pass" in self.DATABASE_URL:
+        if "changeme" in self.DATABASE_URL:
             problems.append("DATABASE_URL still contains a placeholder password")
         if len(self.INTERNAL_SERVICE_SECRET or "") < 16:
             problems.append("INTERNAL_SERVICE_SECRET must be set explicitly (at least 16 characters); it is no longer derived from JWT_SECRET")

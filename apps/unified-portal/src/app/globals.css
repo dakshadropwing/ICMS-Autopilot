@@ -25,7 +25,7 @@
    ========================================================================== */
 
 @theme {
-  --font-sans: var(--font-outfit), 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: var(--font-plus-jakarta), 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
   /* Clean standard font scale for high-density & responsive readability */
@@ -224,11 +224,11 @@ body {
   min-height: 100dvh;
   background-color: var(--bg-page);
   color: var(--text-primary);
-  font-family: var(--font-outfit), 'Inter', system-ui, sans-serif;
-  font-size: 1rem;
-  font-weight: 500;
+  font-family: var(--font-plus-jakarta), 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 1.03125rem;
+  font-weight: 400;
   line-height: 1.6;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.01em;
   font-variant-numeric: proportional-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -241,20 +241,22 @@ body {
 /* Enhanced default form controls typography across portal */
 input, select, textarea {
   font-family: inherit;
-  font-size: 0.9375rem;
-  font-weight: 550;
+  font-size: 0.96875rem;
+  font-weight: 400;
   color: #0f172a;
+  letter-spacing: -0.01em;
 }
 
 input::placeholder, textarea::placeholder {
   color: #64748b;
-  font-weight: 450;
+  font-weight: 350;
   opacity: 1;
 }
 
 label {
-  font-weight: 600;
+  font-weight: 500;
   color: #0f172a;
+  letter-spacing: -0.005em;
 }
 
 /*
@@ -292,20 +294,53 @@ body::after {
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-outfit), 'Inter', system-ui, sans-serif;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-  font-weight: 700;
+  font-family: var(--font-plus-jakarta), 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  font-weight: 550;
   text-wrap: balance;
 }
 
 /* Optical sizing: large type needs negative tracking to avoid looking loose,
    small type needs near-zero to stay legible. One rule per step beats
    per-component overrides. */
-h1 { letter-spacing: -0.03em; font-weight: 750; }
-h2 { letter-spacing: -0.025em; font-weight: 700; }
-h3 { letter-spacing: -0.02em; font-weight: 650; }
-h4, h5, h6 { letter-spacing: -0.01em; line-height: 1.3; font-weight: 650; }
+h1 { letter-spacing: -0.035em; font-weight: 600; }
+h2 { letter-spacing: -0.03em; font-weight: 550; }
+h3 { letter-spacing: -0.025em; font-weight: 550; }
+h4, h5, h6 { letter-spacing: -0.015em; line-height: 1.3; font-weight: 500; }
+
+/* ── Balanced modern typography for customer portal ───────────────────────── */
+b, strong {
+  font-weight: 600;
+}
+
+.font-extrabold {
+  font-weight: 650 !important;
+}
+
+.font-bold {
+  font-weight: 600 !important;
+}
+
+.font-semibold {
+  font-weight: 550 !important;
+}
+
+.font-medium {
+  font-weight: 450 !important;
+}
+
+.font-normal {
+  font-weight: 400 !important;
+}
+
+.font-light {
+  font-weight: 300 !important;
+}
+
+.font-thin {
+  font-weight: 200 !important;
+}
 
 /* ── Glass surfaces ──────────────────────────────────────────────────────── */
 
@@ -409,10 +444,11 @@ button.card:hover,
 .btn-primary {
   background-color: var(--brand-primary);
   color: #fff;
-  font-weight: 650;
+  font-weight: 500;
   border-radius: 0.75rem;
   padding: 0.75rem 1.25rem;
   font-size: 0.9375rem;
+  letter-spacing: -0.01em;
   min-height: 44px;
   transition: background-color var(--transition-base), transform var(--transition-fast);
   display: inline-flex;
@@ -428,8 +464,9 @@ button.card:hover,
 .book-now-btn {
   background-color: var(--brand-blue);
   color: var(--brand-blue-text);
-  font-weight: 650;
+  font-weight: 500;
   border-radius: 9999px;
+  letter-spacing: -0.01em;
   transition: background-color var(--transition-base);
 }
 .book-now-btn:hover {
@@ -440,10 +477,11 @@ button.card:hover,
   background: var(--glass-bg);
   @apply backdrop-blur-[20px] backdrop-saturate-[180%];
   color: var(--brand-primary);
-  font-weight: 650;
+  font-weight: 500;
   border-radius: 0.75rem;
   padding: 0.75rem 1.25rem;
   font-size: 0.9375rem;
+  letter-spacing: -0.01em;
   min-height: 44px;
   border: 1px solid var(--glass-brand-border);
   transition: background-color var(--transition-base), transform var(--transition-fast);
@@ -459,10 +497,11 @@ button.card:hover,
 .btn-destructive {
   background-color: #DC2626;
   color: #fff;
-  font-weight: 650;
+  font-weight: 500;
   border-radius: 0.75rem;
   padding: 0.75rem 1.25rem;
   font-size: 0.9375rem;
+  letter-spacing: -0.01em;
   min-height: 44px;
   transition: background-color var(--transition-base), transform var(--transition-fast);
   display: inline-flex;
@@ -483,10 +522,11 @@ button.card:hover,
   gap: 0.4rem;
   background: var(--bg-card);
   color: var(--text-secondary);
-  font-weight: 600;
+  font-weight: 450;
   border: 1px solid var(--border-default);
   padding: 0.625rem 1rem;
   font-size: 0.9375rem;
+  letter-spacing: -0.01em;
   min-height: 44px;
   border-radius: 0.75rem;
   transition:
@@ -505,14 +545,14 @@ button.card:hover,
 /* Status badges. Each pairs a tinted surface with text dark enough to clear
    4.5:1 on it, so status never depends on colour alone when combined with the
    label text already inside the badge. */
-.badge-booked           { background: var(--status-confirmed-bg); color: var(--status-confirmed); border: 1px solid var(--brand-tint-border); border-radius: 9999px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; display: inline-flex; align-items: center; gap: 0.35rem; }
-.badge-pending          { background: var(--status-pending-bg);   color: var(--status-pending); border-radius: 9999px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; display: inline-flex; align-items: center; gap: 0.35rem; }
-.badge-confirmed        { background: var(--status-confirmed-bg); color: var(--status-confirmed); border-radius: 9999px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; display: inline-flex; align-items: center; gap: 0.35rem; }
-.badge-picked_up        { background: var(--status-picked-bg);    color: var(--status-picked); border-radius: 9999px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; display: inline-flex; align-items: center; gap: 0.35rem; }
-.badge-in_transit       { background: var(--status-transit-bg);   color: var(--status-transit); border-radius: 9999px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; display: inline-flex; align-items: center; gap: 0.35rem; }
-.badge-delivered        { background: var(--status-delivered-bg); color: var(--status-delivered); border-radius: 9999px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; display: inline-flex; align-items: center; gap: 0.35rem; }
-.badge-cancelled        { background: var(--status-cancelled-bg); color: var(--status-cancelled); border-radius: 9999px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; display: inline-flex; align-items: center; gap: 0.35rem; }
-.badge-out_for_delivery { background: var(--status-confirmed-bg); color: var(--status-confirmed); border-radius: 9999px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; display: inline-flex; align-items: center; gap: 0.35rem; }
+.badge-booked           { background: var(--status-confirmed-bg); color: var(--status-confirmed); border: 1px solid var(--brand-tint-border); border-radius: 9999px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 450; text-transform: uppercase; letter-spacing: 0.04em; display: inline-flex; align-items: center; gap: 0.35rem; }
+.badge-pending          { background: var(--status-pending-bg);   color: var(--status-pending); border-radius: 9999px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 450; text-transform: uppercase; letter-spacing: 0.04em; display: inline-flex; align-items: center; gap: 0.35rem; }
+.badge-confirmed        { background: var(--status-confirmed-bg); color: var(--status-confirmed); border-radius: 9999px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 450; text-transform: uppercase; letter-spacing: 0.04em; display: inline-flex; align-items: center; gap: 0.35rem; }
+.badge-picked_up        { background: var(--status-picked-bg);    color: var(--status-picked); border-radius: 9999px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 450; text-transform: uppercase; letter-spacing: 0.04em; display: inline-flex; align-items: center; gap: 0.35rem; }
+.badge-in_transit       { background: var(--status-transit-bg);   color: var(--status-transit); border-radius: 9999px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 450; text-transform: uppercase; letter-spacing: 0.04em; display: inline-flex; align-items: center; gap: 0.35rem; }
+.badge-delivered        { background: var(--status-delivered-bg); color: var(--status-delivered); border-radius: 9999px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 450; text-transform: uppercase; letter-spacing: 0.04em; display: inline-flex; align-items: center; gap: 0.35rem; }
+.badge-cancelled        { background: var(--status-cancelled-bg); color: var(--status-cancelled); border-radius: 9999px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 450; text-transform: uppercase; letter-spacing: 0.04em; display: inline-flex; align-items: center; gap: 0.35rem; }
+.badge-out_for_delivery { background: var(--status-confirmed-bg); color: var(--status-confirmed); border-radius: 9999px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 450; text-transform: uppercase; letter-spacing: 0.04em; display: inline-flex; align-items: center; gap: 0.35rem; }
 
 .page-container {
   max-width: 1280px;
@@ -536,36 +576,36 @@ button.card:hover,
    at the widths between those breakpoints. min/max match the old endpoints,
    so nothing gets smaller on mobile or larger on desktop than before. */
 .h1-hero {
-  font-size: clamp(2.25rem, 1.30rem + 3.6vw, 3.5rem);
-  line-height: 1.1;
-  font-weight: 800;
+  font-size: clamp(2.5rem, 1.45rem + 3.8vw, 4rem);
+  line-height: 1.12;
+  font-weight: 650;
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
 .h2-section {
-  font-size: clamp(1.75rem, 1.30rem + 1.8vw, 2.25rem);
+  font-size: clamp(1.85rem, 1.35rem + 2vw, 2.5rem);
   line-height: 1.2;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
 
 .card-title {
-  font-size: 1.125rem;
+  font-size: 1.1875rem;
   font-weight: 600;
   color: #0f172a;
   line-height: 1.35;
 }
 
 .body-text {
-  font-size: 0.9375rem;
+  font-size: 1rem;
   line-height: 1.625;
   color: #334155;
 }
 
 .helper-caption {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: #64748b;
 }

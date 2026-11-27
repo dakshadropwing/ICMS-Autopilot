@@ -29,6 +29,7 @@ export default function VendorComparisonPanel({ shipmentId, onAssigned }: { ship
   const [ackStale, setAckStale] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [atlanticLinehaul, setAtlanticLinehaul] = useState<'FEDEX' | 'UPS'>('FEDEX');
 
   const refresh = useCallback(async () => {
     setLoad((prev) => (prev === 'ready' ? prev : 'loading'));
@@ -66,13 +67,18 @@ export default function VendorComparisonPanel({ shipmentId, onAssigned }: { ship
     setConfirming(true);
     setNotice(null);
     try {
+      const finalService = (selected.carrier_code || '').toUpperCase() === 'ATLANTIC'
+        ? atlanticLinehaul
+        : (selected.service_name || '');
+
       const updated = await shipmentsApi.confirmVendor(shipmentId, {
         carrier_code: selected.carrier_code,
-        service_name: selected.service_name || '',
+        service_name: finalService,
         reviewed_vendor_cost: selected.vendor_cost,
         acknowledge_stale: selected.rate_stale && ackStale,
       });
-      setNotice({ type: 'success', text: `Assigned ${updated.courier_name || selected.courier_name} · ${updated.service_name || selected.service_name}.` });
+      const awbInfo = updated.carrier_awb ? ` · 3PL Tracking: ${updated.carrier_awb}` : '';
+      setNotice({ type: 'success', text: `Assigned ${updated.courier_name || selected.courier_name} · ${updated.service_name || finalService}${awbInfo}` });
       setReviewing(false);
       onAssigned();
       await refresh();
@@ -194,12 +200,63 @@ export default function VendorComparisonPanel({ shipmentId, onAssigned }: { ship
       )}
 
       {selected && data.assignable && (
-        <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface-hover)] p-3 space-y-2">
+        <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface-hover)] p-3.5 space-y-3">
+          {/* If Atlantic Courier is selected, let admin choose the 3PL linehaul carrier (FEDEX or UPS) */}
+          {(selected.carrier_code || '').toUpperCase() === 'ATLANTIC' && (
+            <div className="rounded-xl border border-blue-200 dark:border-blue-800/60 bg-blue-50/70 dark:bg-blue-950/40 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-blue-900 dark:text-blue-200">
+                  Atlantic 3PL Linehaul Carrier:
+                </span>
+                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-300">
+                  Co-loader Routing
+                </span>
+              </div>
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                Select which carrier linehaul Atlantic will book this consignment through:
+              </p>
+              <div className="grid grid-cols-2 gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => setAtlanticLinehaul('FEDEX')}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    atlanticLinehaul === 'FEDEX'
+                      ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-500/30'
+                      : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-soft)] hover:border-blue-400'
+                  }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  FedEx Linehaul (FEDEX)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAtlanticLinehaul('UPS')}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    atlanticLinehaul === 'UPS'
+                      ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-500/30'
+                      : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-soft)] hover:border-blue-400'
+                  }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  UPS Linehaul (UPS)
+                </button>
+              </div>
+              <div className="text-[11px] text-blue-800 dark:text-blue-300 font-medium">
+                Active Selection: <strong>{atlanticLinehaul === 'FEDEX' ? 'FedEx' : 'UPS'} Linehaul</strong> — will book via Atlantic API ({atlanticLinehaul}) upon confirmation.
+              </div>
+            </div>
+          )}
+
           {reviewing ? (
             <>
               <div data-testid="vendor-review" className="text-xs text-[var(--text-primary)] space-y-0.5">
                 <div className="font-black uppercase tracking-wider text-[10px] text-[var(--text-muted)]">Review before confirming</div>
                 {reviewSummary(selected, data.current).map((line) => <div key={line}>{line}</div>)}
+                {(selected.carrier_code || '').toUpperCase() === 'ATLANTIC' && (
+                  <div className="text-blue-700 dark:text-blue-300 font-bold">
+                    Linehaul: Atlantic Cloud API ({atlanticLinehaul})
+                  </div>
+                )}
               </div>
               {selected.rate_stale && (
                 <label className="flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300">
@@ -216,9 +273,11 @@ export default function VendorComparisonPanel({ shipmentId, onAssigned }: { ship
               </div>
             </>
           ) : (
-            <button data-testid="vendor-review-btn" onClick={() => setReviewing(true)} disabled={isCurrent(selected, data.current)}
+            <button data-testid="vendor-review-btn" onClick={() => setReviewing(true)} disabled={isCurrent(selected, data.current) && (selected.carrier_code || '').toUpperCase() !== 'ATLANTIC'}
               className="px-3 py-1.5 rounded-xl text-xs font-bold text-[var(--text-primary)] border border-[var(--border-soft)] disabled:opacity-40 cursor-pointer">
-              {isCurrent(selected, data.current) ? 'Already assigned' : `Review ${selected.courier_name} · ${formatText(selected.service_name)}`}
+              {isCurrent(selected, data.current) && (selected.carrier_code || '').toUpperCase() !== 'ATLANTIC'
+                ? 'Already assigned'
+                : `Review ${(selected.carrier_code || '').toUpperCase() === 'ATLANTIC' ? `Atlantic Courier · ${atlanticLinehaul} Linehaul` : `${selected.courier_name} · ${formatText(selected.service_name)}`}`}
             </button>
           )}
         </div>

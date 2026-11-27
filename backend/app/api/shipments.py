@@ -81,6 +81,17 @@ def _refund_on_cancel(db: Session, shipment: Shipment, prev_status: str) -> Opti
     transaction. Returns a small summary dict, or None when nothing was paid.
     """
     pay_status = (shipment.payment_status or "").lower()
+    pay_mode = (shipment.payment_mode or "").lower()
+
+    if pay_mode in ("approved_credit", "credit"):
+        if shipment.customer_id and pay_status not in ("refunded", "credit_released"):
+            cust = db.query(User).filter(User.id == shipment.customer_id).first()
+            if cust:
+                cust.credit_used = max(0.0, round((cust.credit_used or 0.0) - (shipment.total_price or 0.0), 2))
+            shipment.payment_status = "credit_released"
+            return {"refund_amount": shipment.total_price or 0.0, "cancellation_fee": 0.0, "paid": 0.0, "credit_restored": True}
+        return None
+
     if pay_status not in ("paid", "cash_collected"):
         # Not fully paid, but part of the price may already be held from the
         # customer's wallet (a partial wallet payment still awaiting the
@@ -319,7 +330,7 @@ def book_shipment(
             booking_number=shipment.booking_number,
             receiver_name=shipment.receiver_name,
             receiver_country=shipment.receiver_country,
-            tenant_id=shipment.tenant_id,
+            tenant_id=tenant_id or getattr(shipment, "tenant_id", None),
             courier_name=shipment.courier_name,
             estimated_days=shipment.estimated_days,
             total_price=shipment.total_price,
@@ -1104,7 +1115,8 @@ def assign_carrier_endpoint(
         raise HTTPException(status_code=403, detail="Only admin or operations users can assign a vendor.")
     shipment = _get_shipment_or_404(db, shipment_id, tenant_id=tenant_id)
     resolve_vendor(db, body.carrier_code)  # reject an unknown / blank / inactive vendor before anything else
-    check_advancement_prerequisites(db, shipment, "vendor_allocated")
+    target_st = "vendor_allocated" if shipment.status in ("received_hub", "weight_verified", "awb_generated") else shipment.status
+    check_advancement_prerequisites(db, shipment, target_st)
 
     # Validates the vendor, persists it, advances status and writes the audit entry.
     assign_vendor(
@@ -1191,11 +1203,15 @@ def confirm_vendor_selection(
             status_code=409,
             detail=f"The rate changed from {body.reviewed_vendor_cost:.2f} to {option['vendor_cost']:.2f} since you reviewed it. Review the comparison again.",
         )
-    check_advancement_prerequisites(db, shipment, "vendor_allocated")
+    target_st = "vendor_allocated" if shipment.status in ("received_hub", "weight_verified", "awb_generated") else shipment.status
+    check_advancement_prerequisites(db, shipment, target_st)
+
+    # If Atlantic Courier is selected, allow admin to override the underlying linehaul (e.g. FEDEX or UPS)
+    chosen_service = body.service_name if (option["carrier_code"] == "ATLANTIC" and body.service_name) else option["service_name"]
 
     assign_vendor(
         db, shipment, option["carrier_code"], current_user,
-        courier_name=option["courier_name"], service_name=option["service_name"],
+        courier_name=option["courier_name"], service_name=chosen_service,
         service_tier=option["service_tier"], source="vendor-comparison",
         audit_extra={
             "selected_vendor_cost": option["vendor_cost"],

@@ -10,7 +10,7 @@ import {
   ArrowLeft, Package, MapPin, User, Phone, Mail,
   Scale, Calendar, Clock, AlertCircle, Hash,
   Truck, CheckCircle2, RefreshCw, Printer, MessageSquare,
-  ChevronRight, FileText, Download, Tag, ShieldAlert, Wallet,
+  ChevronRight, FileText, Download, Tag, ShieldAlert, Wallet, CreditCard,
 } from 'lucide-react';
 import { fadeUp } from '@/lib/motion';
 import ClaimModal from '@/app/dashboard/components/ClaimModal';
@@ -350,6 +350,13 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
   const human = shipment ? (STATUS_HUMAN[shipment.status] ?? shipment.status.replace(/_/g, ' ')) : '';
   const pill  = shipment ? (STATUS_PILL[shipment.status] ?? 'bg-gray-50 text-gray-600') : '';
   const price = shipment ? fmtPrice(shipment.total_price, shipment.currency) : null;
+  const isPaymentPending = Boolean(
+    shipment &&
+    shipment.status !== 'cancelled' &&
+    shipment.status !== 'delivered' &&
+    !['paid', 'completed'].includes(shipment.payment_status || '') &&
+    (shipment.status === 'payment_pending' || shipment.payment_status === 'pending' || (shipment.balance_due || 0) > 0)
+  );
 
   const handleDownloadDoc = async (type: 'awb' | 'proforma' | 'kyc' | 'all' | 'label' | 'merged') => {
     try {
@@ -453,24 +460,29 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
             initial="hidden"
             animate="show"
           >
-            {(shipment.status === 'payment_pending' || (shipment.payment_mode === 'prepaid_online' && shipment.payment_status === 'pending')) && (
+            {isPaymentPending && (
               <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
-                    <Clock size={20} className="animate-pulse" />
+                    <CreditCard size={20} className="animate-pulse" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-semibold text-amber-900">Payment Pending for this Booking</h4>
+                    <h4 className="text-sm font-semibold text-amber-900">
+                      Payment Pending {shipment.payment_mode === 'cash_on_pickup' ? '· Cash on Pickup' : '· Online Payment'}
+                    </h4>
                     <p className="text-xs text-amber-800 mt-0.5">
-                      Amount Due: <b className="font-semibold text-amber-950">₹{(shipment.total_price || 0).toLocaleString('en-IN')}</b>. Complete payment to confirm booking and schedule pickup.
+                      Amount Due: <b className="font-semibold text-amber-950">₹{(shipment.total_price || 0).toLocaleString('en-IN')}</b>.
+                      {shipment.payment_mode === 'cash_on_pickup'
+                        ? ' You can pay online right now to confirm instant pickup, or hand cash to the executive.'
+                        : ' Complete payment online to confirm booking and schedule pickup.'}
                     </p>
                   </div>
                 </div>
                 <Link
                   href={`/pay/${shipment.id}`}
-                  className="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs rounded-xl shadow-sm text-center shrink-0 transition-all"
+                  className="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs rounded-xl shadow-sm text-center shrink-0 transition-all flex items-center justify-center gap-1.5"
                 >
-                  Complete Payment Now →
+                  <CreditCard size={14} /> Pay ₹{(shipment.total_price || 0).toLocaleString('en-IN')} Online Now →
                 </Link>
               </div>
             )}
@@ -618,10 +630,22 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
                 <InfoRow label="Pickup date"        value={shipment.pickup_date} />
                 <InfoRow label="Pickup slot"        value={shipment.pickup_slot} />
                 <InfoRow label="Estimated delivery" value={shipment.estimated_days} />
+                <InfoRow label="Payment mode"       value={shipment.payment_mode === 'cash_on_pickup' ? 'Cash on Pickup' : 'Prepaid Online'} />
+                <InfoRow label="Payment status"     value={shipment.payment_status ? shipment.payment_status.toUpperCase() : 'PENDING'} />
                 {price && (
-                  <div className="pt-3 mt-2 border-t border-gray-50">
-                    <p className="text-xs text-ink-muted font-normal">Total amount (incl. GST)</p>
-                    <p className="text-xl font-medium text-brand mt-0.5">{price}</p>
+                  <div className="pt-3 mt-2 border-t border-gray-50 flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs text-ink-muted font-normal">Total amount (incl. GST)</p>
+                      <p className="text-xl font-medium text-brand mt-0.5">{price}</p>
+                    </div>
+                    {isPaymentPending && (
+                      <Link
+                        href={`/pay/${shipment.id}`}
+                        className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg shadow-2xs transition-all inline-flex items-center gap-1"
+                      >
+                        <CreditCard size={12} /> Pay Online
+                      </Link>
+                    )}
                   </div>
                 )}
               </SectionCard>

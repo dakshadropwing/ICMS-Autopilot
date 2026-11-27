@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, field_validator
+from pydantic import BaseModel, EmailStr, field_validator, model_validator
 from typing import Optional
 import datetime
 
@@ -24,7 +24,21 @@ class UserOut(BaseModel):
     current_lat: Optional[float] = None
     current_lng: Optional[float] = None
     mfa_enabled: Optional[bool] = False
+
+    # B2B Credit facility
+    credit_limit: Optional[float] = 0.0
+    credit_used: Optional[float] = 0.0
+    credit_balance: Optional[float] = None
+    credit_expiry: Optional[datetime.datetime] = None
+    is_credit_approved: Optional[bool] = False
+
     created_at: datetime.datetime
+
+    @model_validator(mode="after")
+    def _compute_credit_balance(self):
+        if self.credit_balance is None:
+            self.credit_balance = max(0.0, round((self.credit_limit or 0.0) - (self.credit_used or 0.0), 2))
+        return self
 
     model_config = {"from_attributes": True}
 
@@ -39,6 +53,9 @@ class StaffCreate(BaseModel):
     is_on_duty: Optional[bool] = True
     current_lat: Optional[float] = None
     current_lng: Optional[float] = None
+    credit_limit: Optional[float] = 0.0
+    credit_expiry: Optional[datetime.datetime] = None
+    is_credit_approved: Optional[bool] = False
 
     @field_validator("full_name")
     @classmethod
@@ -60,6 +77,11 @@ class StaffUpdate(BaseModel):
     hub_id: Optional[int] = None
     current_lat: Optional[float] = None
     current_lng: Optional[float] = None
+    credit_limit: Optional[float] = None
+    credit_used: Optional[float] = None
+    credit_expiry: Optional[datetime.datetime] = None
+    is_credit_approved: Optional[bool] = None
+
 
 
 class AddressCreate(BaseModel):

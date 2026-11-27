@@ -298,12 +298,20 @@ function ShipmentProgress({ status }: { status: string }) {
 
 // ─── Active shipment card ──────────────────────────────────────────────────────
 
+function isShipmentPaymentPending(s: ShipmentOut): boolean {
+  if (s.status === 'cancelled' || s.status === 'delivered') return false;
+  if (['paid', 'completed'].includes(s.payment_status || '')) return false;
+  if (s.status === 'payment_pending' || s.payment_status === 'pending') return true;
+  if ((s.balance_due || 0) > 0) return true;
+  return false;
+}
+
 function ActiveShipmentCard({ shipment }: { shipment: ShipmentOut }) {
   const from = shipment.sender_city ?? 'India';
   const to = shipment.receiver_country;
   const human = STATUS_HUMAN[shipment.status] ?? shipment.status.replace(/_/g, ' ');
   const pill = STATUS_PILL[shipment.status] ?? 'bg-gray-50 text-gray-600';
-  const isPaymentPending = shipment.status === 'payment_pending' || (shipment.payment_mode === 'prepaid_online' && shipment.payment_status === 'pending');
+  const isPaymentPending = isShipmentPaymentPending(shipment);
 
   return (
     <div className="bg-white rounded-3xl border border-gray-100 shadow-[var(--shadow-card)] overflow-hidden">
@@ -344,6 +352,24 @@ function ActiveShipmentCard({ shipment }: { shipment: ShipmentOut }) {
         </div>
       )}
 
+      {/* Pending Payment Alert inside active card */}
+      {isPaymentPending && (
+        <div className="mx-5 mb-3 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Clock size={14} className="text-amber-600 shrink-0" />
+            <p className="text-xs text-amber-900 font-medium truncate">
+              Payment pending {shipment.payment_mode === 'cash_on_pickup' ? '(Cash on Pickup)' : ''}
+            </p>
+          </div>
+          <Link
+            href={`/pay/${shipment.id}`}
+            className="text-xs font-bold text-amber-700 hover:text-amber-900 underline shrink-0 inline-flex items-center gap-1"
+          >
+            Pay ₹{(shipment.total_price || 0).toLocaleString('en-IN')} →
+          </Link>
+        </div>
+      )}
+
       {/* Footer */}
       <div className="border-t border-gray-50 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-ink-muted font-normal truncate">
@@ -357,6 +383,7 @@ function ActiveShipmentCard({ shipment }: { shipment: ShipmentOut }) {
               href={`/pay/${shipment.id}`}
               className="inline-flex items-center gap-1.5 text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white px-3.5 py-1.5 rounded-xl shadow-xs transition-all"
             >
+              <CreditCard size={13} />
               Pay Now {shipment.total_price ? `(₹${shipment.total_price.toLocaleString('en-IN')})` : ''}
             </Link>
           )}
@@ -380,7 +407,7 @@ function RecentShipmentRow({ shipment }: { shipment: ShipmentOut }) {
   const statusLabel = STATUS_HUMAN[shipment.status] ?? shipment.status.replace(/_/g, ' ');
   const pill = STATUS_PILL[shipment.status] ?? 'bg-gray-50 text-gray-600 border-gray-200';
   const isCompleted = shipment.status === 'delivered' || shipment.status === 'cancelled';
-  const isPaymentPending = shipment.status === 'payment_pending' || (shipment.payment_mode === 'prepaid_online' && shipment.payment_status === 'pending');
+  const isPaymentPending = isShipmentPaymentPending(shipment);
   const price = fmtPrice(shipment.total_price, shipment.currency || 'INR');
 
   const sendAgainParams = new URLSearchParams({
@@ -444,10 +471,10 @@ function RecentShipmentRow({ shipment }: { shipment: ShipmentOut }) {
         {isPaymentPending && (
           <Link
             href={`/pay/${shipment.id}`}
-            className="inline-flex items-center gap-1 text-xs font-medium text-white bg-amber-500 hover:bg-amber-600 px-3 py-1.5 rounded-xl shadow-xs transition-all"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-white bg-amber-500 hover:bg-amber-600 px-3 py-1.5 rounded-xl shadow-xs transition-all"
             title="Complete pending payment"
           >
-            <CreditCard size={12} /> Pay Now
+            <CreditCard size={12} /> Pay Now {shipment.total_price ? `(₹${shipment.total_price.toLocaleString('en-IN')})` : ''}
           </Link>
         )}
 
@@ -1922,6 +1949,7 @@ export default function DashboardPage() {
   const firstName = user?.full_name?.split(' ')[0] ?? user?.email?.split('@')[0] ?? 'there';
   const activeShipments = shipments.filter(s => ACTIVE_STATUSES.includes(s.status));
   const deliveredShipments = shipments.filter(s => s.status === 'delivered');
+  const pendingPaymentShipments = shipments.filter(isShipmentPaymentPending);
   const hasShipments = shipments.length > 0;
 
   // Filter & Search
@@ -1940,7 +1968,9 @@ export default function DashboardPage() {
     }
 
     if (statusFilter !== 'ALL') {
-      if (statusFilter === 'active') {
+      if (statusFilter === 'pending_payment') {
+        if (!isShipmentPaymentPending(s)) return false;
+      } else if (statusFilter === 'active') {
         if (!ACTIVE_STATUSES.includes(s.status)) return false;
       } else if (statusFilter === 'booked') {
         if (!['pending', 'booked', 'confirmed'].includes(s.status)) return false;
@@ -1986,6 +2016,7 @@ export default function DashboardPage() {
 
   const filterChips = [
     { label: 'All', value: 'ALL', count: shipments.length },
+    { label: 'Pending Payment', value: 'pending_payment', count: pendingPaymentShipments.length },
     { label: 'Active', value: 'active', count: activeShipments.length },
     { label: 'Confirmed', value: 'booked', count: shipments.filter(s => ['pending', 'booked', 'confirmed'].includes(s.status)).length },
     { label: 'In Transit', value: 'in_transit', count: shipments.filter(s => ['in_transit', 'dispatched', 'arrived_destination'].includes(s.status)).length },
@@ -2006,7 +2037,7 @@ export default function DashboardPage() {
       {showOnboarding && <OnboardingModal onClose={dismissOnboarding} />}
       <WhatsAppButton />
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+      <div className="max-w-[1580px] mx-auto px-4 sm:px-8 lg:px-12 py-10 sm:py-14">
 
         {/* WELCOME HEADER */}
         <motion.section
@@ -2149,7 +2180,66 @@ export default function DashboardPage() {
                 <p className="text-[11px] text-emerald-700/80 mt-1">Verified freight payments</p>
               </div>
 
+              <div
+                onClick={() => setStatusFilter(statusFilter === 'pending_payment' ? 'ALL' : 'pending_payment')}
+                className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer ${
+                  statusFilter === 'pending_payment'
+                    ? 'bg-amber-50 border-amber-300 ring-2 ring-amber-400'
+                    : 'bg-white border-gray-100 shadow-[var(--shadow-card)] hover:border-amber-200'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-amber-800 uppercase tracking-wider">Pending Payment</span>
+                  <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+                    <CreditCard size={16} />
+                  </div>
+                </div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-amber-900">{pendingPaymentShipments.length}</div>
+                <p className="text-[11px] text-amber-700/80 mt-1">Click to filter unpaid</p>
+              </div>
+
             </motion.section>
+
+            {/* PENDING PAYMENT NOTICE BANNER */}
+            {pendingPaymentShipments.length > 0 && (
+              <motion.div
+                variants={fadeUp}
+                initial="hidden"
+                animate="show"
+                className="bg-amber-50 border-2 border-amber-300 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
+              >
+                <div className="flex items-center gap-3.5">
+                  <div className="w-11 h-11 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <CreditCard size={22} className="animate-pulse" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-amber-950">
+                      {pendingPaymentShipments.length === 1
+                        ? '1 Booking Awaiting Payment'
+                        : `${pendingPaymentShipments.length} Bookings Awaiting Payment`}
+                    </h3>
+                    <p className="text-xs text-amber-800 mt-0.5">
+                      Complete payment online securely with Card, UPI, Netbanking or Wallet for instant booking & courier pickup.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
+                  <button
+                    onClick={() => setStatusFilter('pending_payment')}
+                    className="px-3.5 py-2 text-xs font-semibold text-amber-900 bg-amber-100 hover:bg-amber-200 rounded-xl transition-all cursor-pointer"
+                  >
+                    View All ({pendingPaymentShipments.length})
+                  </button>
+                  <Link
+                    href={`/pay/${pendingPaymentShipments[0].id}`}
+                    className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs rounded-xl shadow-xs transition-all inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <CreditCard size={13} />
+                    Pay Latest (₹{(pendingPaymentShipments[0].total_price || 0).toLocaleString('en-IN')}) →
+                  </Link>
+                </div>
+              </motion.div>
+            )}
 
             {/* PRIMARY ACTIONS */}
             <motion.section

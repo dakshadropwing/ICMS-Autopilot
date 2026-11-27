@@ -6,6 +6,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -96,3 +97,48 @@ def view_document(
         raise HTTPException(status_code=404, detail="The stored file could not be found. Please upload it again.")
     return FileResponse(path, media_type=doc.mime_type or mimetypes.guess_type(path)[0] or "application/octet-stream",
                         filename=doc.file_name or os.path.basename(path), content_disposition_type="inline")
+
+
+class BusinessKYCReviewRequest(BaseModel):
+    status: str
+    rejection_reason: Optional[str] = None
+
+
+@router.post("/{doc_id}/review")
+def review_document(
+    doc_id: int,
+    body: BusinessKYCReviewRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "superadmin")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Admin/Superadmin: Approve or reject a business verification document."""
+    if body.status not in ("approved", "rejected"):
+        raise HTTPException(status_code=400, detail="status must be 'approved' or 'rejected'")
+
+    doc = (
+        db.query(KYCDocument).join(User, KYCDocument.user_id == User.id)
+        .filter(KYCDocument.id == doc_id, User.tenant_id == tenant_id, KYCDocument.doc_type.startswith(svc.PREFIX)).first()
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    now = datetime.datetime.utcnow()
+    doc.status = body.status
+    doc.reviewed_by_id = current_user.id
+    doc.reviewed_at = now
+    doc.updated_at = now
+    if body.status == "rejected":
+        doc.rejection_reason = body.rejection_reason or "Document rejected during compliance review."
+    else:
+        doc.rejection_reason = None
+
+    audit_service.record(
+        db, action=f"business_kyc.{doc.status}", actor=current_user, entity_type="kyc_document",
+        entity_id=doc.id, new_value={"status": doc.status, "rejection_reason": doc.rejection_reason}
+    )
+    db.commit()
+    db.refresh(doc)
+    uploader = db.query(User).filter(User.id == doc.user_id).first()
+    return svc.doc_view(doc, uploader.email if uploader else None, current_user.email)
+

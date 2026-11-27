@@ -76,6 +76,8 @@ function CreateBookingInner() {
     credit_limit: searchParams?.get('credit_limit') || '0',
     credit_used: searchParams?.get('credit_used') || '0',
     credit_balance: searchParams?.get('credit_balance') || '0',
+    credit_expiry: searchParams?.get('credit_expiry') || '',
+    is_credit_approved: false,
 
     // Shipper details
     sender_origin: searchParams?.get('sender_origin') || searchParams?.get('origin') || '',
@@ -838,7 +840,11 @@ function CreateBookingInner() {
         carrier_code: selectedOption.carrier_code || selectedVendorCode || undefined,
         total_price: selectedOption.total,
         estimated_days: selectedOption.estimated_days,
-        payment_mode: formData.payment_type.toLowerCase().includes('cash') ? 'cash_on_pickup' : 'prepaid_online',
+        payment_mode: formData.payment_type === 'CREDIT'
+          ? 'approved_credit'
+          : formData.payment_type.toLowerCase().includes('cash')
+            ? 'cash_on_pickup'
+            : 'prepaid_online',
         item_description: fullItemDesc,
         declared_value: declaredVal,
         special_instructions: formData.instruction || undefined,
@@ -873,6 +879,8 @@ function CreateBookingInner() {
       credit_limit: '0',
       credit_used: '0',
       credit_balance: '0',
+      credit_expiry: '',
+      is_credit_approved: false,
 
       sender_origin: '',
       sender_origin_code: '',
@@ -1128,6 +1136,17 @@ function CreateBookingInner() {
           <Tag tone={TONES.rose}>
             <span>Balance: ₹{Number(formData.credit_balance).toLocaleString('en-IN')}</span>
           </Tag>
+          {formData.customer_id && (
+            <Tag tone={formData.is_credit_approved ? (formData.credit_expiry && new Date(formData.credit_expiry).getTime() < Date.now() ? TONES.rose : TONES.teal) : TONES.slate}>
+              <span>
+                {!formData.is_credit_approved
+                  ? 'Credit Not Approved'
+                  : formData.credit_expiry && new Date(formData.credit_expiry).getTime() < Date.now()
+                  ? `Credit Expired (${new Date(formData.credit_expiry).toLocaleDateString()})`
+                  : `Credit Active${formData.credit_expiry ? ` (Exp: ${new Date(formData.credit_expiry).toLocaleDateString()})` : ''}`}
+              </span>
+            </Tag>
+          )}
           {selectedOption && (
             <Tag tone={TONES.teal} className="font-semibold">
               Selected: {selectedOption.courier_name} (₹{selectedOption.total})
@@ -1220,18 +1239,25 @@ function CreateBookingInner() {
                     credit_limit: '0',
                     credit_used: '0',
                     credit_balance: '0',
+                    credit_expiry: '',
+                    is_credit_approved: false,
                   }));
                 } else {
                   const cust = registeredCustomers.find(u => String(u.id) === val);
                   if (cust) {
+                    const limit = cust.credit_limit ?? 0;
+                    const used = cust.credit_used ?? 0;
+                    const balance = cust.credit_balance !== undefined ? cust.credit_balance : Math.max(0, limit - used);
                     setFormData(p => ({
                       ...p,
                       customer_id: cust.id,
                       client_name: cust.full_name || cust.email,
                       client_code: `CUST-${cust.id}`,
-                      credit_limit: '50000',
-                      credit_used: '0',
-                      credit_balance: '50000',
+                      credit_limit: String(limit),
+                      credit_used: String(used),
+                      credit_balance: String(balance),
+                      credit_expiry: cust.credit_expiry || '',
+                      is_credit_approved: Boolean(cust.is_credit_approved),
                       sender_name: p.sender_name || cust.full_name || '',
                       sender_phone: p.sender_phone || cust.phone || '',
                       sender_email: p.sender_email || cust.email || '',
@@ -2818,6 +2844,21 @@ function CreateBookingInner() {
               <option value="CREDIT">MONTHLY CREDIT ACCOUNT</option>
               <option value="PREPAID">PREPAID ONLINE</option>
             </select>
+            {formData.payment_type === 'CREDIT' && (
+              <div className="mt-2 text-[11px] p-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)]">
+                {!formData.customer_id ? (
+                  <p className="text-amber-600 dark:text-amber-400 font-medium">⚠️ Link a registered customer above to bill to their Credit Account.</p>
+                ) : !formData.is_credit_approved ? (
+                  <p className="text-rose-600 dark:text-rose-400 font-medium">❌ Customer #{formData.customer_id} does not have an approved credit account.</p>
+                ) : formData.credit_expiry && new Date(formData.credit_expiry).getTime() < Date.now() ? (
+                  <p className="text-rose-600 dark:text-rose-400 font-medium">❌ Customer credit facility expired on {new Date(formData.credit_expiry).toLocaleDateString()}.</p>
+                ) : selectedOption && Number(formData.credit_balance) < Number(selectedOption.total) ? (
+                  <p className="text-rose-600 dark:text-rose-400 font-medium">❌ Insufficient credit: balance ₹{Number(formData.credit_balance).toLocaleString()} &lt; ₹{Number(selectedOption.total).toLocaleString()}.</p>
+                ) : (
+                  <p className="text-emerald-600 dark:text-emerald-400 font-semibold">✓ Credit Account Active: ₹{Number(formData.credit_balance).toLocaleString()} available.</p>
+                )}
+              </div>
+            )}
           </div>
 
           <div>

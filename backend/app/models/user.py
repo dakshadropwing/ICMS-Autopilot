@@ -40,6 +40,12 @@ class User(Base):
     current_lat = Column(Float, nullable=True)
     current_lng = Column(Float, nullable=True)
 
+    # B2B Credit facility
+    credit_limit = Column(Float, default=0.0, nullable=False)
+    credit_used = Column(Float, default=0.0, nullable=False)
+    credit_expiry = Column(DateTime, nullable=True)
+    is_credit_approved = Column(Boolean, default=False, nullable=False)
+
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
     tenant = relationship("Tenant", back_populates="users", foreign_keys=[tenant_id])

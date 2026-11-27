@@ -41,6 +41,11 @@ export const CATEGORY_STYLES: Record<string, CategoryStyle> = {
 // PageIntro's route table still uses. Both share one style so neither falls back to the default.
 CATEGORY_STYLES['Marketing & Content'] = CATEGORY_STYLES['Content & System'];
 CATEGORY_STYLES['Hub Management & Operations'] = CATEGORY_STYLES['Hub Management'];
+CATEGORY_STYLES['Operations & Logistics'] = CATEGORY_STYLES['Operations'];
+CATEGORY_STYLES['Hub Operations'] = CATEGORY_STYLES['Hub Management'];
+CATEGORY_STYLES['Sales & CRM'] = CATEGORY_STYLES['CRM & Sales'];
+CATEGORY_STYLES['Finance & Pricing'] = CATEGORY_STYLES['Finance'];
+CATEGORY_STYLES['Administration & Tools'] = CATEGORY_STYLES['Content & System'];
 
 export const DEFAULT_CATEGORY_STYLE: CategoryStyle = {
   gradient: 'var(--brand-gradient)', iconBg: 'bg-[var(--bg-surface-hover)]', iconText: 'text-[var(--text-secondary)]',
@@ -79,7 +84,6 @@ const ROUTE_CATEGORY: [string, string][] = [
   ['/staff', 'People'],
   ['/kyc', 'People'],
   ['/blog', 'Content & System'],
-  ['/cms', 'Content & System'],
   ['/coupons', 'Content & System'],
   ['/support', 'Content & System'],
   ['/live-support', 'Content & System'],

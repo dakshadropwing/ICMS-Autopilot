@@ -273,6 +273,7 @@ def send_booking_confirmation(
     estimated_days: str | None,
     total_price: float | None,
     pickup_date: str | None,
+    tenant_id: int | None = None,
 ) -> None:
     if not settings.EMAIL_ENABLED:
         return

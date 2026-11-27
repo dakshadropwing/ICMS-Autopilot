@@ -50,6 +50,13 @@ export const businessKycApi = {
     return request<BusinessKycDocument>(`/api/business-kyc/${docType}`, { method: 'POST', body: form });
   },
 
+  /** Review a business KYC document (approve or reject with reason). */
+  review: (docId: number, status: 'approved' | 'rejected', rejectionReason?: string) =>
+    request<BusinessKycDocument>(`/api/business-kyc/${docId}/review`, {
+      method: 'POST',
+      body: JSON.stringify({ status, rejection_reason: rejectionReason }),
+    }),
+
   /** The document file as a Blob (the endpoint needs the session cookie, so it cannot be a plain link). */
   fetchFile: async (docId: number): Promise<Blob> => {
     const headers: Record<string, string> = {};

@@ -44,6 +44,11 @@ export interface UserOut {
     mfa_enabled?: boolean;
     hub_id?: number | null;
     created_at: string;
+    credit_limit?: number;
+    credit_used?: number;
+    credit_balance?: number;
+    credit_expiry?: string | null;
+    is_credit_approved?: boolean;
 }
 export interface GoogleStatusResponse {
     enabled: boolean;
@@ -68,6 +73,10 @@ export interface StaffUpdatePayload {
     phone?: string | null;
     role?: string | null;
     is_active?: boolean | null;
+    credit_limit?: number;
+    credit_used?: number;
+    credit_expiry?: string | null;
+    is_credit_approved?: boolean;
 }
 export interface HubStatsOut {
     total_shipments: number;

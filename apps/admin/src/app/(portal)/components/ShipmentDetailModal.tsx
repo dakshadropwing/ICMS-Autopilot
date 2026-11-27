@@ -1495,9 +1495,21 @@ export default function ShipmentDetailModal({ shipment: initialShipment, onClose
                           {shipment.service_tier ? `${shipment.service_tier} Tier` : (shipment.service_name || 'Standard Tier')}
                         </span>
                         {shipment.carrier_code ? (
-                          <span className="text-xs font-bold text-[var(--brand-primary)] bg-[var(--brand-primary)]/10 px-2 py-0.5 rounded-md">
-                            Active 3PL: {shipment.courier_name} ({shipment.carrier_code})
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-xs font-bold text-[var(--brand-primary)] bg-[var(--brand-primary)]/10 px-2 py-0.5 rounded-md">
+                              Active 3PL: {shipment.courier_name} ({shipment.carrier_code})
+                            </span>
+                            {shipment.carrier_code.toUpperCase() === 'ATLANTIC' && (
+                              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-blue-600 text-white shadow-xs">
+                                {shipment.service_name || 'FEDEX'} Linehaul
+                              </span>
+                            )}
+                            {shipment.carrier_awb && (
+                              <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 px-2 py-0.5 rounded-md">
+                                3PL AWB: {shipment.carrier_awb}
+                              </span>
+                            )}
+                          </div>
                         ) : (
                           <span data-testid="no-vendor-assigned" className="text-xs font-bold text-amber-800 dark:text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-md">
                             No vendor assigned yet

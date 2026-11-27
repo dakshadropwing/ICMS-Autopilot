@@ -1,5 +1,7 @@
 'use client';
 
-import { CouponsAdminSection } from '../page';
+import CouponsAdminSection from '../components/CouponsAdminSection';
 
-export default function Page() { return <CouponsAdminSection />; }
+export default function CouponsPage() {
+  return <CouponsAdminSection />;
+}

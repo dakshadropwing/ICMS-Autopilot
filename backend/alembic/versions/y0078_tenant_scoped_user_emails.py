@@ -42,8 +42,14 @@ def upgrade():
     # Account-bound OTPs disambiguate reset and verification flows for users
     # who share an email address across tenants. Nullable preserves old
     # non-account OTP use cases and existing unconsumed challenges fail closed.
-    op.add_column("email_otps", sa.Column("user_id", sa.Integer(), nullable=True))
-    op.create_index("ix_email_otps_user_id", "email_otps", ["user_id"], unique=False)
+    bind = op.get_bind()
+    insp = sa.inspect(bind)
+    cols = [c["name"] for c in insp.get_columns("email_otps")]
+    if "user_id" not in cols:
+        op.add_column("email_otps", sa.Column("user_id", sa.Integer(), nullable=True))
+    indexes = [idx["name"] for idx in insp.get_indexes("email_otps")]
+    if "ix_email_otps_user_id" not in indexes:
+        op.create_index("ix_email_otps_user_id", "email_otps", ["user_id"], unique=False)
 
     # Existing deployments use this unique index for global email uniqueness.
     op.drop_index("ix_users_email", table_name="users")
