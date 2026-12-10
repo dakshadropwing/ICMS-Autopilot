@@ -773,6 +773,8 @@ export interface SupportTicket {
     priority: string;
     category: string;
     shipment_id: number | null;
+    assigned_to_id?: number | null;
+    is_sla_breached?: boolean;
     created_at: string;
     updated_at: string;
     replies: Array<{
@@ -2145,5 +2147,409 @@ export interface SessionRevocationResult {
     users_affected?: number;
     message?: string;
     timestamp: string;
+}
+export interface AIAssistantChatRequest {
+    message: string;
+    session_id?: string | null;
+}
+export interface AIAssistantToolResult {
+    tool_name: string;
+    success: boolean;
+    data?: Record<string, unknown> | null;
+}
+export interface AIAssistantSource {
+    title: string;
+    category: string;
+}
+export interface AIAssistantChatResponse {
+    session_id: string;
+    response: string;
+    status: 'ok' | 'escalated' | 'unavailable' | 'pending_human' | 'human_assigned';
+    escalation_ticket_id?: string | null;
+    tool_results: AIAssistantToolResult[];
+    sources: AIAssistantSource[];
+}
+export interface LeadQualifyRequest {
+    message: string;
+    session_id?: string | null;
+}
+export interface LeadQualifyResponse {
+    session_id: string;
+    status: 'needs_more_info' | 'recorded' | 'invalid_input' | 'unavailable';
+    reply: string;
+    lead_id?: number | null;
+    created: boolean;
+    lead_score?: number | null;
+    score_category?: string | null;
+    pipeline_stage?: string | null;
+    missing_fields: string[];
+}
+export interface QuotationRequestIn {
+    message: string;
+    session_id?: string | null;
+}
+export interface QuotationRequestResponse {
+    session_id: string;
+    status: 'needs_more_info' | 'recorded' | 'invalid_input' | 'unavailable';
+    reply: string;
+    quote_id?: number | null;
+    quote_number?: string | null;
+    final_total?: number | null;
+    currency?: string | null;
+    courier_name?: string | null;
+    service_name?: string | null;
+    estimated_days?: string | null;
+    valid_until?: string | null;
+    missing_fields: string[];
+}
+export interface PricingAgentRequestIn {
+    message: string;
+    session_id?: string | null;
+}
+export interface PricingOption {
+    courier_name: string;
+    service_name: string;
+    estimated_days?: string | number | null;
+    chargeable_weight?: number | null;
+    gst?: number | null;
+    total: number;
+    currency: string;
+}
+export type PricingStaffBreakdownRow = Record<string, unknown>;
+export interface PricingAgentResponse {
+    session_id: string;
+    status: 'needs_more_info' | 'quoted' | 'invalid_input' | 'unavailable';
+    reply: string;
+    destination_country?: string | null;
+    chargeable_weight?: number | null;
+    options: PricingOption[];
+    staff_breakdown: PricingStaffBreakdownRow[];
+    requires_ceo_approval: boolean;
+    missing_fields: string[];
+}
+export interface SupportRequestIn {
+    message: string;
+    session_id?: string | null;
+}
+export interface SupportRequestResponse {
+    session_id: string;
+    status: 'ok' | 'needs_more_info' | 'auth_required' | 'escalated' | 'invalid_input' | 'unavailable';
+    reply: string;
+    ticket_id?: number | null;
+    ticket_number?: string | null;
+    missing_fields: string[];
+}
+export interface PickupAgentRequestIn {
+    message: string;
+    session_id?: string | null;
+    shipment_reference?: string | null;
+}
+export interface PickupAgentResponse {
+    session_id: string;
+    status: 'ok' | 'needs_more_info' | 'needs_confirmation' | 'action_taken' | 'cancelled' | 'invalid_input' | 'unavailable';
+    reply: string;
+    shipment_id?: number | null;
+    missing_fields: string[];
+}
+export interface PaymentAgentRequestIn {
+    message: string;
+    session_id?: string | null;
+}
+export interface PaymentAgentResponse {
+    session_id: string;
+    status: 'ok' | 'needs_more_info' | 'needs_confirmation' | 'action_taken' | 'cancelled' | 'invalid_input' | 'unavailable';
+    reply: string;
+    shipment_id?: number | null;
+    booking_number?: string | null;
+    payment_status?: string | null;
+    total_price?: number | null;
+    order_id?: string | null;
+    missing_fields: string[];
+}
+export interface AccountsAgentRequestIn {
+    message: string;
+    session_id?: string | null;
+}
+export interface AccountsAgentResponse {
+    session_id: string;
+    status: 'ok' | 'needs_more_info' | 'invalid_input' | 'unavailable';
+    reply: string;
+    total_billed?: number | null;
+    total_outstanding?: number | null;
+    invoice_status?: string | null;
+    is_general_ledger: boolean;
+    missing_fields: string[];
+}
+export interface VendorAgentRequestIn {
+    message: string;
+    session_id?: string | null;
+}
+export interface VendorAgentResponse {
+    session_id: string;
+    status: 'ok' | 'needs_more_info' | 'invalid_input' | 'unavailable';
+    reply: string;
+    vendor_code?: string | null;
+    sla_on_time_rate?: number | null;
+    sample_count?: number | null;
+    scorecard_grade?: string | null;
+}
+export interface QAExceptionAgentRequestIn {
+    message: string;
+    session_id?: string | null;
+}
+export interface QAExceptionAgentResponse {
+    session_id: string;
+    status: 'ok' | 'needs_more_info' | 'needs_confirmation' | 'action_taken' | 'cancelled' | 'invalid_input' | 'unavailable';
+    reply: string;
+    exception_id?: number | null;
+    missing_fields: string[];
+}
+export interface MarketingAgentRequestIn {
+    message: string;
+    session_id?: string | null;
+}
+export interface MarketingAgentResponse {
+    session_id: string;
+    status: 'ok' | 'needs_more_info' | 'needs_confirmation' | 'action_taken' | 'cancelled' | 'invalid_input' | 'unavailable';
+    reply: string;
+    campaign_id?: number | null;
+    missing_fields: string[];
+}
+export interface RetentionAgentRequestIn {
+    message: string;
+    session_id?: string | null;
+}
+export interface RetentionAgentResponse {
+    session_id: string;
+    status: 'ok' | 'needs_more_info' | 'invalid_input' | 'unavailable';
+    reply: string;
+    missing_fields: string[];
+}
+export interface OpsConciergeMessageIn {
+    message: string;
+    session_id?: string | null;
+}
+export interface OpsConciergeMessageResponse {
+    session_id: string;
+    intent: 'pricing' | 'pickup' | 'payment' | 'accounts' | 'vendor' | 'qa_exception' | 'marketing' | 'retention' | 'hub' | 'cash' | 'kyc_review' | 'crm' | 'coupon' | 'cms';
+    status: string;
+    reply: string;
+    options: PricingOption[];
+    staff_breakdown: PricingStaffBreakdownRow[];
+    requires_ceo_approval: boolean;
+    destination_country?: string | null;
+    chargeable_weight?: number | null;
+    shipment_id?: number | null;
+    booking_number?: string | null;
+    payment_status?: string | null;
+    total_price?: number | null;
+    order_id?: string | null;
+    total_billed?: number | null;
+    total_outstanding?: number | null;
+    invoice_status?: string | null;
+    is_general_ledger: boolean;
+    vendor_code?: string | null;
+    sla_on_time_rate?: number | null;
+    sample_count?: number | null;
+    scorecard_grade?: string | null;
+    exception_id?: number | null;
+    campaign_id?: number | null;
+    lead_id?: number | null;
+    coupon_id?: number | null;
+    post_id?: number | null;
+    section_id?: number | null;
+    missing_fields: string[];
+}
+export interface OperationsRequestIn {
+    message: string;
+    session_id?: string | null;
+    shipment_reference?: string | null;
+}
+export interface OperationsRequestResponse {
+    session_id: string;
+    status: 'ok' | 'needs_more_info' | 'action_taken' | 'invalid_input' | 'unavailable';
+    reply: string;
+    shipment_id?: number | null;
+    missing_fields: string[];
+}
+export interface BookingAgentRequestIn {
+    message: string;
+    session_id?: string | null;
+}
+export interface BookingAgentResponse {
+    session_id: string;
+    status: 'needs_more_info' | 'needs_confirmation' | 'booked' | 'already_booked' | 'cancelled' | 'invalid_input' | 'unavailable';
+    reply: string;
+    summary?: string | null;
+    shipment_id?: number | null;
+    booking_number?: string | null;
+    awb_number?: string | null;
+    courier_name?: string | null;
+    total_price?: number | null;
+    currency?: string | null;
+    estimated_days?: string | null;
+    missing_fields: string[];
+}
+export interface ConciergeMessageIn {
+    message: string;
+    session_id?: string | null;
+}
+export interface ConciergeMessageResponse {
+    session_id: string;
+    intent: 'general' | 'lead' | 'quotation' | 'pricing' | 'support' | 'payment' | 'booking';
+    status: string;
+    reply: string;
+    options: PricingOption[];
+    summary?: string | null;
+    booking_number?: string | null;
+    awb_number?: string | null;
+    courier_name?: string | null;
+    total_price?: number | null;
+    currency?: string | null;
+    estimated_days?: string | null;
+    shipment_id?: number | null;
+    payment_status?: string | null;
+    order_id?: string | null;
+    ticket_number?: string | null;
+    quote_number?: string | null;
+    final_total?: number | null;
+    missing_fields: string[];
+}
+export interface AIConversationHistoryMessage {
+    role: 'user' | 'assistant' | 'staff';
+    content: string;
+    author_user_id?: number | null;
+    author_name?: string | null;
+    created_at: string;
+}
+export interface AIConversationListItem {
+    id: number;
+    session_id: string;
+    agent_type: string;
+    tenant_id?: number | null;
+    user_id?: number | null;
+    customer_name?: string | null;
+    customer_email?: string | null;
+    is_escalated: boolean;
+    escalation_ticket_id?: string | null;
+    responder_status: string;
+    assigned_to_id?: number | null;
+    assigned_to_name?: string | null;
+    linked_entity_type?: string | null;
+    linked_entity_id?: number | null;
+    message_count: number;
+    created_at: string;
+    last_message_at: string;
+}
+export interface AIConversationDetail {
+    id: number;
+    session_id: string;
+    agent_type: string;
+    tenant_id?: number | null;
+    user_id?: number | null;
+    customer_name?: string | null;
+    customer_email?: string | null;
+    is_escalated: boolean;
+    escalation_ticket_id?: string | null;
+    escalation_detail?: Record<string, unknown> | null;
+    responder_status: string;
+    assigned_to_id?: number | null;
+    assigned_to_name?: string | null;
+    linked_entity_type?: string | null;
+    linked_entity_id?: number | null;
+    collected_fields?: Record<string, unknown> | null;
+    missing_fields: string[];
+    created_at: string;
+    last_message_at: string;
+    messages: AIConversationHistoryMessage[];
+}
+export interface AIConversationAssignmentEvent {
+    id: number;
+    event_type: string;
+    actor_id?: number | null;
+    actor_name?: string | null;
+    from_user_id?: number | null;
+    to_user_id?: number | null;
+    reason?: string | null;
+    created_at: string;
+}
+export interface BlogPost {
+    id: number;
+    slug: string;
+    title: string;
+    excerpt?: string | null;
+    content: string;
+    cover_image_url?: string | null;
+    author_name?: string | null;
+    category?: string | null;
+    tags?: string | null;
+    is_published: boolean;
+    published_at?: string | null;
+    view_count: number;
+    created_at: string;
+    updated_at: string;
+}
+export interface BlogPostCreate {
+    title: string;
+    slug?: string;
+    excerpt?: string;
+    content: string;
+    cover_image_url?: string;
+    author_name?: string;
+    category?: string;
+    tags?: string;
+    is_published?: boolean;
+}
+export interface BlogPostUpdate {
+    title?: string;
+    slug?: string;
+    excerpt?: string;
+    content?: string;
+    cover_image_url?: string;
+    author_name?: string;
+    category?: string;
+    tags?: string;
+    is_published?: boolean;
+}
+export interface DailyKPISnapshot {
+    snapshot_date: string;
+    total_bookings_24h: number;
+    revenue_inr_24h: number;
+    collected_inr_24h: number;
+    pending_inr_24h: number;
+    total_deliveries_24h: number;
+    on_time_delivery_rate: number;
+    sla_breaches_count: number;
+    pickups_scheduled: number;
+    pickups_completed: number;
+    pickups_failed: number;
+    pickup_success_rate: number;
+    active_p1_incidents: number;
+    top_destinations: {
+        country: string;
+        count: number;
+    }[];
+    carrier_breakdown: {
+        carrier: string;
+        count: number;
+        on_time_pct: number;
+    }[];
+}
+export interface DailyBriefReport {
+    date: string;
+    kpis: DailyKPISnapshot;
+    executive_narrative: string;
+    html_email: string;
+    plain_text: string;
+    whatsapp_summary: string;
+}
+export interface ConciergeStaffMessageOut {
+    id: number;
+    content: string;
+    created_at?: string | null;
+}
+export interface ConciergeStatusResponse {
+    status: string;
+    staff_messages: ConciergeStaffMessageOut[];
 }
 //# sourceMappingURL=types.d.ts.map

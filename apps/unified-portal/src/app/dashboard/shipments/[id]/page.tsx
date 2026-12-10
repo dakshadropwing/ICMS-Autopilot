@@ -2,6 +2,7 @@
 
 import { use, useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTenantConfig } from '@/contexts/TenantConfigContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -209,7 +210,13 @@ function InfoRow({ label, value }: { label: string; value?: string | null }) {
 // ─── Print receipt ─────────────────────────────────────────────────────────────
 
 function PrintReceipt({ shipment }: { shipment: ShipmentOut }) {
+  const { config } = useTenantConfig();
   const price = fmtPrice(shipment.total_price, shipment.currency);
+  const portalHost =
+    process.env.NEXT_PUBLIC_PORTAL_URL ||
+    (typeof window !== 'undefined' ? window.location.host : '');
+  const companyLabel = config?.branding?.white_label_portal_name || config?.company_name || 'UniEx International Shipping';
+  const supportEmail = config?.email || process.env.NEXT_PUBLIC_SUPPORT_EMAIL || '';
   return (
     <div id="print-receipt" className="hidden print:block p-8 font-sans">
       <div className="flex items-start justify-between mb-8">
@@ -290,7 +297,7 @@ function PrintReceipt({ shipment }: { shipment: ShipmentOut }) {
       </table>
 
       <div className="text-xs text-gray-400 text-center mt-8 border-t border-gray-100 pt-4">
-        UniEx International Shipping · support@uniex.in · uniex.santhoshv.xyz
+        {[companyLabel, supportEmail, portalHost].filter(Boolean).join(' · ')}
       </div>
     </div>
   );

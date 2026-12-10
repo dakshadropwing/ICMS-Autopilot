@@ -105,7 +105,8 @@ async def test_optional_integrations_resilience():
     # 1. WhatsApp unconfigured -> mock fallback
     unconfigured_wa = WhatsAppChannel(token="", phone_number_id="")
     dispatch_res = await unconfigured_wa.send_text("+919876543210", "Test message")
-    assert dispatch_res["status"] == "success"
+    assert dispatch_res["status"] == "simulated"
+    assert dispatch_res.get("simulated") is True
     assert dispatch_res.get("is_mock") is True
 
     # 2. Voice unconfigured -> deterministic XML/turn processing
@@ -123,7 +124,9 @@ async def test_optional_integrations_resilience():
         subject="Quotation QT-100",
         context={"message": "Your quote to USA via DHL Express is ready."},
     )
-    assert quote_res["success"] is True
+    assert quote_res["success"] is False
+    assert quote_res["status"] == "simulated"
+    assert quote_res.get("simulated") is True
     assert quote_res.get("is_mock") is True
 
     # 4. RedisQueueManager fallback to in-memory mode

@@ -44,7 +44,7 @@ export default function NavbarClient() {
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { config, isShippySoft } = useTenantConfig();
-  const portalName = config?.branding?.white_label_portal_name || config?.company_name || (isShippySoft ? 'Shippy Soft' : 'UniEx Courier');
+  const portalName = config?.branding?.white_label_portal_name || config?.company_name || (isShippySoft ? 'Shippy Soft' : 'ICMS-AUTOPILOT');
   const { hasFeature } = useFeatureFlags();
   const showWallet = isLoggedIn && user?.role === 'customer' && hasFeature('wallet');
   const [walletBalance, setWalletBalance] = useState<number | null>(null);

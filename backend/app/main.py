@@ -322,6 +322,18 @@ def health():
     return {"status": "ok"}
 
 
+@app.get("/api/metrics", tags=["health"])
+def prometheus_metrics():
+    """Prometheus scrape endpoint exporting server errors, scheduler heartbeat, LLM spend, and queue depth (E-5)."""
+    from fastapi.responses import PlainTextResponse
+    from app.core.metrics import generate_prometheus_metrics
+    return PlainTextResponse(
+        content=generate_prometheus_metrics(),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 def _check_database() -> None:
     from sqlalchemy import text
     with engine.connect() as conn:
@@ -358,3 +370,37 @@ async def readiness():
         logging.getLogger("icms.health").warning("readiness: optional cache unavailable")
         return JSONResponse(content={"status": "degraded"}, headers=headers)
     return JSONResponse(content={"status": "ready"}, headers=headers)
+
+
+@app.get("/api/health/worker", tags=["health"])
+async def worker_health():
+    """Verify Celery app task/beat configuration and broker worker connectivity."""
+    import anyio
+    from app.core.celery_app import celery_app
+
+    celery_app.loader.import_default_modules()
+    task_count = len([k for k in celery_app.tasks if not k.startswith("celery.")])
+    beat_count = len(celery_app.conf.beat_schedule or {})
+
+    redis_ok = await anyio.to_thread.run_sync(_check_redis)
+    worker_alive = False
+    if redis_ok and settings.REDIS_URL:
+        try:
+            def _ping():
+                res = celery_app.control.inspect(timeout=0.5).ping()
+                return bool(res)
+            worker_alive = await anyio.to_thread.run_sync(_ping)
+        except Exception:
+            worker_alive = False
+
+    status_label = "ready" if (redis_ok and worker_alive) else ("configured" if not settings.is_production or not settings.REDIS_URL else "degraded")
+    return JSONResponse(
+        content={
+            "status": status_label,
+            "tasks_registered": task_count,
+            "beat_jobs": beat_count,
+            "broker_reachable": redis_ok,
+            "worker_responding": worker_alive,
+        },
+        headers={"Cache-Control": "no-store"},
+    )

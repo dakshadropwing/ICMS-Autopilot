@@ -81,7 +81,16 @@ _ALLOWED_FIELDS = (
     },
     category="booking_agent",
 )
-def create_shipment_booking(fields: Dict[str, Any], customer_id: int, tenant_id: int) -> Dict[str, Any]:
+def create_shipment_booking(
+    fields: Dict[str, Any],
+    customer_id: int,
+    tenant_id: int,
+    approval_token: Optional[str] = None,
+    quoted_snapshot: Optional[Dict[str, Any]] = None,
+    session_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    from app.ai.governance.confirmation import verify_and_consume_booking_approval_token
+
     db = SessionLocal()
     try:
         payload = {k: v for k, v in fields.items() if k in _ALLOWED_FIELDS and v is not None}
@@ -106,6 +115,21 @@ def create_shipment_booking(fields: Dict[str, Any], customer_id: int, tenant_id:
                     "success": False,
                     "error": f"prohibited_goods: {compliance.get('recommendation')}",
                 }
+
+        tok_ok, tok_err = verify_and_consume_booking_approval_token(
+            approval_token,
+            user_id=customer_id,
+            tenant_id=tenant_id,
+            session_id=session_id,
+            quoted_snapshot=quoted_snapshot,
+            consume=False,
+        )
+        if not tok_ok:
+            return {
+                "success": False,
+                "error": f"booking_approval_required: {tok_err}",
+            }
+
         try:
             req = ShipmentCreate(**payload)
         except ValidationError as e:
@@ -121,6 +145,16 @@ def create_shipment_booking(fields: Dict[str, Any], customer_id: int, tenant_id:
             shipment = create_shipment(db, req, customer_id, tenant_id)
         except HTTPException as e:
             return {"success": False, "error": str(e.detail)}
+
+        # Consume the one-time approval token only after shipment passes validation & persists
+        verify_and_consume_booking_approval_token(
+            approval_token,
+            user_id=customer_id,
+            tenant_id=tenant_id,
+            session_id=session_id,
+            quoted_snapshot=quoted_snapshot,
+            consume=True,
+        )
 
         return {
             "success": True,

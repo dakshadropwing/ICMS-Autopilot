@@ -16,6 +16,10 @@ class Shipment(Base):
     booking_number = Column(String, unique=True, index=True, nullable=False)
     customer_id = Column(Integer, ForeignKey("users.id"), nullable=False)
 
+    # Origin & Receiver Route Endpoints
+    origin_country = Column(String, nullable=True)
+    origin_country_code = Column(String(4), nullable=True)
+
     # Sender info
     sender_name = Column(String, nullable=False)
     sender_phone = Column(String, nullable=True)
@@ -38,6 +42,7 @@ class Shipment(Base):
     receiver_state = Column(String, nullable=True)
     receiver_pincode = Column(String, nullable=True)
     receiver_country = Column(String, nullable=False)
+    destination_country_code = Column(String(4), nullable=True)
     receiver_lat = Column(Float, nullable=True)
     receiver_lng = Column(Float, nullable=True)
     receiver_address_pending = Column(Boolean, default=False, nullable=True, index=True)

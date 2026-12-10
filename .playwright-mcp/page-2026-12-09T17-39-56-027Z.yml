@@ -1,0 +1,42 @@
+- generic [ref=f2e1]:
+  - generic [ref=f2e7]:
+    - generic [ref=f2e8]:
+      - link "UniEx home" [ref=f2e9] [cursor=pointer]:
+        - /url: /
+        - generic "UniEx — International Express & Cargo" [ref=f2e60]:
+          - generic [ref=f2e17]:
+            - generic [ref=f2e18]: UniEx
+            - generic [ref=f2e21]: International Express
+      - paragraph [ref=f2e22]: Step 2 of 2
+      - heading "Verify your account" [level=1] [ref=f2e65]
+      - paragraph [ref=f2e24]: We sent the same code to your email and your mobile. Enter it once to activate your account.
+    - generic [ref=f2e25]:
+      - generic [ref=f2e66]:
+        - button "Back to edit details" [ref=f2e67]
+        - generic [ref=f2e70]:
+          - heading "Enter confirmation code" [level=2] [ref=f2e71]
+          - paragraph [ref=f2e72]: We sent a 6-digit code to phase4verify2026@example.com. Enter it below to activate your account.
+        - generic [ref=f2e73]:
+          - generic [ref=f2e74]: "Dev Test Code:"
+          - generic [ref=f2e75]: "009717"
+        - generic [ref=f2e76]:
+          - generic [ref=f2e79]:
+            - heading "Verify your email or mobile" [level=2] [ref=f2e80]
+            - paragraph [ref=f2e81]: We sent the same 6-digit code to your email and mobile. Your account is created as soon as it is entered.
+          - group "Verify your email or mobile" [ref=f2e82]:
+            - textbox "Digit 1 of 6" [active] [ref=f2e84]
+            - textbox "Digit 2 of 6" [ref=f2e86]
+            - textbox "Digit 3 of 6" [ref=f2e88]
+            - textbox "Digit 4 of 6" [ref=f2e90]
+            - textbox "Digit 5 of 6" [ref=f2e92]
+            - textbox "Digit 6 of 6" [ref=f2e94]
+          - paragraph [ref=f2e96]:
+            - text: Didn’t receive the code?
+            - generic [ref=f2e97]: Resend in 55s
+      - paragraph [ref=f2e47]:
+        - text: Already have an account?
+        - link "Sign in" [ref=f2e48] [cursor=pointer]:
+          - /url: /login/?redirect=%2Fbook
+  - button "Open Next.js Dev Tools" [ref=f2e56] [cursor=pointer]
+  - alert [ref=f2e61]
+  - button "Open assistant" [ref=f2e62]

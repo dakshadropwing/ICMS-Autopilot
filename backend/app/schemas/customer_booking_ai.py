@@ -220,11 +220,29 @@ class CustomerBookingSessionOut(BaseModel):
     updated_at: str
 
 
+class AutocorrectionOut(BaseModel):
+    field: str
+    original: str
+    corrected: str
+    note: str
+
+
+class RejectedFieldOut(BaseModel):
+    field: str
+    label: str
+    submitted_value: str
+    reason: str
+    expected_format: str
+    example: Optional[str] = None
+
+
 class BookingMessageTurnOut(BaseModel):
     reply: str
     intent: str
-    action_type: str = "collect"  # collect | quoted | recommend | review | payment_ready | booked | tracking | history | blocked | auth_required
+    action_type: str = "collect"  # collect | validation_error | quoted | recommend | review | payment_ready | booked | tracking | history | blocked | auth_required
     session: CustomerBookingSessionOut
+    autocorrections: List[AutocorrectionOut] = Field(default_factory=list)
+    rejected_fields: List[RejectedFieldOut] = Field(default_factory=list)
     payment_checkout: Optional[Dict[str, Any]] = None
     tracking_summary: Optional[Dict[str, Any]] = None
     history_items: List[Dict[str, Any]] = Field(default_factory=list)

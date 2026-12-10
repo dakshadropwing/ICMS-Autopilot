@@ -8,6 +8,7 @@ import threading
 from typing import Optional, Dict, Any, Tuple
 
 from app.core.config import settings
+from app.core import redis_state
 
 
 class InMemoryLockStore:
@@ -49,15 +50,32 @@ class InMemoryLockStore:
             self._locks.clear()
 
 
-# Global lock store singleton
+class RedisLockStore:
+    """Distributed lock store backed by shared Redis (`redis_state.acquire_lock`)."""
+
+    def acquire(self, key: str, ttl_seconds: int = 3600) -> bool:
+        return redis_state.acquire_lock(key, ttl_seconds=ttl_seconds)
+
+    def release(self, key: str) -> None:
+        redis_state.delete_key(key)
+
+    def exists(self, key: str) -> bool:
+        return redis_state.key_exists(key)
+
+    def clear(self) -> None:
+        redis_state.delete_prefix("lock:auto:")
+
+
+# Global lock stores
 _in_memory_lock_store = InMemoryLockStore()
+_redis_lock_store = RedisLockStore()
 
 
 class IdempotencyManager:
     """Computes event fingerprints and acquires execution locks."""
 
-    def __init__(self, custom_store: Optional[InMemoryLockStore] = None):
-        self.store = custom_store or _in_memory_lock_store
+    def __init__(self, custom_store: Optional[Any] = None):
+        self.store = custom_store or _redis_lock_store
 
     @staticmethod
     def compute_fingerprint(

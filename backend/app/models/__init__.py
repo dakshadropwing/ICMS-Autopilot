@@ -134,3 +134,15 @@ from app.models.user_security_preferences import UserSecurityPreferences  # noqa
 from app.models.tenant_settings import TenantSetting, UserSetting  # noqa: F401
 from app.models.shipment_assignment_alert import ShipmentAssignmentAlert  # noqa: F401
 from app.models.usage_event import TenantUsageEvent  # noqa: F401
+from app.models.coupon import CouponApproval  # noqa: F401
+from app.models.ai_conversation import AIConversation, AIMessage, AIConversationAssignmentEvent  # noqa: F401
+from app.models.admin_ai import AdminAIWorkSession, AdminAIWorkTaskState, AdminAIPendingAction  # noqa: F401
+from app.models.customer_booking import Order, CustomerBookingSession  # noqa: F401
+from app.models.carrier_performance import CarrierPerformanceSnapshot  # noqa: F401
+from app.models.marketing_campaign import MarketingCampaign, MarketingCampaignRecipient  # noqa: F401
+from app.models.marketing_consent import MarketingConsent  # noqa: F401
+from app.models.retention import RetentionSettings, RetentionAssessment  # noqa: F401
+from app.models.quotation_followup import QuotationFollowupAttempt  # noqa: F401
+from app.models.lead import Lead  # noqa: F401
+from app.models.quotation import Quotation  # noqa: F401
+from app.models.payment import Payment  # noqa: F401

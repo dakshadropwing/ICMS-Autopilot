@@ -17,6 +17,7 @@
  * responder_status concept, since no other agent's service checks it.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   aiConversationsAdminApi,
   adminApi,
@@ -783,7 +784,14 @@ export default function AIAssistantConsolePage() {
         }
         stat={`${conversations.length} Conversations`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/ai-assistant"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+            >
+              <Bot size={13} className="text-[var(--brand-primary)]" />
+              <span>Command Center</span>
+            </Link>
             <select
               value={agentType}
               onChange={(e) => {
@@ -1114,26 +1122,32 @@ export default function AIAssistantConsolePage() {
                         {/* Confirm/Cancel — covers Pickup (reschedule/assign),
                             Payment (create_payment_order), QA/Exception
                             (assign/escalate/resolve), and Marketing
-                            (draft_campaign): the same "type yes/no as the next
-                            message" confirmation model every one of the four
-                            already used in its own standalone compose box. */}
-                        {t.status === 'needs_confirmation' && i === opsTurns.length - 1 && !opsSending && (
-                          <div className="mt-2 flex gap-2">
-                            <Button
-                              type="button"
-                              className="btn-compact h-7 px-2.5 gap-1 text-[11px] font-semibold cursor-pointer"
-                              onClick={() => handleOpsSend('Yes, confirm.')}
-                            >
-                              <ThumbsUp size={12} /> Confirm
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              className="btn-compact h-7 px-2.5 gap-1 text-[11px] font-semibold cursor-pointer"
-                              onClick={() => handleOpsSend('No, cancel.')}
-                            >
-                              <ThumbsDown size={12} /> Cancel
-                            </Button>
+                            (draft_campaign). */}
+                        {t.status === 'needs_confirmation' && i === opsTurns.length - 1 && (
+                          <div className="mt-2.5 rounded-lg border border-amber-300 bg-amber-50/90 dark:bg-amber-950/30 dark:border-amber-700/50 p-2.5 space-y-2">
+                            <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-900 dark:text-amber-200">
+                              <ShieldAlert size={13} className="shrink-0 text-amber-600 dark:text-amber-400" />
+                              <span>Explicit Staff Approval Required — Review Before Executing</span>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                type="button"
+                                disabled={opsSending}
+                                className="btn-compact h-7 px-2.5 gap-1 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                                onClick={() => handleOpsSend('Yes, confirm.')}
+                              >
+                                <ThumbsUp size={12} /> Confirm &amp; Execute
+                              </Button>
+                              <Button
+                                type="button"
+                                disabled={opsSending}
+                                variant="outline"
+                                className="btn-compact h-7 px-2.5 gap-1 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                                onClick={() => handleOpsSend('No, cancel.')}
+                              >
+                                <ThumbsDown size={12} /> Cancel
+                              </Button>
+                            </div>
                           </div>
                         )}
                       </div>

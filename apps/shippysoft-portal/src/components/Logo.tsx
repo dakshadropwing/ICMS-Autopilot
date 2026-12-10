@@ -25,7 +25,7 @@ export default function Logo({
   className = '',
 }: LogoProps) {
   const { config, isShippySoft } = useTenantConfig();
-  const displayName = config?.branding?.white_label_portal_name || config?.company_name || (isShippySoft ? 'Shippy Soft' : 'UniEx Courier');
+  const displayName = config?.branding?.white_label_portal_name || config?.company_name || (isShippySoft ? 'Shippy Soft' : 'ICMS-AUTOPILOT');
 
   // White-label tenant uploaded logo always takes precedence
   if (config?.branding?.logo_url) {
@@ -124,7 +124,7 @@ export default function Logo({
     <div
       className={`inline-flex items-center gap-2.5 select-none ${className}`}
       style={{ height: h }}
-      aria-label="UniEx Courier — International Express & Cargo"
+      aria-label="ICMS-AUTOPILOT — International Express & Cargo"
     >
       <div
         className="relative flex shrink-0 items-center justify-center rounded-xl overflow-hidden shadow-xs"
@@ -172,14 +172,14 @@ export default function Logo({
               isLight ? 'text-white' : 'text-slate-900'
             }`}
           >
-            UniEx
+            ICMS-AUTOPILOT
           </span>
           <span
             className={`font-bold tracking-tight font-sans ${titleSize} ${
               isLight ? 'text-emerald-400' : 'text-emerald-700'
             }`}
           >
-            Courier
+            Logistics
           </span>
         </div>
         <span

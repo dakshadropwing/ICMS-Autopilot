@@ -451,7 +451,7 @@ def auto_approve_kyc_doc(
     current_user: User = Depends(require_role("superadmin", "admin", "operations")),
     tenant_id: int = Depends(get_tenant_id),
 ):
-    """Admin: Validate and automatically approve low-risk, verified KYC document."""
+    """Automatic KYC approval is permanently disabled; human compliance review is required."""
     doc = (
         db.query(KYCDocument)
         .join(User, KYCDocument.user_id == User.id)
@@ -461,39 +461,21 @@ def auto_approve_kyc_doc(
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
 
-    validation = validate_kyc_document(doc, db)
-    if not validation["is_auto_approvable"]:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Document cannot be auto-approved (Confidence: {validation['confidence_score']}%, Risk: {validation['risk_level']}). Manual compliance review required.",
-        )
-
-    doc.status = "approved"
-    doc.reviewed_by_id = current_user.id
-    doc.reviewed_at = datetime.datetime.utcnow()
-    doc.updated_at = doc.reviewed_at
-    doc.rejection_reason = None
-
     audit_service.record(
         db,
-        action="kyc_document.auto_approve",
+        action="kyc_document.auto_approve_blocked",
         actor=current_user,
         entity_type="kyc_document",
         entity_id=doc.id,
-        new_value={
-            "status": doc.status,
-            "confidence_score": validation["confidence_score"],
-            "risk_level": validation["risk_level"],
-        },
-        reason="Automated KYC rule validation approved.",
+        new_value={"status": doc.status},
+        reason="Automatic KYC approval is disabled — manual compliance review required.",
+        tenant_id=tenant_id,
     )
     db.commit()
-    db.refresh(doc)
-    return {
-        "success": True,
-        "document": _format_kyc(doc, current_user),
-        "validation": validation,
-    }
+    raise HTTPException(
+        status_code=403,
+        detail="Automatic KYC approval is disabled. Manual compliance review via /admin/{doc_id}/review is required.",
+    )
 
 
 @router.post("/admin/batch-auto-validate")

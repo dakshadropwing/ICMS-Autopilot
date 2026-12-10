@@ -22,6 +22,7 @@ class RetrievalResult:
         return {
             "chunk_id": self.chunk.chunk_id,
             "document_id": self.chunk.document_id,
+            "tenant_id": self.chunk.tenant_id,
             "title": self.chunk.title,
             "category": self.chunk.category,
             "text": self.chunk.text,
@@ -40,8 +41,10 @@ class HybridRetriever:
         top_k: int = 4,
         category_filter: Optional[str] = None,
         min_score: float = 0.15,
+        tenant_id: Optional[int] = None,
+        include_shared: bool = True,
     ) -> List[RetrievalResult]:
-        """Perform hybrid retrieval combining dense vector similarity with lexical keyword search."""
+        """Perform hybrid retrieval strictly within the caller's tenant scope."""
         if not self.store.chunks:
             return []
 
@@ -52,10 +55,18 @@ class HybridRetriever:
             top_k=top_k * 2,
             similarity_threshold=min_score,
             category_filter=category_filter,
+            tenant_id=tenant_id,
+            include_shared=include_shared,
         )
 
-        # 2. Lexical BM25 keyword search
-        lexical_results = self._lexical_search(query, top_k=top_k * 2, category_filter=category_filter)
+        # 2. Lexical BM25 keyword search (also strictly tenant-scoped)
+        lexical_results = self._lexical_search(
+            query,
+            top_k=top_k * 2,
+            category_filter=category_filter,
+            tenant_id=tenant_id,
+            include_shared=include_shared,
+        )
 
         # 3. Reciprocal Rank Fusion (RRF)
         rrf_scores: Dict[str, float] = {}
@@ -95,25 +106,32 @@ class HybridRetriever:
         query: str,
         top_k: int = 8,
         category_filter: Optional[str] = None,
+        tenant_id: Optional[int] = None,
+        include_shared: bool = True,
     ) -> List[Tuple[DocumentChunk, float]]:
-        """Simple BM25-style keyword search over all chunks."""
+        """BM25-style keyword search strictly scoped to permitted tenant chunks."""
         query_terms = set(re.findall(r"\b\w{3,}\b", query.lower()))
         if not query_terms:
             return []
 
-        scores: List[Tuple[DocumentChunk, float]] = []
-        total_docs = len(self.store.chunks)
-        avg_doc_len = sum(len(c.text.split()) for c in self.store.chunks.values()) / max(total_docs, 1)
+        scoped_chunks = [
+            c for c in self.store.chunks.values()
+            if VectorStore.chunk_matches_tenant(c, tenant_id, include_shared=include_shared)
+            and (not category_filter or c.category == category_filter)
+        ]
+        if not scoped_chunks:
+            return []
 
-        # Term frequency & doc frequency
+        scores: List[Tuple[DocumentChunk, float]] = []
+        total_docs = len(scoped_chunks)
+        avg_doc_len = sum(len(c.text.split()) for c in scoped_chunks) / max(total_docs, 1)
+
+        # Term frequency & doc frequency computed strictly on scoped chunks
         doc_freq = {}
         for term in query_terms:
-            doc_freq[term] = sum(1 for c in self.store.chunks.values() if term in c.text.lower() or term in c.title.lower())
+            doc_freq[term] = sum(1 for c in scoped_chunks if term in c.text.lower() or term in c.title.lower())
 
-        for chunk in self.store.chunks.values():
-            if category_filter and chunk.category != category_filter:
-                continue
-
+        for chunk in scoped_chunks:
             doc_text = f"{chunk.title} {chunk.text}".lower()
             doc_words = doc_text.split()
             doc_len = len(doc_words)

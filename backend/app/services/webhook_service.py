@@ -101,6 +101,11 @@ def dispatch_webhook_event(
     ``only_subscription_id`` sends to that one subscription regardless of its event filter or active
     state (used by the "send test ping" button, which must test exactly the endpoint that was clicked).
     """
+    from app.core.tenant import has_tenant_feature
+    if not has_tenant_feature(db, tenant_id, "developer_webhooks"):
+        logger.debug("Skipping webhook dispatch for tenant %s: developer_webhooks disabled.", tenant_id)
+        return []
+
     query = db.query(WebhookSubscription).filter(WebhookSubscription.tenant_id == tenant_id)
     if only_subscription_id is not None:
         target_subs = query.filter(WebhookSubscription.id == only_subscription_id).all()

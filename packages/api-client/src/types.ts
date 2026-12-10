@@ -829,6 +829,8 @@ export interface SupportTicket {
   priority: string;
   category: string;
   shipment_id: number | null;
+  assigned_to_id?: number | null;
+  is_sla_breached?: boolean;
   created_at: string;
   updated_at: string;
   replies: Array<{
@@ -2252,4 +2254,622 @@ export interface SessionRevocationResult {
   users_affected?: number;
   message?: string;
   timestamp: string;
+}
+
+export interface AIAssistantChatRequest {
+  message: string;
+  session_id?: string | null;
+}
+
+export interface AIAssistantToolResult {
+  tool_name: string;
+  success: boolean;
+  data?: Record<string, unknown> | null;
+}
+
+export interface AIAssistantSource {
+  title: string;
+  category: string;
+}
+
+export interface AIAssistantChatResponse {
+  session_id: string;
+  response: string;
+  // "pending_human": escalated/queued, no human has claimed it yet.
+  // "human_assigned": a staff member has claimed it in the admin console —
+  // either way the AI did not generate `response` itself; see
+  // app/services/ai_assistant_service.py's human-takeover guard.
+  status: 'ok' | 'escalated' | 'unavailable' | 'pending_human' | 'human_assigned';
+  escalation_ticket_id?: string | null;
+  tool_results: AIAssistantToolResult[];
+  sources: AIAssistantSource[];
+}
+
+// ---- Lead Qualification Agent (AI) ----
+export interface LeadQualifyRequest {
+  message: string;
+  session_id?: string | null;
+}
+
+// Matches backend/app/schemas/ai.py::LeadQualifyResponse exactly — do not
+// add fields the backend doesn't send, and note lead_score/score_category/
+// pipeline_stage/lead_id exist here for completeness but are NOT rendered
+// to the public visitor (see WebsiteAssistantWidget.tsx) — internal CRM
+// qualification metadata, not customer-facing content.
+export interface LeadQualifyResponse {
+  session_id: string;
+  status: 'needs_more_info' | 'recorded' | 'invalid_input' | 'unavailable';
+  reply: string;
+  lead_id?: number | null;
+  created: boolean;
+  lead_score?: number | null;
+  score_category?: string | null;
+  pipeline_stage?: string | null;
+  missing_fields: string[];
+}
+
+// ---- Sales & Quotation Agent (AI) ----
+export interface QuotationRequestIn {
+  message: string;
+  session_id?: string | null;
+}
+
+// Matches backend/app/schemas/ai.py::QuotationRequestResponse exactly.
+// final_total/currency/courier_name/etc. are the backend's own computed,
+// persisted values — this type deliberately has no field for a
+// client-estimated price; there is no such thing in this flow.
+export interface QuotationRequestResponse {
+  session_id: string;
+  status: 'needs_more_info' | 'recorded' | 'invalid_input' | 'unavailable';
+  reply: string;
+  quote_id?: number | null;
+  quote_number?: string | null;
+  final_total?: number | null;
+  currency?: string | null;
+  courier_name?: string | null;
+  service_name?: string | null;
+  estimated_days?: string | null;
+  valid_until?: string | null;
+  missing_fields: string[];
+}
+
+// ---- Pricing Agent (AI) ----
+export interface PricingAgentRequestIn {
+  message: string;
+  session_id?: string | null;
+}
+
+// Customer-safe fields only — the backend's own _public_option() in
+// app/ai/tools/pricing_tools.py is the single place that decides what
+// belongs here, for every caller, staff included. Never a vendor cost,
+// margin, or payout field.
+export interface PricingOption {
+  courier_name: string;
+  service_name: string;
+  estimated_days?: string | number | null;
+  chargeable_weight?: number | null;
+  gst?: number | null;
+  total: number;
+  currency: string;
+}
+
+// The real, unredacted per-courier admin breakdown (vendor cost, fuel,
+// margin amount/percentage, pickup payout, margin_health_badge) — the
+// backend populates this ONLY for an authenticated staff caller
+// (app/services/ai_pricing_service.py::STAFF_ROLES), always [] otherwise.
+// Deliberately loose-typed since this console-only shape isn't meant to be
+// read field-by-field outside a staff view.
+export type PricingStaffBreakdownRow = Record<string, unknown>;
+
+// Matches backend/app/schemas/ai.py::PricingAgentResponse exactly.
+export interface PricingAgentResponse {
+  session_id: string;
+  status: 'needs_more_info' | 'quoted' | 'invalid_input' | 'unavailable';
+  reply: string;
+  destination_country?: string | null;
+  chargeable_weight?: number | null;
+  options: PricingOption[];
+  staff_breakdown: PricingStaffBreakdownRow[];
+  requires_ceo_approval: boolean;
+  missing_fields: string[];
+}
+
+// ---- Customer Support Agent (AI) ----
+export interface SupportRequestIn {
+  message: string;
+  session_id?: string | null;
+}
+
+// Matches backend/app/schemas/ai.py::SupportRequestResponse exactly. `reply`
+// is the only customer-facing text — ticket_id/ticket_number are the real,
+// persisted SupportTicket's own id/number, never invented here.
+export interface SupportRequestResponse {
+  session_id: string;
+  status: 'ok' | 'needs_more_info' | 'auth_required' | 'escalated' | 'invalid_input' | 'unavailable';
+  reply: string;
+  ticket_id?: number | null;
+  ticket_number?: string | null;
+  missing_fields: string[];
+}
+
+// ---- Pickup Agent (AI) — INTERNAL, STAFF-ONLY ----
+// Never reachable anonymously (the backend route hard-requires OPS_ROLES —
+// superadmin/admin/operations/hub_manager) and never surfaced on the
+// customer-facing unified-portal widget — admin console only.
+export interface PickupAgentRequestIn {
+  message: string;
+  session_id?: string | null;
+  // Declared in the backend schema but NOT currently read by
+  // app/api/ai_pickup.py or app/services/ai_pickup_service.py — the agent
+  // extracts the shipment reference from `message` itself, the same way
+  // every other conversational agent here does. Included for schema parity
+  // only; always omit it rather than relying on it doing anything.
+  shipment_reference?: string | null;
+}
+
+// Matches backend/app/schemas/ai.py::PickupAgentResponse exactly.
+export interface PickupAgentResponse {
+  session_id: string;
+  status: 'ok' | 'needs_more_info' | 'needs_confirmation' | 'action_taken' | 'cancelled' | 'invalid_input' | 'unavailable';
+  reply: string;
+  shipment_id?: number | null;
+  missing_fields: string[];
+}
+
+// ---- Payment Agent (AI) ----
+// Reachable by both authenticated customers (their own shipments) and staff
+// (any shipment in their tenant) — same dual-audience split as
+// app/api/payments.py's own routes. `create_payment_order` is the one
+// mutating action and is customer-only (a staff caller gets an honest
+// explanation, never a silent failure); this agent has no tool that can
+// mark a shipment paid — `mark_paid_request` always gets an honest refusal.
+export interface PaymentAgentRequestIn {
+  message: string;
+  session_id?: string | null;
+}
+
+// Matches backend/app/schemas/ai.py::PaymentAgentResponse exactly.
+// payment_status/total_price/order_id are real, persisted/gateway-returned
+// values only — never guessed or computed by this layer.
+export interface PaymentAgentResponse {
+  session_id: string;
+  status: 'ok' | 'needs_more_info' | 'needs_confirmation' | 'action_taken' | 'cancelled' | 'invalid_input' | 'unavailable';
+  reply: string;
+  shipment_id?: number | null;
+  booking_number?: string | null;
+  payment_status?: string | null;
+  total_price?: number | null;
+  order_id?: string | null;
+  missing_fields: string[];
+}
+
+// ---- Accounts Agent (AI) — INTERNAL, STAFF-ONLY ----
+// Read-only, no confirmation flow — there is nothing to mutate. Hard-gated
+// server-side to the same ALLOWED_INVOICE_ROLES app/api/admin_invoices.py
+// already uses.
+export interface AccountsAgentRequestIn {
+  message: string;
+  session_id?: string | null;
+}
+
+// Matches backend/app/schemas/ai.py::AccountsAgentResponse exactly.
+// is_general_ledger is always false — UniEx has no general ledger or
+// double-entry accounting system; present explicitly so a client can never
+// mistake its absence for "true".
+export interface AccountsAgentResponse {
+  session_id: string;
+  status: 'ok' | 'needs_more_info' | 'invalid_input' | 'unavailable';
+  reply: string;
+  total_billed?: number | null;
+  total_outstanding?: number | null;
+  invoice_status?: string | null;
+  is_general_ledger: boolean;
+  missing_fields: string[];
+}
+
+// ---- Vendor/Carrier Performance Agent (AI) — INTERNAL, STAFF-ONLY ----
+// Read-only, no confirmation flow — there is nothing to mutate. Hard-gated
+// server-side to the same ALLOWED_ROLES app/api/vendor_bills.py already uses.
+export interface VendorAgentRequestIn {
+  message: string;
+  session_id?: string | null;
+}
+
+// Matches backend/app/schemas/ai.py::VendorAgentResponse exactly. Nullable
+// fields mean "insufficient evidence in this window," never a guessed rate —
+// the agent is explicit in `reply` when it can't honestly report one.
+export interface VendorAgentResponse {
+  session_id: string;
+  status: 'ok' | 'needs_more_info' | 'invalid_input' | 'unavailable';
+  reply: string;
+  vendor_code?: string | null;
+  sla_on_time_rate?: number | null;
+  sample_count?: number | null;
+  scorecard_grade?: string | null;
+}
+
+// ---- QA / Exception Agent (AI) — INTERNAL, STAFF-ONLY ----
+// Read-only list/detail/triage, plus three confirm-gated mutating intents
+// (assign, escalate, resolve) — same propose-then-confirm session shape as
+// PickupAgentResponse. Hard-gated server-side to the same
+// EXCEPTION_STAFF_ROLES app/api/exceptions.py already uses.
+export interface QAExceptionAgentRequestIn {
+  message: string;
+  session_id?: string | null;
+}
+
+// Matches backend/app/schemas/ai.py::QAExceptionAgentResponse exactly.
+export interface QAExceptionAgentResponse {
+  session_id: string;
+  status: 'ok' | 'needs_more_info' | 'needs_confirmation' | 'action_taken' | 'cancelled' | 'invalid_input' | 'unavailable';
+  reply: string;
+  exception_id?: number | null;
+  missing_fields: string[];
+}
+
+// ---- Marketing Agent (AI) — INTERNAL, STAFF-ONLY ----
+// Read-only score_lead/list_campaigns/preview_audience, plus one
+// confirm-gated mutating intent (draft_campaign) — same propose-then-confirm
+// session shape as QAExceptionAgentResponse. Hard-gated server-side to the
+// same MARKETING_STAFF_ROLES app/api/marketing.py already uses.
+// draft_campaign only ever creates an inert "draft" row — real approval and
+// sending stay a separate, human, REST-only action in the Marketing
+// workspace (app/api/marketing.py); no tool this agent can call approves or
+// sends a campaign.
+export interface MarketingAgentRequestIn {
+  message: string;
+  session_id?: string | null;
+}
+
+// Matches backend/app/schemas/ai.py::MarketingAgentResponse exactly.
+export interface MarketingAgentResponse {
+  session_id: string;
+  status: 'ok' | 'needs_more_info' | 'needs_confirmation' | 'action_taken' | 'cancelled' | 'invalid_input' | 'unavailable';
+  reply: string;
+  campaign_id?: number | null;
+  missing_fields: string[];
+}
+
+// ---- Customer Retention Agent (AI) — INTERNAL, STAFF-ONLY ----
+// Read-only, no confirmation flow — there is no mutating intent at all (no
+// tool it can call creates a campaign, changes a setting, or notifies
+// anyone). Hard-gated server-side to the same RETENTION_STAFF_ROLES
+// app/api/retention.py already uses. Any actual follow-up always happens
+// separately, by a human, through the Retention workspace's handoff action.
+export interface RetentionAgentRequestIn {
+  message: string;
+  session_id?: string | null;
+}
+
+// Matches backend/app/schemas/ai.py::RetentionAgentResponse exactly.
+export interface RetentionAgentResponse {
+  session_id: string;
+  status: 'ok' | 'needs_more_info' | 'invalid_input' | 'unavailable';
+  reply: string;
+  missing_fields: string[];
+}
+
+// ---- Ops Concierge (AI) — INTERNAL, STAFF-ONLY ----
+// The admin console's single entry point for the eight simple, standalone
+// staff tools above (Pricing, Pickup, Payment, Accounts, Vendor
+// Performance, QA & Exception, Marketing, Retention) — see
+// backend/app/services/ai_ops_concierge_service.py and
+// backend/app/ai/orchestrator/ops_orchestrator.py. `status: 'forbidden'` is
+// unique to this response: it means the classified intent needs a staff
+// role this caller doesn't have (see ops_orchestrator.py's
+// ROLE_REQUIREMENTS), never returned by any of the eight agents themselves.
+// Customer Assistant, Lead, Quotation, Customer Support, Operations, and
+// Booking are NOT part of this — they keep their own dedicated console
+// views.
+export interface OpsConciergeMessageIn {
+  message: string;
+  session_id?: string | null;
+}
+
+export interface OpsConciergeMessageResponse {
+  session_id: string;
+  intent:
+    | 'pricing'
+    | 'pickup'
+    | 'payment'
+    | 'accounts'
+    | 'vendor'
+    | 'qa_exception'
+    | 'marketing'
+    | 'retention'
+    | 'hub'
+    | 'cash'
+    | 'kyc_review'
+    | 'crm'
+    | 'coupon'
+    | 'cms';
+  status: string;
+  reply: string;
+  options: PricingOption[];
+  staff_breakdown: PricingStaffBreakdownRow[];
+  requires_ceo_approval: boolean;
+  destination_country?: string | null;
+  chargeable_weight?: number | null;
+  shipment_id?: number | null;
+  booking_number?: string | null;
+  payment_status?: string | null;
+  total_price?: number | null;
+  order_id?: string | null;
+  total_billed?: number | null;
+  total_outstanding?: number | null;
+  invoice_status?: string | null;
+  is_general_ledger: boolean;
+  vendor_code?: string | null;
+  sla_on_time_rate?: number | null;
+  sample_count?: number | null;
+  scorecard_grade?: string | null;
+  exception_id?: number | null;
+  campaign_id?: number | null;
+  lead_id?: number | null;
+  coupon_id?: number | null;
+  post_id?: number | null;
+  section_id?: number | null;
+  missing_fields: string[];
+}
+
+// ---- Operations & Shipment Agent (AI) — INTERNAL, STAFF-ONLY ----
+// This flow is never reachable anonymously (the backend route hard-requires
+// an authenticated staff role) and must never be surfaced through any
+// customer-facing page — only the admin app's shipment-detail view.
+export interface OperationsRequestIn {
+  message: string;
+  session_id?: string | null;
+  // The shipment currently open in the admin UI, if any — a default the
+  // agent falls back to when the message itself doesn't name one.
+  shipment_reference?: string | null;
+}
+
+// Matches backend/app/schemas/ai.py::OperationsRequestResponse exactly.
+export interface OperationsRequestResponse {
+  session_id: string;
+  status: 'ok' | 'needs_more_info' | 'action_taken' | 'invalid_input' | 'unavailable';
+  reply: string;
+  shipment_id?: number | null;
+  missing_fields: string[];
+}
+
+// ---- Booking Agent (AI) ----
+// Hard-authenticated only (no anonymous path) — mirrors shipmentsApi.create's
+// own auth requirement exactly, since a real Shipment always needs a real
+// customer_id.
+export interface BookingAgentRequestIn {
+  message: string;
+  session_id?: string | null;
+}
+
+// Matches backend/app/schemas/ai.py::BookingAgentResponse exactly.
+// booking_number/awb_number/total_price are the backend's own computed,
+// persisted values from the real shipment_service.create_shipment — never a
+// client-side guess, and only ever populated once status is 'booked' or
+// 'already_booked'. `summary` is the human-readable, already-priced preview
+// shown before a 'needs_confirmation' response is acted on.
+export interface BookingAgentResponse {
+  session_id: string;
+  status:
+    | 'needs_more_info'
+    | 'needs_confirmation'
+    | 'booked'
+    | 'already_booked'
+    | 'cancelled'
+    | 'invalid_input'
+    | 'unavailable';
+  reply: string;
+  summary?: string | null;
+  shipment_id?: number | null;
+  booking_number?: string | null;
+  awb_number?: string | null;
+  courier_name?: string | null;
+  total_price?: number | null;
+  currency?: string | null;
+  estimated_days?: string | null;
+  missing_fields: string[];
+}
+
+// ---- Concierge ----
+// The single customer-facing entry point the unified-portal widget talks to
+// instead of picking one of the seven agents above itself — see
+// backend/app/services/ai_concierge_service.py and
+// backend/app/ai/orchestrator/. `intent` says which of the seven agents
+// actually handled this turn (drives which optional fields below are
+// populated); `status` is that agent's own status value, passed through
+// verbatim.
+export interface ConciergeMessageIn {
+  message: string;
+  session_id?: string | null;
+}
+
+export interface ConciergeMessageResponse {
+  session_id: string;
+  intent: 'general' | 'lead' | 'quotation' | 'pricing' | 'support' | 'payment' | 'booking';
+  status: string;
+  reply: string;
+  options: PricingOption[];
+  summary?: string | null;
+  booking_number?: string | null;
+  awb_number?: string | null;
+  courier_name?: string | null;
+  total_price?: number | null;
+  currency?: string | null;
+  estimated_days?: string | null;
+  shipment_id?: number | null;
+  payment_status?: string | null;
+  order_id?: string | null;
+  ticket_number?: string | null;
+  quote_number?: string | null;
+  final_total?: number | null;
+  missing_fields: string[];
+}
+
+// ---- Admin Agents 1 & 2 — shared AI Conversation Console ----
+// Read-only staff view over agent conversations (Website Customer Assistant,
+// Lead Qualification). Matches backend/app/schemas/ai.py::
+// AIConversationListItemOut / AIConversationDetailOut exactly, including the
+// real human-takeover fields added for the Website Assistant
+// (responder_status/assigned_to_*) — see
+// backend/app/services/ai_conversation_takeover_service.py for the only
+// code that mutates them, and aiConversationsAdminApi.claim/transfer/
+// release/reply below. Still no lead_score/score_category/pipeline_stage
+// field: those live only on the real CRMLead row (see CRMLead below),
+// fetched separately through crmApi.getLead — never recomputed or
+// duplicated here.
+export interface AIConversationHistoryMessage {
+  role: 'user' | 'assistant' | 'staff';
+  content: string;
+  author_user_id?: number | null;
+  author_name?: string | null;
+  created_at: string;
+}
+
+export interface AIConversationListItem {
+  id: number;
+  session_id: string;
+  agent_type: string;
+  tenant_id?: number | null;
+  user_id?: number | null;
+  customer_name?: string | null;
+  customer_email?: string | null;
+  is_escalated: boolean;
+  escalation_ticket_id?: string | null;
+  // "ai" | "pending_human" | "human" — always "ai" for every agent type
+  // except website_assistant, which is the only one human takeover is wired
+  // into today.
+  responder_status: string;
+  assigned_to_id?: number | null;
+  assigned_to_name?: string | null;
+  // e.g. linked_entity_type="crm_lead" for the Lead Qualification agent;
+  // both null for agent types that never link a business record.
+  linked_entity_type?: string | null;
+  linked_entity_id?: number | null;
+  message_count: number;
+  created_at: string;
+  last_message_at: string;
+}
+
+export interface AIConversationDetail {
+  id: number;
+  session_id: string;
+  agent_type: string;
+  tenant_id?: number | null;
+  user_id?: number | null;
+  customer_name?: string | null;
+  customer_email?: string | null;
+  is_escalated: boolean;
+  escalation_ticket_id?: string | null;
+  // Recovered from a real audit-log row written at escalation time — may be
+  // null even when is_escalated is true (e.g. the backend process restarted
+  // since, and the in-memory ticket detail with it). Never fabricated.
+  escalation_detail?: Record<string, unknown> | null;
+  responder_status: string;
+  assigned_to_id?: number | null;
+  assigned_to_name?: string | null;
+  linked_entity_type?: string | null;
+  linked_entity_id?: number | null;
+  // The Lead Qualification agent's accumulated name/phone/email/etc. — a
+  // staging area, never itself a source of truth. Null for agent types with
+  // no structured state (e.g. website_assistant).
+  collected_fields?: Record<string, unknown> | null;
+  // Derived server-side from the same required-fields rule the agent itself
+  // enforces — always [] for agent types with no such concept.
+  missing_fields: string[];
+  created_at: string;
+  last_message_at: string;
+  messages: AIConversationHistoryMessage[];
+}
+
+export interface AIConversationAssignmentEvent {
+  id: number;
+  // "claimed" | "transferred" | "released_to_ai" | "released_to_queue" |
+  // "auto_reclaimed_stale"
+  event_type: string;
+  actor_id?: number | null;
+  actor_name?: string | null;
+  from_user_id?: number | null;
+  to_user_id?: number | null;
+  reason?: string | null;
+  created_at: string;
+}
+
+// ---- Blog ----
+export interface BlogPost {
+  id: number;
+  slug: string;
+  title: string;
+  excerpt?: string | null;
+  content: string;
+  cover_image_url?: string | null;
+  author_name?: string | null;
+  category?: string | null;
+  tags?: string | null;
+  is_published: boolean;
+  published_at?: string | null;
+  view_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BlogPostCreate {
+  title: string;
+  slug?: string;
+  excerpt?: string;
+  content: string;
+  cover_image_url?: string;
+  author_name?: string;
+  category?: string;
+  tags?: string;
+  is_published?: boolean;
+}
+
+export interface BlogPostUpdate {
+  title?: string;
+  slug?: string;
+  excerpt?: string;
+  content?: string;
+  cover_image_url?: string;
+  author_name?: string;
+  category?: string;
+  tags?: string;
+  is_published?: boolean;
+}
+
+export interface DailyKPISnapshot {
+  snapshot_date: string;
+  total_bookings_24h: number;
+  revenue_inr_24h: number;
+  collected_inr_24h: number;
+  pending_inr_24h: number;
+  total_deliveries_24h: number;
+  on_time_delivery_rate: number;
+  sla_breaches_count: number;
+  pickups_scheduled: number;
+  pickups_completed: number;
+  pickups_failed: number;
+  pickup_success_rate: number;
+  active_p1_incidents: number;
+  top_destinations: { country: string; count: number }[];
+  carrier_breakdown: { carrier: string; count: number; on_time_pct: number }[];
+}
+
+export interface DailyBriefReport {
+  date: string;
+  kpis: DailyKPISnapshot;
+  executive_narrative: string;
+  html_email: string;
+  plain_text: string;
+  whatsapp_summary: string;
+}
+
+export interface ConciergeStaffMessageOut {
+  id: number;
+  content: string;
+  created_at?: string | null;
+}
+
+export interface ConciergeStatusResponse {
+  status: string;
+  staff_messages: ConciergeStaffMessageOut[];
 }

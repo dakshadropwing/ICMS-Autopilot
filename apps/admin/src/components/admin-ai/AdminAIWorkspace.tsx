@@ -10,6 +10,7 @@ import {
   type AdminAIWorkSession,
 } from '@uniex/api-client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTenantConfig } from '@/contexts/TenantConfigContext';
 import { landingPathFor } from '@/lib/navAccess';
 import AISidebar from './AISidebar';
 import AIConversation from './AIConversation';
@@ -17,8 +18,13 @@ import AIWorkSessionIndicator from './AIWorkSessionIndicator';
 import AITaskQueueDrawer from './AITaskQueueDrawer';
 import type { AdminConversationTurn } from './AIMessage';
 import {
+  Building2,
+  Maximize2,
   Menu,
+  MessageSquare,
+  Minimize2,
   MoreHorizontal,
+  PanelLeftOpen,
   Pin,
   PinOff,
   Pencil,
@@ -28,10 +34,32 @@ import {
 
 export default function AdminAIWorkspace() {
   const { user } = useAuth();
+  const { config } = useTenantConfig();
+  const tenantDisplayName = config?.branding?.white_label_portal_name || config?.company_name || 'ICMS-AUTOPILOT';
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [fullscreenMode, setFullscreenMode] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem('icms_ai_fullscreen');
+      if (saved === 'false') setFullscreenMode(false);
+    } catch { /* ignore */ }
+  }, []);
+
+  const handleToggleFullscreen = () => {
+    const next = !fullscreenMode;
+    setFullscreenMode(next);
+    try {
+      window.sessionStorage.setItem('icms_ai_fullscreen', String(next));
+    } catch { /* ignore */ }
+    window.dispatchEvent(new CustomEvent('icms:ai-fullscreen', { detail: { fullscreen: next } }));
+    if (!next && window.innerWidth < 1024) {
+      window.dispatchEvent(new CustomEvent('icms:open-portal-nav'));
+    }
+  };
   const [menuOpen, setMenuOpen] = useState(false);
   const [renamingHeader, setRenamingHeader] = useState(false);
   const [headerTitleDraft, setHeaderTitleDraft] = useState('');
@@ -528,7 +556,7 @@ export default function AdminAIWorkspace() {
   const portalHomeHref = landingPathFor(user?.role);
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-[#0B0F17] text-slate-100">
+    <div className="flex h-full min-h-0 flex-1 w-full overflow-hidden bg-[#0B0F17] text-slate-100">
       <AISidebar
         collapsed={sidebarCollapsed}
         mobileOpen={mobileSidebarOpen}
@@ -550,18 +578,35 @@ export default function AdminAIWorkspace() {
       />
 
       {/* Main Conversational Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Minimal Top Navigation */}
-        <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] bg-[#0B0F17] px-4">
+      <div className="flex min-w-0 min-h-0 flex-1 flex-col">
+        {/* Streamlined Single Top Header Bar */}
+        <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] bg-[#0B0F17]/95 px-4 sm:px-6 backdrop-blur-md">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
-              aria-label="Open navigation sidebar"
+              aria-label="Open conversation rail"
               className="rounded-lg p-1.5 text-slate-400 hover:bg-white/[0.06] hover:text-white lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
+
+            {sidebarCollapsed && (
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed(false)}
+                aria-label="Expand chat sidebar"
+                title="Expand chat sidebar"
+                className="hidden lg:inline-flex rounded-lg p-1.5 text-slate-400 hover:bg-white/[0.06] hover:text-white"
+              >
+                <PanelLeftOpen className="h-4 w-4" />
+              </button>
+            )}
+
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 shrink-0">
+              <Building2 className="h-3 w-3" />
+              <span className="max-w-28 truncate">{tenantDisplayName}</span>
+            </span>
 
             {renamingHeader && activeSessionId ? (
               <input
@@ -588,11 +633,29 @@ export default function AdminAIWorkspace() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href="/ai-assistant-console"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/[0.08] hover:text-white transition-colors"
+            >
+              <MessageSquare className="h-3.5 w-3.5 text-emerald-400" />
+              <span>Queue Console</span>
+            </Link>
             <AIWorkSessionIndicator
               workSession={workSession}
               drawerOpen={drawerOpen}
               onClick={() => setDrawerOpen((v) => !v)}
             />
+
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              aria-label={fullscreenMode ? 'Show Portal Navigation' : 'Enter Fullscreen Mode'}
+              title={fullscreenMode ? 'Show Portal Sidebar (Exit Fullscreen)' : 'Fullscreen Focus Mode'}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/[0.08] hover:text-white transition-colors"
+            >
+              {fullscreenMode ? <Minimize2 className="h-3.5 w-3.5 text-emerald-400" /> : <Maximize2 className="h-3.5 w-3.5" />}
+              <span className="hidden md:inline">{fullscreenMode ? 'Portal Menu' : 'Fullscreen'}</span>
+            </button>
 
             {activeSessionId && (
               <div className="relative">

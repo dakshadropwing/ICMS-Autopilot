@@ -22,11 +22,19 @@ from app.models.shipment import Shipment
 from app.models.user import User
 
 
-def _mock_llm(monkeypatch, content: str = None, raise_error: bool = False):
+def _mock_llm(monkeypatch, content=None, raise_error: bool = False):
+    idx = {"i": 0}
+
     async def _fake(*args, **kwargs):
         if raise_error:
             raise LLMProviderError("mock", "simulated failure")
-        return LLMResponse(content=content, model="test-mock", provider="mock")
+        if isinstance(content, list):
+            pos = min(idx["i"], len(content) - 1)
+            idx["i"] += 1
+            val = content[pos]
+        else:
+            val = content
+        return LLMResponse(content=val, model="test-mock", provider="mock")
     monkeypatch.setattr(llm_client, "generate_response", _fake)
 
 
@@ -46,7 +54,7 @@ def _make_shipment(db, *, customer_id, tenant_id=1, booking_number, status="book
         status=status, payment_status=payment_status, courier_name=courier_name, awb_number=awb_number,
         sender_name="S", sender_phone="1", sender_address=sender_address, sender_city=sender_city,
         sender_pincode=sender_pincode, sender_lat=13.08, sender_lng=80.27,
-        receiver_name="R", receiver_phone="1", receiver_address="A", receiver_country="GB",
+        receiver_name="Receiver Name", receiver_phone="+447700900001", receiver_address="12 Baker Street, London", receiver_country="GB",
         actual_weight=1.0,
     )
     db.add(s)
@@ -56,7 +64,21 @@ def _make_shipment(db, *, customer_id, tenant_id=1, booking_number, status="book
 
 
 def _ops_headers(client, make_user, role="operations"):
+    from app.database import SessionLocal
+    from app.models.tenant import TenantFeature
     u = make_user(role=role)
+    db = SessionLocal()
+    try:
+        feat = db.query(TenantFeature).filter(
+            TenantFeature.tenant_id == 1, TenantFeature.feature_key == "ai_agent"
+        ).first()
+        if not feat:
+            db.add(TenantFeature(tenant_id=1, feature_key="ai_agent", is_enabled=True))
+        else:
+            feat.is_enabled = True
+        db.commit()
+    finally:
+        db.close()
     return u["headers"], u["user_id"]
 
 
@@ -176,19 +198,38 @@ def test_assign_pickup_is_idempotent_no_duplicate_dispatch(client, db, monkeypat
     db.add(rider)
     db.commit()
 
-    _make_shipment(db, customer_id=owner, booking_number="BK-OPS-0007", status="booked", sender_pincode="600001")
+    from app.models.kyc import KYCDocument
+    db.add(KYCDocument(user_id=owner, doc_type="pan", file_url="/uploads/k.png", file_name="k.png", status="approved"))
+    db.commit()
+    _make_shipment(db, customer_id=owner, booking_number="BK-OPS-0007", status="booked", payment_status="paid", sender_pincode="600001")
 
+    # Phase 1: preview + needs_confirmation, zero DB mutation
     _mock_llm(monkeypatch, _extraction_json(intent="assign_pickup", reference="BK-OPS-0007"))
-    r1 = client.post("/api/ai/operations/request", json={"message": "assign a pickup for BK-OPS-0007"}, headers=headers)
+    r_prev = client.post("/api/ai/operations/request", json={"message": "assign a pickup for BK-OPS-0007"}, headers=headers)
+    prev_body = r_prev.json()
+    assert prev_body["status"] == "needs_confirmation"
+    assert "preview" in prev_body["reply"].lower()
+    shipment = db.query(Shipment).filter(Shipment.booking_number == "BK-OPS-0007").first()
+    assert shipment.assigned_rider_id is None
+
+    # Phase 2: explicit confirmation executes pickup assignment
+    _mock_llm(monkeypatch, json.dumps({"intent": "assign_pickup", "confirmation_intent": "confirm"}))
+    r1 = client.post("/api/ai/operations/request", json={"message": "Yes, confirm.", "session_id": prev_body["session_id"]}, headers=headers)
     body1 = r1.json()
     assert body1["status"] == "action_taken"
     assert "Rider One" in body1["reply"]
 
-    shipment = db.query(Shipment).filter(Shipment.booking_number == "BK-OPS-0007").first()
+    db.refresh(shipment)
     assert shipment.assigned_rider_id == rider.id
 
-    # Second call must not reassign/duplicate — already_assigned path.
-    r2 = client.post("/api/ai/operations/request", json={"message": "assign a pickup for BK-OPS-0007"}, headers=headers)
+    # Second confirm cycle must not reassign/duplicate — already_assigned path.
+    _mock_llm(monkeypatch, [
+        _extraction_json(intent="assign_pickup", reference="BK-OPS-0007"),
+        json.dumps({"intent": "assign_pickup", "confirmation_intent": "confirm"}),
+    ])
+    p2 = client.post("/api/ai/operations/request", json={"message": "assign a pickup for BK-OPS-0007"}, headers=headers).json()
+    assert p2["status"] == "needs_confirmation"
+    r2 = client.post("/api/ai/operations/request", json={"message": "Yes, confirm.", "session_id": p2["session_id"]}, headers=headers)
     body2 = r2.json()
     assert "already" in body2["reply"].lower()
     db.refresh(shipment)
@@ -209,8 +250,13 @@ def test_assign_pickup_no_rider_available_reports_honestly(client, db, monkeypat
     headers, _ = _ops_headers(client, make_user)
     owner = make_user()["user_id"]
     _make_shipment(db, customer_id=owner, booking_number="BK-OPS-0008", status="booked", sender_pincode="999999")
-    _mock_llm(monkeypatch, _extraction_json(intent="assign_pickup", reference="BK-OPS-0008"))
-    resp = client.post("/api/ai/operations/request", json={"message": "assign pickup BK-OPS-0008"}, headers=headers)
+    _mock_llm(monkeypatch, [
+        _extraction_json(intent="assign_pickup", reference="BK-OPS-0008"),
+        json.dumps({"intent": "assign_pickup", "confirmation_intent": "confirm"}),
+    ])
+    prev = client.post("/api/ai/operations/request", json={"message": "assign pickup BK-OPS-0008"}, headers=headers).json()
+    assert prev["status"] == "needs_confirmation"
+    resp = client.post("/api/ai/operations/request", json={"message": "Yes, confirm.", "session_id": prev["session_id"]}, headers=headers)
     body = resp.json()
     assert body["status"] == "action_taken"
     assert "no eligible" in body["reply"].lower()
@@ -223,8 +269,15 @@ def test_flag_for_review_creates_real_notifications(client, db, monkeypatch, mak
     _make_shipment(db, customer_id=owner, booking_number="BK-OPS-0009", status="on_hold")
 
     before = db.query(Notification).filter(Notification.reference_id == "BK-OPS-0009").count()
-    _mock_llm(monkeypatch, _extraction_json(intent="flag_for_review", reference="BK-OPS-0009", note="Needs manual review of weight mismatch."))
-    resp = client.post("/api/ai/operations/request", json={"message": "flag BK-OPS-0009 for review, weight mismatch"}, headers=headers)
+    _mock_llm(monkeypatch, [
+        _extraction_json(intent="flag_for_review", reference="BK-OPS-0009", note="Needs manual review of weight mismatch."),
+        json.dumps({"intent": "flag_for_review", "confirmation_intent": "confirm"}),
+    ])
+    prev = client.post("/api/ai/operations/request", json={"message": "flag BK-OPS-0009 for review, weight mismatch"}, headers=headers).json()
+    assert prev["status"] == "needs_confirmation"
+    assert db.query(Notification).filter(Notification.reference_id == "BK-OPS-0009").count() == before
+
+    resp = client.post("/api/ai/operations/request", json={"message": "Yes, confirm.", "session_id": prev["session_id"]}, headers=headers)
     body = resp.json()
     assert body["status"] == "action_taken"
     after = db.query(Notification).filter(Notification.reference_id == "BK-OPS-0009").count()

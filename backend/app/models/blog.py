@@ -7,19 +7,22 @@ doesn't model well, so this is its own table following the Coupon-style
 plain-model pattern instead.
 """
 import datetime
-from sqlalchemy import Column, Integer, String, Text, Boolean, DateTime, ForeignKey
+from sqlalchemy import Column, Integer, String, Text, Boolean, DateTime, ForeignKey, UniqueConstraint
 from app.base_class import Base
 
 
 class BlogPost(Base):
     __tablename__ = "blog_posts"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "slug", name="uq_blog_posts_tenant_slug"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     # Tenant that owns this post (multi-tenant scoping). Nullable so a post
     # can be shared across tenants if ever needed, mirroring Coupon.tenant_id.
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
 
-    slug = Column(String, unique=True, index=True, nullable=False)
+    slug = Column(String, index=True, nullable=False)
     title = Column(String, nullable=False)
     excerpt = Column(String, nullable=True)
     content = Column(Text, nullable=False)

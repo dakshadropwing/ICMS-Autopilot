@@ -1,0 +1,627 @@
+- generic [ref=f3e1]:
+  - banner [ref=f3e2]:
+    - generic [ref=f3e4]:
+      - generic [ref=f3e6]:
+        - generic [ref=f3e10]: Daily Flights Ex-Chennai & Bengaluru ·
+        - text: 100% Doorstep Pickup & Customs Support
+      - generic [ref=f3e66]:
+        - link "+91 98765 00002" [ref=f3e67] [cursor=pointer]:
+          - /url: tel:+919876500002
+        - link "admin@uniex.in" [ref=f3e71] [cursor=pointer]:
+          - /url: mailto:admin@uniex.in
+    - navigation [ref=f3e11]:
+      - generic [ref=f3e13]:
+        - link "ICMS-AUTOPILOT Home" [ref=f3e14] [cursor=pointer]:
+          - /url: /
+          - generic "UniEx — International Express & Cargo" [ref=f3e76]:
+            - generic [ref=f3e22]:
+              - generic [ref=f3e23]: UniEx
+              - generic [ref=f3e26]: International Express
+        - generic [ref=f3e27]:
+          - link "Home" [ref=f3e28] [cursor=pointer]:
+            - /url: /
+          - link "About" [ref=f3e29] [cursor=pointer]:
+            - /url: /about/
+          - link "Services" [ref=f3e30] [cursor=pointer]:
+            - /url: /services/
+          - link "Track Shipment" [ref=f3e31] [cursor=pointer]:
+            - /url: /track/
+          - link "FAQ" [ref=f3e37] [cursor=pointer]:
+            - /url: /faq/
+          - link "Contact" [ref=f3e38] [cursor=pointer]:
+            - /url: /contact/
+          - link "Dashboard" [ref=f3e77] [cursor=pointer]:
+            - /url: /dashboard/
+        - generic [ref=f3e39]:
+          - link "Book Now" [ref=f3e40] [cursor=pointer]:
+            - /url: /book/
+          - button "User account menu" [ref=f3e84] [cursor=pointer]:
+            - generic [ref=f3e85]: A
+            - generic [ref=f3e86]: Aarav Mehta
+  - generic [ref=f3e52]:
+    - link "Chat on WhatsApp" [ref=f3e89] [cursor=pointer]:
+      - /url: https://wa.me/919876500002?text=Hi%20UniEx!%20I'd%20like%20to%20enquire%20about%20shipping.
+    - generic [ref=f3e94]:
+      - button "1 Shipment Details Specs, Sender & Receiver" [disabled] [ref=f3e95]:
+        - generic [ref=f3e96]: "1"
+        - generic [ref=f3e97]:
+          - generic [ref=f3e98]: Shipment Details
+          - generic [ref=f3e99]: Specs, Sender & Receiver
+      - button "2 Review Booking Review Booking Summary" [disabled] [ref=f3e101]:
+        - generic [ref=f3e102]: "2"
+        - generic [ref=f3e103]:
+          - generic [ref=f3e104]: Review Booking
+          - generic [ref=f3e105]: Review Booking Summary
+      - button "3 Payment & KYC Customs KYC & Checkout" [disabled] [ref=f3e107]:
+        - generic [ref=f3e108]: "3"
+        - generic [ref=f3e109]:
+          - generic [ref=f3e110]: Payment & KYC
+          - generic [ref=f3e111]: Customs KYC & Checkout
+    - generic [ref=f3e112]:
+      - generic [ref=f3e113]:
+        - generic [ref=f3e114]: Draft booking automatically restored from your session.
+        - button "Reset Form" [ref=f3e119] [cursor=pointer]
+      - generic [ref=f3e124]:
+        - generic [ref=f3e125]:
+          - generic [ref=f3e131]:
+            - heading "1. Sender & Pickup Details (India)" [level=2] [ref=f3e132]
+            - paragraph [ref=f3e133]: Collection address, contact & pickup time slot.
+          - generic [ref=f3e135]:
+            - generic [ref=f3e136]:
+              - generic [ref=f3e137]: Choose Booking Option
+              - generic [ref=f3e138]:
+                - button "I know all details" [ref=f3e139]
+                - button "Our team will call me" [ref=f3e140] [cursor=pointer]
+            - generic [ref=f3e141]:
+              - generic [ref=f3e142]: Sender Name *
+              - textbox "Your name or Company name" [ref=f3e143]: Aarav Mehta
+            - generic [ref=f3e144]:
+              - generic [ref=f3e145]: Mobile Number (10-Digit) *
+              - generic [ref=f3e146]:
+                - generic [ref=f3e147]: "+91"
+                - textbox "9840123456" [ref=f3e148]: "9876543210"
+            - generic [ref=f3e149]:
+              - generic [ref=f3e150]: Email Address
+              - textbox "sender@example.com" [ref=f3e151]: aarav@gmail.com
+            - generic [ref=f3e152]:
+              - generic [ref=f3e153]: Pickup PIN (6 Digits) *
+              - textbox "e.g. 600294" [ref=f3e155]: "560001"
+              - paragraph [ref=f3e156]: "Verified: Bengaluru, Karnataka"
+            - generic [ref=f3e160]:
+              - generic [ref=f3e161]:
+                - generic [ref=f3e162]: Pickup Address Line 1 *
+                - button "GPS Pin" [ref=f3e163] [cursor=pointer]
+              - textbox "Door / Building No, Street Name" [ref=f3e166]: 42 MG Road
+            - generic [ref=f3e167]:
+              - generic [ref=f3e168]: Address Line 2 (optional)
+              - textbox "Area, Landmark, Nearby Location" [ref=f3e169]
+            - generic [ref=f3e170]:
+              - generic [ref=f3e171]:
+                - generic [ref=f3e172]: City / District (Locked by PIN) *
+                - generic [ref=f3e173]: Auto-Locked
+              - textbox "e.g. Chennai" [ref=f3e178]: Bengaluru
+            - generic [ref=f3e179]:
+              - generic [ref=f3e180]:
+                - generic [ref=f3e181]: State / UT (Locked by PIN) *
+                - generic [ref=f3e182]: Auto-Locked
+              - generic [ref=f3e186]: Karnataka
+            - button "Save this address to Address Book" [ref=f3e193] [cursor=pointer]
+            - generic [ref=f3e196]:
+              - generic [ref=f3e197]:
+                - generic [ref=f3e198]: Doorstep Pickup Date *
+                - textbox [ref=f3e199]: 2026-12-10
+              - generic [ref=f3e200]:
+                - generic [ref=f3e201]: Preferred Pickup Window *
+                - generic [ref=f3e202]:
+                  - button "Morning" [ref=f3e203] [cursor=pointer]
+                  - button "Afternoon" [ref=f3e204] [cursor=pointer]
+                  - button "Evening" [ref=f3e205] [cursor=pointer]
+        - generic [ref=f3e206]:
+          - generic [ref=f3e212]:
+            - heading "2. Receiver & Delivery Destination" [level=2] [ref=f3e213]
+            - paragraph [ref=f3e214]: International delivery address for this shipment.
+          - generic [ref=f3e216]:
+            - generic [ref=f3e217]:
+              - generic [ref=f3e218]: Receiver / Consignee Full Name *
+              - textbox "Recipient's legal full name (as on identity doc)" [ref=f3e219]
+            - generic [ref=f3e220]:
+              - generic [ref=f3e221]: Receiver Phone Number (+1) *
+              - textbox "+1 555 123 4567" [ref=f3e222]
+            - generic [ref=f3e223]:
+              - generic [ref=f3e224]: Receiver Email (Delivery Alerts)
+              - textbox "recipient@example.com" [ref=f3e225]
+            - generic [ref=f3e226]:
+              - generic [ref=f3e227]: Delivery Street Address *
+              - textbox "Building / Suite / Apt, Street Name" [ref=f3e228]
+            - generic [ref=f3e229]:
+              - generic [ref=f3e230]: Destination City *
+              - textbox "e.g. New York, London, Dubai" [ref=f3e231]
+            - generic [ref=f3e232]:
+              - generic [ref=f3e233]: State / Province / Region *
+              - textbox "e.g. California, Ontario, Greater London" [ref=f3e234]
+            - generic [ref=f3e235]:
+              - generic [ref=f3e236]:
+                - generic [ref=f3e237]: Destination Country (Locked)
+                - generic [ref=f3e238]: United States
+              - generic [ref=f3e243]:
+                - generic [ref=f3e244]: Postal Code / ZIP *
+                - textbox "Postal Code / ZIP *" [ref=f3e246]:
+                  - /placeholder: e.g. 90210, SW1A 1AA
+                - paragraph [ref=f3e247]: Changing it refreshes the city / state suggestion and the rates. City and state you have typed are kept.
+            - button "Save recipient to Address Book" [ref=f3e249] [cursor=pointer]
+            - generic [ref=f3e252]: Customs Clearance Manifest:Performa invoice & airway declarations are automatically generated upon booking.
+        - generic [ref=f3e258]:
+          - generic [ref=f3e265]:
+            - heading "3. Package & Carrier Specifications" [level=2] [ref=f3e266]
+            - paragraph [ref=f3e267]: Destination, category, dimensions & courier tier.
+          - generic [ref=f3e269]:
+            - generic [ref=f3e270]:
+              - generic [ref=f3e271]:
+                - generic [ref=f3e272]:
+                  - generic [ref=f3e273]: Origin
+                  - generic [ref=f3e274]:
+                    - img "India Flag" [ref=f3e275]
+                    - generic [ref=f3e281]: India
+                - generic [ref=f3e282]:
+                  - generic [ref=f3e283]: Destination *
+                  - combobox [ref=f3e284]:
+                    - option "Australia"
+                    - option "Canada"
+                    - option "Germany"
+                    - option "Singapore"
+                    - option "United Arab Emirates"
+                    - option "United Kingdom"
+                    - option "United States" [selected]
+                    - option "Afghanistan"
+                    - option "Åland Islands"
+                    - option "Albania"
+                    - option "Algeria"
+                    - option "American Samoa"
+                    - option "Andorra"
+                    - option "Angola"
+                    - option "Anguilla"
+                    - option "Antarctica"
+                    - option "Antigua & Barbuda"
+                    - option "Argentina"
+                    - option "Armenia"
+                    - option "Aruba"
+                    - option "Ascension Island"
+                    - option "Austria"
+                    - option "Azerbaijan"
+                    - option "Bahamas"
+                    - option "Bahrain"
+                    - option "Bangladesh"
+                    - option "Barbados"
+                    - option "Belarus"
+                    - option "Belgium"
+                    - option "Belize"
+                    - option "Benin"
+                    - option "Bermuda"
+                    - option "Bhutan"
+                    - option "Bolivia"
+                    - option "Bosnia & Herzegovina"
+                    - option "Botswana"
+                    - option "Bouvet Island"
+                    - option "Brazil"
+                    - option "British Indian Ocean Territory"
+                    - option "British Virgin Islands"
+                    - option "Brunei"
+                    - option "Bulgaria"
+                    - option "Burkina Faso"
+                    - option "Burundi"
+                    - option "Cambodia"
+                    - option "Cameroon"
+                    - option "Canary Islands"
+                    - option "Cape Verde"
+                    - option "Caribbean Netherlands"
+                    - option "Cayman Islands"
+                    - option "Central African Republic"
+                    - option "Ceuta & Melilla"
+                    - option "Chad"
+                    - option "Chile"
+                    - option "China"
+                    - option "Christmas Island"
+                    - option "Clipperton Island"
+                    - option "Cocos (Keeling) Islands"
+                    - option "Colombia"
+                    - option "Comoros"
+                    - option "Congo - Brazzaville"
+                    - option "Congo - Kinshasa"
+                    - option "Cook Islands"
+                    - option "Costa Rica"
+                    - option "Côte d’Ivoire"
+                    - option "Croatia"
+                    - option "Cuba"
+                    - option "Curaçao"
+                    - option "Cyprus"
+                    - option "Czechia"
+                    - option "Denmark"
+                    - option "Diego Garcia"
+                    - option "Djibouti"
+                    - option "Dominica"
+                    - option "Dominican Republic"
+                    - option "Ecuador"
+                    - option "Egypt"
+                    - option "El Salvador"
+                    - option "Equatorial Guinea"
+                    - option "Eritrea"
+                    - option "Estonia"
+                    - option "Eswatini"
+                    - option "Ethiopia"
+                    - option "Falkland Islands"
+                    - option "Faroe Islands"
+                    - option "Fiji"
+                    - option "Finland"
+                    - option "France"
+                    - option "French Guiana"
+                    - option "French Polynesia"
+                    - option "French Southern Territories"
+                    - option "Gabon"
+                    - option "Gambia"
+                    - option "Georgia"
+                    - option "Ghana"
+                    - option "Gibraltar"
+                    - option "Greece"
+                    - option "Greenland"
+                    - option "Grenada"
+                    - option "Guadeloupe"
+                    - option "Guam"
+                    - option "Guatemala"
+                    - option "Guernsey"
+                    - option "Guinea"
+                    - option "Guinea-Bissau"
+                    - option "Guyana"
+                    - option "Haiti"
+                    - option "Heard & McDonald Islands"
+                    - option "Honduras"
+                    - option "Hong Kong"
+                    - option "Hong Kong SAR China"
+                    - option "Hungary"
+                    - option "Iceland"
+                    - option "India"
+                    - option "Indonesia"
+                    - option "Iran"
+                    - option "Iraq"
+                    - option "Ireland"
+                    - option "Isle of Man"
+                    - option "Israel"
+                    - option "Italy"
+                    - option "Jamaica"
+                    - option "Japan"
+                    - option "Jersey"
+                    - option "Jordan"
+                    - option "Kazakhstan"
+                    - option "Kenya"
+                    - option "Kiribati"
+                    - option "Kosovo"
+                    - option "Kuwait"
+                    - option "Kyrgyzstan"
+                    - option "Laos"
+                    - option "Latvia"
+                    - option "Lebanon"
+                    - option "Lesotho"
+                    - option "Liberia"
+                    - option "Libya"
+                    - option "Liechtenstein"
+                    - option "Lithuania"
+                    - option "Luxembourg"
+                    - option "Macao SAR China"
+                    - option "Madagascar"
+                    - option "Malawi"
+                    - option "Malaysia"
+                    - option "Maldives"
+                    - option "Mali"
+                    - option "Malta"
+                    - option "Marshall Islands"
+                    - option "Martinique"
+                    - option "Mauritania"
+                    - option "Mauritius"
+                    - option "Mayotte"
+                    - option "Mexico"
+                    - option "Micronesia"
+                    - option "Moldova"
+                    - option "Monaco"
+                    - option "Mongolia"
+                    - option "Montenegro"
+                    - option "Montserrat"
+                    - option "Morocco"
+                    - option "Mozambique"
+                    - option "Myanmar (Burma)"
+                    - option "Namibia"
+                    - option "Nauru"
+                    - option "Nepal"
+                    - option "Netherlands"
+                    - option "New Caledonia"
+                    - option "New Zealand"
+                    - option "Nicaragua"
+                    - option "Niger"
+                    - option "Nigeria"
+                    - option "Niue"
+                    - option "Norfolk Island"
+                    - option "North Korea"
+                    - option "North Macedonia"
+                    - option "Northern Mariana Islands"
+                    - option "Norway"
+                    - option "Oman"
+                    - option "Pakistan"
+                    - option "Palau"
+                    - option "Palestinian Territories"
+                    - option "Panama"
+                    - option "Papua New Guinea"
+                    - option "Paraguay"
+                    - option "Peru"
+                    - option "Philippines"
+                    - option "Pitcairn Islands"
+                    - option "Poland"
+                    - option "Portugal"
+                    - option "Puerto Rico"
+                    - option "Qatar"
+                    - option "Réunion"
+                    - option "Romania"
+                    - option "Russia"
+                    - option "Rwanda"
+                    - option "Samoa"
+                    - option "San Marino"
+                    - option "São Tomé & Príncipe"
+                    - option "Sark"
+                    - option "Saudi Arabia"
+                    - option "Senegal"
+                    - option "Serbia"
+                    - option "Seychelles"
+                    - option "Sierra Leone"
+                    - option "Sint Maarten"
+                    - option "Slovakia"
+                    - option "Slovenia"
+                    - option "Solomon Islands"
+                    - option "Somalia"
+                    - option "South Africa"
+                    - option "South Georgia & South Sandwich Islands"
+                    - option "South Korea"
+                    - option "South Sudan"
+                    - option "Spain"
+                    - option "Sri Lanka"
+                    - option "St. Barthélemy"
+                    - option "St. Helena"
+                    - option "St. Kitts & Nevis"
+                    - option "St. Lucia"
+                    - option "St. Martin"
+                    - option "St. Pierre & Miquelon"
+                    - option "St. Vincent & Grenadines"
+                    - option "Sudan"
+                    - option "Suriname"
+                    - option "Svalbard & Jan Mayen"
+                    - option "Sweden"
+                    - option "Switzerland"
+                    - option "Syria"
+                    - option "Taiwan"
+                    - option "Tajikistan"
+                    - option "Tanzania"
+                    - option "Thailand"
+                    - option "Timor-Leste"
+                    - option "Togo"
+                    - option "Tokelau"
+                    - option "Tonga"
+                    - option "Trinidad & Tobago"
+                    - option "Tristan da Cunha"
+                    - option "Tunisia"
+                    - option "Türkiye"
+                    - option "Turkmenistan"
+                    - option "Turks & Caicos Islands"
+                    - option "Tuvalu"
+                    - option "U.S. Outlying Islands"
+                    - option "U.S. Virgin Islands"
+                    - option "Uganda"
+                    - option "Ukraine"
+                    - option "Uruguay"
+                    - option "Uzbekistan"
+                    - option "Vanuatu"
+                    - option "Vatican City"
+                    - option "Venezuela"
+                    - option "Vietnam"
+                    - option "Wallis & Futuna"
+                    - option "Western Sahara"
+                    - option "Yemen"
+                    - option "Zambia"
+                    - option "Zimbabwe"
+              - generic [ref=f3e285]:
+                - generic [ref=f3e286]: Dest. ZIP / Postal *
+                - textbox "e.g. 90210" [ref=f3e288]
+            - generic [ref=f3e289]:
+              - generic [ref=f3e290]: What are you shipping? *
+              - generic [ref=f3e291]:
+                - button "Goods / Parcel Products, samples, gifts" [ref=f3e292]:
+                  - generic [ref=f3e298]: Goods / Parcel
+                  - generic [ref=f3e299]: Products, samples, gifts
+                - button "Documents Letters, contracts, certificates" [ref=f3e300]:
+                  - generic [ref=f3e305]: Documents
+                  - generic [ref=f3e306]: Letters, contracts, certificates
+            - button "International Customs — What you need to know" [ref=f3e308]
+            - generic [ref=f3e317]:
+              - generic [ref=f3e318] [cursor=pointer]:
+                - checkbox "I don't know the exact weight/dimensions yet — charge me an advance estimate now, and I'll pay any balance once you weigh the package." [ref=f3e319]
+                - generic [ref=f3e320]: I don't know the exact weight/dimensions yet — charge me an advance estimate now, and I'll pay any balance once you weigh the package.
+              - generic [ref=f3e321]:
+                - button "Single Carton" [ref=f3e322]
+                - button "Multi-Box (2)" [ref=f3e327]
+              - generic [ref=f3e331]:
+                - generic [ref=f3e332]:
+                  - generic [ref=f3e333]: Weight (KG) *
+                  - spinbutton "e.g. 1.5" [ref=f3e335]: "1"
+                - generic [ref=f3e336]:
+                  - generic [ref=f3e337]:
+                    - generic [ref=f3e338]: Dimensions (Optional)
+                    - generic [ref=f3e339]: L × W × H (CM)
+                  - generic [ref=f3e340]:
+                    - generic [ref=f3e341]:
+                      - generic [ref=f3e342]: Length (cm)
+                      - spinbutton "L (cm)" [ref=f3e343]
+                    - generic [ref=f3e344]:
+                      - generic [ref=f3e345]: Width (cm)
+                      - spinbutton "W (cm)" [ref=f3e346]
+                    - generic [ref=f3e347]:
+                      - generic [ref=f3e348]: Height (cm)
+                      - spinbutton "H (cm)" [ref=f3e349]
+              - generic [ref=f3e350]:
+                - generic [ref=f3e351]:
+                  - generic [ref=f3e357]:
+                    - text: "Actual:"
+                    - generic [ref=f3e358]: 1 kg
+                    - text: "· Vol:"
+                    - generic [ref=f3e359]: 0 kg
+                  - generic "Chargeable weight = max(actual, volumetric). Volumetric = L×W×H ÷ 5000. You are billed for 1 kg." [ref=f3e360]: "?"
+                - generic [ref=f3e361]:
+                  - generic [ref=f3e362]: Chargeable Billed Weight
+                  - generic [ref=f3e363]: 1 KG
+            - generic [ref=f3e364]:
+              - generic [ref=f3e365]: Choose Shipping Service *
+              - generic [ref=f3e367]: Enter destination postal code to view available shipping services.
+        - generic [ref=f3e368]:
+          - generic [ref=f3e369]:
+            - generic [ref=f3e370]:
+              - generic [ref=f3e371]:
+                - generic [ref=f3e372]: Booking Summary
+                - text: Live Carrier Quote
+              - generic [ref=f3e373]: Instant Estimate
+            - generic [ref=f3e374]:
+              - generic [ref=f3e375]:
+                - generic [ref=f3e376]:
+                  - generic [ref=f3e377]:
+                    - img "India Flag" [ref=f3e378]
+                    - text: India
+                  - generic [ref=f3e386]: United States
+                - generic [ref=f3e387]: 1 kg billed
+              - generic [ref=f3e388]:
+                - generic [ref=f3e389]:
+                  - generic [ref=f3e390]: Category
+                  - generic [ref=f3e391]: General Cargo
+                - generic [ref=f3e392]:
+                  - generic [ref=f3e393]: Shipping Service
+                  - generic [ref=f3e394]: Select service
+            - generic [ref=f3e396]:
+              - textbox "PROMO CODE" [ref=f3e401]
+              - button "Apply" [disabled] [ref=f3e402] [cursor=pointer]
+            - generic [ref=f3e403]:
+              - generic [ref=f3e404]:
+                - generic [ref=f3e405]: Freight Base Rate
+                - generic [ref=f3e406]: ₹0.00
+              - generic [ref=f3e407]:
+                - generic [ref=f3e408]:
+                  - generic [ref=f3e409]: Total Payable
+                  - text: All-Inclusive
+                - generic [ref=f3e410]: ₹0.00
+            - generic [ref=f3e411]:
+              - generic [ref=f3e412]: Encrypted
+              - generic [ref=f3e417]: Tracking
+              - generic [ref=f3e422]: Free Pickup
+          - generic [ref=f3e427]:
+            - button "Continue" [ref=f3e428] [cursor=pointer]
+            - link "Return to Home" [ref=f3e431] [cursor=pointer]:
+              - /url: /
+  - button "Open Next.js Dev Tools" [ref=f3e62] [cursor=pointer]
+  - alert [ref=f3e434]
+  - generic:
+    - generic [ref=f3e438]:
+      - generic [ref=f3e440]:
+        - generic [ref=f3e441]:
+          - paragraph [ref=f3e442]:
+            - generic [ref=f3e446]: ICMS-AUTOPILOT Concierge
+          - paragraph [ref=f3e447]: "Synced: India → United States"
+        - button "Close assistant" [ref=f3e449]
+      - generic [ref=f3e453]:
+        - generic [ref=f3e454]: My name is Aarav Mehta, phone 12345, email aarav@gmial.com, address 42 MG Raod, city Banglore, state Maharastra, pincode 560001
+        - generic [ref=f3e457]:
+          - generic [ref=f3e458]: Validation check — please fix below
+          - generic [ref=f3e461]:
+            - generic "Corrected spelling \"Maharastra\" → \"Maharashtra\"" [ref=f3e462]: "Corrected: “Maharastra” → “Maharashtra”"
+            - generic "Corrected city \"Banglore\" → \"Bengaluru\"" [ref=f3e466]: "Corrected: “Banglore” → “Bengaluru”"
+            - generic "Corrected address \"42 MG Raod\" → \"42 MG Road\"" [ref=f3e470]: "Corrected: “42 MG Raod” → “42 MG Road”"
+          - generic [ref=f3e474]:
+            - generic [ref=f3e475]:
+              - paragraph [ref=f3e476]:
+                - text: "Invalid Sender Mobile:"
+                - generic [ref=f3e477]: “12345”
+              - paragraph [ref=f3e478]: "'12345' is not a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9 (e.g., +91 9876543210)."
+              - paragraph [ref=f3e479]: "Expected: 10-digit Indian mobile starting 6–9 (e.g., +91 9876543210)"
+            - generic [ref=f3e480]:
+              - paragraph [ref=f3e481]:
+                - text: "Invalid Sender Email:"
+                - generic [ref=f3e482]: “aarav@gmial.com”
+              - paragraph [ref=f3e483]: "'aarav@gmial.com' has a likely email domain typo. Did you mean aarav@gmail.com?"
+              - paragraph [ref=f3e484]: "Expected: Valid email (name@example.com) (e.g., aarav@example.com)"
+          - generic [ref=f3e485]:
+            - paragraph [ref=f3e486]:
+              - text: Corrected
+              - code [ref=f3e487]: Maharastra
+              - text: →
+              - code [ref=f3e488]: Maharashtra
+              - text: · Corrected
+              - code [ref=f3e489]: Banglore
+              - text: →
+              - code [ref=f3e490]: Bengaluru
+              - text: · Corrected
+              - code [ref=f3e491]: 42 MG Raod
+              - text: →
+              - code [ref=f3e492]: 42 MG Road
+            - paragraph [ref=f3e493]: "That entry could not be saved (your valid details are preserved):"
+            - list [ref=f3e494]:
+              - listitem [ref=f3e495]:
+                - strong [ref=f3e496]: Sender Mobile
+                - text: (
+                - code [ref=f3e497]: "12345"
+                - text: "): '12345' is not a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9 (e.g., +91 9876543210)."
+            - paragraph [ref=f3e498]:
+              - text: "Expected:"
+              - emphasis [ref=f3e499]: 10-digit Indian mobile starting 6–9
+              - text: (e.g.,
+              - code [ref=f3e500]: +91 9876543210
+              - text: )
+            - list [ref=f3e501]:
+              - listitem [ref=f3e502]:
+                - strong [ref=f3e503]: Sender Email
+                - text: (
+                - code [ref=f3e504]: aarav@gmial.com
+                - text: "): 'aarav@gmial.com' has a likely email domain typo. Did you mean aarav@gmail.com?"
+            - paragraph [ref=f3e505]:
+              - text: "Expected:"
+              - emphasis [ref=f3e506]: Valid email (name@example.com)
+              - text: (e.g.,
+              - code [ref=f3e507]: aarav@example.com
+              - text: )
+            - paragraph [ref=f3e508]:
+              - text: Please re-enter
+              - strong [ref=f3e509]: Sender Mobile
+              - text: to continue.
+        - generic [ref=f3e510]: My name is Aarav Mehta, phone 9876543210, email aarav@gmail.com, address 42 MG Raod, city Banglore, state Karnatka, pincode 560001
+        - generic [ref=f3e513]:
+          - generic [ref=f3e514]: Validation check — please fix below
+          - generic [ref=f3e517]:
+            - generic "Corrected spelling \"Karnatka\" → \"Karnataka\"" [ref=f3e518]: "Corrected: “Karnatka” → “Karnataka”"
+            - generic "Corrected city \"Banglore\" → \"Bengaluru\"" [ref=f3e522]: "Corrected: “Banglore” → “Bengaluru”"
+            - generic "Corrected address \"42 MG Raod\" → \"42 MG Road\"" [ref=f3e526]: "Corrected: “42 MG Raod” → “42 MG Road”"
+          - generic [ref=f3e530]:
+            - paragraph [ref=f3e531]:
+              - text: Corrected
+              - code [ref=f3e532]: Karnatka
+              - text: →
+              - code [ref=f3e533]: Karnataka
+              - text: · Corrected
+              - code [ref=f3e534]: Banglore
+              - text: →
+              - code [ref=f3e535]: Bengaluru
+              - text: · Corrected
+              - code [ref=f3e536]: 42 MG Raod
+              - text: →
+              - code [ref=f3e537]: 42 MG Road
+            - paragraph [ref=f3e538]: "I've preserved your valid details. Please correct:"
+            - list [ref=f3e539]:
+              - listitem [ref=f3e540]:
+                - strong [ref=f3e541]: declared_value
+                - text: ": Declared value for parcel goods must be between INR 1 and INR 25,000."
+              - listitem [ref=f3e542]:
+                - strong [ref=f3e543]: quote
+                - text: ": No serviceable courier option is currently available for India -> United States at 1.0 kg."
+      - button "Skip Address Line 2" [ref=f3e545]
+      - generic [ref=f3e546]:
+        - textbox "Ask about rates, tracking, or booking…" [ref=f3e547]
+        - button "Send message" [disabled] [ref=f3e548]
+    - button "Close assistant" [active] [ref=f3e552]

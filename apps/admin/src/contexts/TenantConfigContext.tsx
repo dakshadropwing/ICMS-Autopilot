@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { setTenantId, setTenantSlug } from '@uniex/api-client';
 import { setStoredTenantId } from '@uniex/auth';
+import { sanitizeThemeCss } from '@uniex/tenant-config';
 
 interface TenantBranding {
   logo_url: string | null;
@@ -26,19 +27,6 @@ interface PublicConfig {
 interface TenantConfigContextType {
   config: PublicConfig | null;
   loading: boolean;
-}
-
-const SAFE_THEME_DECLARATION = /^\s*(--(?:brand|color)-[a-z0-9-]+)\s*:\s*([^;{}<>"'\\]+?)\s*$/i;
-
-function sanitizeThemeCss(raw: string | null | undefined): string {
-  if (!raw) return '';
-  return raw
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .split(';')
-    .map((decl) => SAFE_THEME_DECLARATION.exec(decl))
-    .filter((m): m is RegExpExecArray => m !== null && !/url\(|expression\(|javascript:/i.test(m[2]))
-    .map((m) => `${m[1]}:${m[2]};`)
-    .join('');
 }
 
 const TenantConfigContext = createContext<TenantConfigContextType>({
@@ -108,9 +96,13 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
           }
           const safeThemeCss = sanitizeThemeCss(data.branding?.theme_css);
           if (safeThemeCss) {
-            const style = document.createElement('style');
-            style.textContent = `:root{${safeThemeCss}}`;
-            document.head.appendChild(style);
+            let style = document.getElementById('tenant-dynamic-theme-css') as HTMLStyleElement | null;
+            if (!style) {
+              style = document.createElement('style');
+              style.id = 'tenant-dynamic-theme-css';
+              document.head.appendChild(style);
+            }
+            style.textContent = safeThemeCss;
           }
           if (data.branding?.favicon_url) {
             let link: HTMLLinkElement | null = document.querySelector("link[rel~='icon']");

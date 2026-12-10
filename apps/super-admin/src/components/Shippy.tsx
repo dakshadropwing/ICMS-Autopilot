@@ -26,7 +26,7 @@ interface Props {
  * Palette follows the character sheet: Electric Blue, Midnight, Porcelain, Titanium, Signal Cyan,
  * Route Orange, Kraft and Ice.
  */
-export default function Shippy({ mood = 'ready', prop = 'none', wave = false, follow = true, eyesClosed = false, progress = null, className, style, title = 'Shippy, the ICMS courier robot' }: Props) {
+export default function Shippy({ mood = 'ready', prop = 'none', wave = false, follow = true, eyesClosed = false, progress = null, className, style, title = 'Shippy, the ICMS-AUTOPILOT courier robot' }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const ref = useRef<SVGSVGElement>(null);
   const id = (n: string) => `${n}${uid}`;

@@ -164,24 +164,72 @@ def send_whatsapp_message(
             data={"recipient": phone_clean, "blocked": True},
         )
 
-    # In production, uses app.ai.channels.whatsapp. In dev/test, generates message ID
-    message_id = f"wa_msg_{uuid.uuid4().hex[:12]}"
-    if is_promotional:
-        LAST_PROMOTIONAL_DISPATCH[phone_clean.lower()] = datetime.datetime.now(datetime.timezone.utc)
+    if tenant_id is not None:
+        from app.core.tenant import has_tenant_feature
+        if db is not None:
+            wa_allowed = has_tenant_feature(db, tenant_id, "whatsapp_api")
+        else:
+            from app.database import SessionLocal
+            local_db = SessionLocal()
+            try:
+                wa_allowed = has_tenant_feature(local_db, tenant_id, "whatsapp_api")
+            finally:
+                local_db.close()
+        if not wa_allowed:
+            return ToolCallResult(
+                tool_name="send_whatsapp_message",
+                success=False,
+                error="FEATURE_DISABLED: MOD-NOTIF (whatsapp_api) is disabled for this organization.",
+                data={
+                    "recipient": phone_clean,
+                    "channel": "whatsapp",
+                    "status": "feature_disabled",
+                    "simulated": False,
+                    "blocked": True,
+                },
+            )
 
+    from app.services.notification_service import send_twilio_whatsapp
+
+    provider_res = send_twilio_whatsapp(phone_clean, message, tenant_id=tenant_id)
+    now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    provider_id = provider_res.get("message_id")
+    if provider_res.get("success") and provider_id:
+        if is_promotional:
+            LAST_PROMOTIONAL_DISPATCH[phone_clean.lower()] = datetime.datetime.now(datetime.timezone.utc)
+        return ToolCallResult(
+            tool_name="send_whatsapp_message",
+            success=True,
+            data={
+                "message_id": provider_id,
+                "provider_message_id": provider_id,
+                "recipient": phone_clean,
+                "channel": "whatsapp",
+                "template_name": template_name,
+                "body": message,
+                "status": "sent",
+                "simulated": False,
+                "timestamp": now_iso,
+            },
+            audit_id=f"audit_{provider_id}",
+        )
+
+    is_simulated = provider_res.get("status") == "NOT_CONFIGURED"
     return ToolCallResult(
         tool_name="send_whatsapp_message",
-        success=True,
+        success=False,
+        error=provider_res.get("error") or "WhatsApp provider did not confirm delivery.",
         data={
-            "message_id": message_id,
+            "message_id": None,
+            "provider_message_id": None,
             "recipient": phone_clean,
             "channel": "whatsapp",
             "template_name": template_name,
             "body": message,
-            "status": "delivered",
-            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "status": "simulated" if is_simulated else "failed",
+            "simulated": is_simulated,
+            "timestamp": now_iso,
         },
-        audit_id=f"audit_{message_id}",
     )
 
 
@@ -218,23 +266,47 @@ def send_email_notification(
             data={"recipient": email_clean, "blocked": True},
         )
 
-    message_id = f"email_{uuid.uuid4().hex[:12]}"
-    if is_promotional:
-        LAST_PROMOTIONAL_DISPATCH[email_clean] = datetime.datetime.now(datetime.timezone.utc)
+    from app.services.communication_dispatch_service import dispatch_real_message
 
+    now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    dispatch_res = dispatch_real_message("email", email_clean, subject=subject, body=body_html)
+    provider_id = dispatch_res.get("provider_message_id")
+    if dispatch_res.get("ok") and provider_id:
+        if is_promotional:
+            LAST_PROMOTIONAL_DISPATCH[email_clean] = datetime.datetime.now(datetime.timezone.utc)
+        return ToolCallResult(
+            tool_name="send_email_notification",
+            success=True,
+            data={
+                "message_id": provider_id,
+                "provider_message_id": provider_id,
+                "recipient": email_clean,
+                "subject": subject,
+                "channel": "email",
+                "has_attachments": bool(attachments),
+                "status": "sent",
+                "simulated": False,
+                "timestamp": now_iso,
+            },
+            audit_id=f"audit_{provider_id}",
+        )
+
+    is_simulated = not getattr(settings, "EMAIL_ENABLED", False)
     return ToolCallResult(
         tool_name="send_email_notification",
-        success=True,
+        success=False,
+        error=dispatch_res.get("reason") or "Email delivery failed.",
         data={
-            "message_id": message_id,
+            "message_id": None,
+            "provider_message_id": None,
             "recipient": email_clean,
             "subject": subject,
             "channel": "email",
             "has_attachments": bool(attachments),
-            "status": "sent",
-            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "status": "simulated" if is_simulated else "failed",
+            "simulated": is_simulated,
+            "timestamp": now_iso,
         },
-        audit_id=f"audit_{message_id}",
     )
 
 
@@ -270,17 +342,37 @@ def trigger_voice_call(
             data={"recipient": phone_clean, "blocked": True},
         )
 
-    call_id = f"call_{uuid.uuid4().hex[:12]}"
+    now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    sid = (getattr(settings, "TWILIO_ACCOUNT_SID", "") or "").strip()
+    token = (getattr(settings, "TWILIO_AUTH_TOKEN", "") or "").strip()
+    if not (sid and token):
+        return ToolCallResult(
+            tool_name="trigger_voice_call",
+            success=False,
+            error="Voice gateway credentials not configured; simulated call only.",
+            data={
+                "call_id": None,
+                "provider_call_id": None,
+                "recipient": phone_clean,
+                "intent": intent,
+                "max_duration_sec": max_duration_sec,
+                "status": "simulated",
+                "simulated": True,
+                "timestamp": now_iso,
+            },
+        )
     return ToolCallResult(
         tool_name="trigger_voice_call",
-        success=True,
+        success=False,
+        error="Direct outbound Twilio voice initiation requires webhook TwiML dispatch.",
         data={
-            "call_id": call_id,
+            "call_id": None,
+            "provider_call_id": None,
             "recipient": phone_clean,
             "intent": intent,
             "max_duration_sec": max_duration_sec,
-            "status": "initiated",
-            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "status": "failed",
+            "simulated": False,
+            "timestamp": now_iso,
         },
-        audit_id=f"audit_{call_id}",
     )

@@ -1,8 +1,8 @@
 import datetime
 from typing import Optional
-from fastapi import Depends, HTTPException, Header, status
+from fastapi import Depends, HTTPException, Header, Request, status
 from sqlalchemy.orm import Session
-from app.core.deps import get_db, get_current_user
+from app.core.deps import get_db, get_current_user, get_current_user_optional, resolve_tenant_from_request
 from app.models.user import User
 from app.models.tenant import Tenant, TenantFeature
 
@@ -92,6 +92,13 @@ def require_tenant_feature(feature_key: str):
         db: Session = Depends(get_db),
         x_tenant_id: Optional[str] = Header(default=None, alias="X-Tenant-ID"),
     ) -> Optional[Tenant]:
+        from app.core.feature_flags import is_ai_feature, is_global_ai_enabled
+        if is_ai_feature(feature_key):
+            if not is_global_ai_enabled():
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="AI_DISABLED_GLOBAL: AI capabilities have been disabled platform-wide.",
+                )
         # An unscoped platform superadmin keeps platform-wide access. When it
         # explicitly selects a tenant, that tenant's subscription and feature
         # flags apply just like they do for a tenant user.
@@ -126,10 +133,82 @@ def require_tenant_feature(feature_key: str):
     return checker
 
 
+def require_public_tenant_feature(feature_key: str):
+    """Feature gate for public/optional-auth endpoints using domain or user tenant resolution."""
+    from app.core.config import settings
+
+    def checker(
+        request: Request,
+        db: Session = Depends(get_db),
+        current_user: Optional[User] = Depends(get_current_user_optional),
+    ) -> Optional[Tenant]:
+        from app.core.feature_flags import is_ai_feature, is_global_ai_enabled
+        if is_ai_feature(feature_key):
+            if not is_global_ai_enabled():
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="AI_DISABLED_GLOBAL: AI capabilities have been disabled platform-wide.",
+                )
+        if current_user is not None and current_user.role == "superadmin" and not current_user.tenant_id:
+            if not request.headers.get("X-Tenant-ID"):
+                return None
+
+        tenant_id = resolve_tenant_from_request(request, db)
+        if tenant_id is None and current_user is not None:
+            tenant_id = current_user.tenant_id
+        if tenant_id is None and not settings.is_production:
+            tenant_id = settings.DEFAULT_TENANT_ID
+        if tenant_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"FEATURE_DISABLED: Module '{feature_key}' is not enabled for your organization.",
+            )
+
+        tenant = db.query(Tenant).filter(Tenant.id == int(tenant_id)).first()
+        if not tenant:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"FEATURE_DISABLED: Module '{feature_key}' is not enabled for your organization.",
+            )
+        from app.core.tenant_gate import lock_state
+        locked_status, message = lock_state(db, tenant.id)
+        if locked_status != "ok":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=message,
+                headers={"X-Tenant-Locked": locked_status},
+            )
+        assert_tenant_feature_enabled(db, tenant.id, feature_key)
+        return tenant
+    return checker
+
+
 def assert_tenant_feature_enabled(db: Session, tenant_id: int, feature_key: str) -> None:
-    """Enforce explicit feature overrides and the plan's default-off modules."""
+    """Enforce global AI kill switch, pilot allowlist, parent module hierarchy, explicit feature overrides, and default-off modules."""
     import json
-    from app.core.feature_flags import DEFAULT_OFF
+    from app.core.feature_flags import (
+        DEFAULT_OFF,
+        PARENTS,
+        is_ai_feature,
+        is_global_ai_enabled,
+        is_tenant_allowed_for_pilot,
+    )
+
+    if is_ai_feature(feature_key):
+        if not is_global_ai_enabled():
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="AI_DISABLED_GLOBAL: AI capabilities have been disabled platform-wide.",
+            )
+        if not is_tenant_allowed_for_pilot(tenant_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="AI_PILOT_RESTRICTED: AI capabilities are restricted to approved pilot tenant(s).",
+            )
+
+    parent_key = PARENTS.get(feature_key)
+    if parent_key:
+        assert_tenant_feature_enabled(db, tenant_id, parent_key)
 
     feat = db.query(TenantFeature).filter(
         TenantFeature.tenant_id == tenant_id,
@@ -161,6 +240,17 @@ def assert_tenant_feature_enabled(db: Session, tenant_id: int, feature_key: str)
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"FEATURE_DISABLED: Module '{feature_key}' is an optional add-on not active for your organization.",
         )
+
+
+def has_tenant_feature(db: Optional[Session], tenant_id: Optional[int], feature_key: str) -> bool:
+    """Boolean convenience check matching `assert_tenant_feature_enabled` for services, tools, and background workers."""
+    if db is None or tenant_id is None:
+        return False
+    try:
+        assert_tenant_feature_enabled(db, int(tenant_id), feature_key)
+        return True
+    except HTTPException:
+        return False
 
 
 def _trigger_quota_threshold_alert(tenant: Tenant, db: Session, threshold: int, current_count: int, max_shipments: int, month_start: datetime.datetime) -> None:

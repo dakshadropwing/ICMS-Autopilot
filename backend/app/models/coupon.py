@@ -55,3 +55,27 @@ class CouponRedemption(Base):
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
     discount_amount = Column(Float, default=0.0)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+
+class CouponApproval(Base):
+    """Persisted, single-use, payload-bound manager approval for high-impact coupons."""
+    __tablename__ = "coupon_approvals"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
+    approval_code = Column(String, unique=True, index=True, nullable=False)
+    requested_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    approved_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    coupon_code = Column(String, nullable=False, index=True)
+    discount_type = Column(String, nullable=False)
+    discount_value = Column(Float, nullable=False)
+    min_order_amount = Column(Float, default=0.0, nullable=False)
+    max_uses = Column(Integer, nullable=True)
+    valid_days = Column(Integer, default=30, nullable=False)
+    payload_hash = Column(String, nullable=False, index=True)
+    status = Column(String, default="approved", nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    consumed_at = Column(DateTime, nullable=True)
+    consumed_coupon_id = Column(Integer, ForeignKey("coupons.id"), nullable=True)
+    reason = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)

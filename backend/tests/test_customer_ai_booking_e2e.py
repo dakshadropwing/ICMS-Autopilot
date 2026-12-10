@@ -9,7 +9,38 @@ from app.models import Payment, Shipment, TrackingEvent
 from app.models.coupon import Coupon
 from app.models.crm import CRMLead
 from app.models.customer_booking import CustomerBookingSession, Order
+from app.models.tenant import TenantFeature
 from app.models.wallet import WalletAccount
+
+
+@pytest.fixture(autouse=True)
+def _enable_ai_concierge_for_e2e(db):
+    """Enable ai_agent + ai_customer_concierge on Tenant 1 for booking assistant E2E scenarios."""
+    prev_states = {}
+    created = []
+    for fkey in ("ai_agent", "ai_customer_concierge"):
+        row = db.query(TenantFeature).filter(
+            TenantFeature.tenant_id == 1,
+            TenantFeature.feature_key == fkey,
+        ).first()
+        if row is None:
+            row = TenantFeature(tenant_id=1, feature_key=fkey, is_enabled=True)
+            db.add(row)
+            created.append(row)
+        else:
+            prev_states[row.id] = row.is_enabled
+            row.is_enabled = True
+    db.commit()
+    try:
+        yield
+    finally:
+        for row in created:
+            db.delete(row)
+        for rid, was_enabled in prev_states.items():
+            row = db.query(TenantFeature).filter(TenantFeature.id == rid).first()
+            if row is not None:
+                row.is_enabled = was_enabled
+        db.commit()
 
 
 # Uses pricing_service native carrier matrices + ProfitDecisionAgent fallback when vendor slabs are empty.
@@ -484,3 +515,216 @@ def test_i_and_j_tracking_history_crm_and_cross_customer_idor(client, db, make_u
     tdata = track_turn.json()
     assert tdata["action_type"] == "tracking"
     assert tdata["tracking_summary"]["booking_number"] == booking_no
+
+
+def test_k_phase2_guided_sequential_autocorrect_rejection_and_weight_pending(client, make_user):
+    """Phase 2: Sequential Step 1->2->3 flow, autocorrect transparency, invalid rejection without dirty write, and weight_pending."""
+    user = make_user()
+    headers = user["headers"]
+    sid = client.post("/api/booking-assistant/session", json={"force_new": True}, headers=headers).json()["session_id"]
+
+    # Step 1.1: Sender name + invalid phone (partial multi-slot -> saves name, rejects phone)
+    t_name_bad_phone = client.post(
+        f"/api/booking-assistant/session/{sid}/message",
+        json={"message": "My name is Rohan Das, phone 12345"},
+        headers=headers,
+    )
+    assert t_name_bad_phone.status_code == 200, t_name_bad_phone.text
+    d1 = t_name_bad_phone.json()
+    assert d1["action_type"] == "validation_error"
+    assert d1["rejected_fields"] and d1["rejected_fields"][0]["field"] == "sender.phone"
+    # Valid name saved, invalid phone withheld from persisted state
+    assert d1["session"]["sender_data"]["full_name"] == "Rohan Das"
+    assert d1["session"]["sender_data"].get("phone") != "12345"
+
+    # Step 1.2: Fix sender phone + misspelled city/state ("Banglore", "Karnatka") + invalid email typo
+    t_bad_email = client.post(
+        f"/api/booking-assistant/session/{sid}/message",
+        json={"message": "phone +919876543210, email rohan@gmial.com, address 18 MG Raod, city Banglore, state Karnatka, pincode 560001"},
+        headers=headers,
+    )
+    assert t_bad_email.status_code == 200
+    d2 = t_bad_email.json()
+    assert d2["action_type"] == "validation_error"
+    assert any(r["field"] == "sender.email" and "gmail.com" in r["reason"] for r in d2["rejected_fields"])
+    assert d2["session"]["sender_data"]["city"] == "Bengaluru"
+    assert d2["session"]["sender_data"]["state"] == "Karnataka"
+    assert "Road" in d2["session"]["sender_data"]["address_line1"]
+    assert d2["session"]["sender_data"].get("email") != "rohan@gmial.com"
+    assert any(a["corrected"] == "Bengaluru" for a in d2["autocorrections"])
+
+    # Step 1.3: Provide valid sender email -> offers optional Address Line 2 -> skip -> advances to Step 2!
+    t_good_email = client.post(
+        f"/api/booking-assistant/session/{sid}/message",
+        json={"message": "rohan@gmail.com"},
+        headers=headers,
+    )
+    assert t_good_email.status_code == 200
+    assert "Address Line 2" in t_good_email.json()["reply"]
+
+    t_skip_addr2 = client.post(
+        f"/api/booking-assistant/session/{sid}/message",
+        json={"message": "skip"},
+        headers=headers,
+    )
+    assert t_skip_addr2.status_code == 200
+    d3 = t_skip_addr2.json()
+    assert d3["action_type"] == "collect"
+    assert "Step 2" in d3["reply"] or "destination" in d3["reply"].lower()
+    assert d3["session"]["missing_fields"][0] == "package.destination_country"
+
+    # Step 2: Provide US receiver details with misspelled city + valid ZIP, skipping optional receiver email
+    t_dest = client.post(
+        f"/api/booking-assistant/session/{sid}/message",
+        json={"message": "United States"},
+        headers=headers,
+    )
+    assert t_dest.status_code == 200
+    assert t_dest.json()["session"]["missing_fields"][0] == "receiver.full_name"
+
+    t_rcv = client.post(
+        f"/api/booking-assistant/session/{sid}/message",
+        json={
+            "message": "Receiver: Maya Lin, phone +14155550199, address 500 Market Streat, city New Yorck, state New York, postal 10001",
+        },
+        headers=headers,
+    )
+    assert t_rcv.status_code == 200, t_rcv.text
+    d_rcv = t_rcv.json()
+    assert d_rcv["session"]["receiver_data"]["city"] == "New York"
+    assert d_rcv["session"]["missing_fields"][0] == "package.category"
+
+    # Step 3: Documents ("documnts" typo) + "don't know weight" -> 1kg live quote + Review ready!
+    t_doc = client.post(
+        f"/api/booking-assistant/session/{sid}/message",
+        json={"message": "documnts"},
+        headers=headers,
+    )
+    assert t_doc.status_code == 200
+    assert t_doc.json()["session"]["package_data"]["category"] == "Document & Parcels"
+    assert t_doc.json()["session"]["missing_fields"][0] == "package.actual_weight"
+
+    t_wt = client.post(
+        f"/api/booking-assistant/session/{sid}/message",
+        json={"message": "don't know weight"},
+        headers=headers,
+    )
+    assert t_wt.status_code == 200, t_wt.text
+    d_wt = t_wt.json()
+    assert d_wt["session"]["package_data"].get("weight_pending") is True
+    assert d_wt["session"]["missing_fields"] == []
+    assert d_wt["session"]["quote_data"].get("quote_ref")
+    assert d_wt["session"]["quote_data"].get("final_payable", 0) > 0
+    assert d_wt["action_type"] == "review"
+
+
+def test_l_phase4_complete_3step_autocorrect_rejection_switch_and_confirm(client, seeded_rates, make_user):
+    """Phase 4 E2E: Typos autocorrected -> invalid inputs rejected cleanly -> Step 1->2->3 -> courier switch -> explicit confirm."""
+    user = make_user()
+    headers = user["headers"]
+    sid = client.post("/api/booking-assistant/session", json={"force_new": True}, headers=headers).json()["session_id"]
+
+    # Step 1: Typos + invalid mobile
+    t1 = client.post(
+        f"/api/booking-assistant/session/{sid}/message",
+        json={
+            "message": "My name is Kavya Rao, phone 12345, email kavya@example.com, address 10 MG Raod, city Chenai, state Tamilnadu, pincode 600001"
+        },
+        headers=headers,
+    )
+    assert t1.status_code == 200, t1.text
+    j1 = t1.json()
+    assert j1["action_type"] == "validation_error"
+    assert j1["rejected_fields"][0]["field"] == "sender.phone"
+    assert j1["session"]["sender_data"]["city"] == "Chennai"
+    assert j1["session"]["sender_data"]["state"] == "Tamil Nadu"
+    assert "Road" in j1["session"]["sender_data"]["address_line1"]
+
+    # Fix sender phone -> optional address_line2 -> skip -> advances to Step 2
+    t1b = client.post(
+        f"/api/booking-assistant/session/{sid}/message",
+        json={"message": "+919876543210"},
+        headers=headers,
+    )
+    assert t1b.status_code == 200
+    assert "Address Line 2" in t1b.json()["reply"]
+
+    t_skip2 = client.post(
+        f"/api/booking-assistant/session/{sid}/message",
+        json={"message": "skip"},
+        headers=headers,
+    )
+    assert t_skip2.status_code == 200
+    assert t_skip2.json()["session"]["missing_fields"][0] == "package.destination_country"
+
+    # Step 2: Country typo ("Untied States") -> invalid US ZIP (00000) rejected -> valid ZIP 10001 + receiver
+    t_ctry = client.post(
+        f"/api/booking-assistant/session/{sid}/message",
+        json={"message": "Untied States"},
+        headers=headers,
+    )
+    assert t_ctry.status_code == 200
+    assert t_ctry.json()["session"]["package_data"]["destination_country"] == "United States"
+
+    t_bad_zip = client.post(
+        f"/api/booking-assistant/session/{sid}/message",
+        json={
+            "message": "Receiver: Ethan Brooks, phone +14155550199, address 350 Fifth Avenu, city New Yorck, state New York, postal 00000"
+        },
+        headers=headers,
+    )
+    assert t_bad_zip.status_code == 200
+    assert t_bad_zip.json()["action_type"] == "validation_error"
+    assert any(r["field"] == "receiver.postal_code" for r in t_bad_zip.json()["rejected_fields"])
+    assert t_bad_zip.json()["session"]["receiver_data"].get("postal_code") != "00000"
+    assert "Avenue" in t_bad_zip.json()["session"]["receiver_data"]["address"]
+    assert t_bad_zip.json()["session"]["receiver_data"]["city"] == "New York"
+
+    t_good_zip = client.post(
+        f"/api/booking-assistant/session/{sid}/message",
+        json={"message": "10001"},
+        headers=headers,
+    )
+    assert t_good_zip.status_code == 200
+    assert t_good_zip.json()["session"]["missing_fields"][0] == "package.category"
+
+    # Step 3: Parcel details + switch courier + explicit booking confirmation
+    t_pkg = client.post(
+        f"/api/booking-assistant/session/{sid}/message",
+        json={
+            "message": "Send 3 kg apparel clths (35x25x15 cm, declared value 4000 INR) personal"
+        },
+        headers=headers,
+    )
+    assert t_pkg.status_code == 200, t_pkg.text
+    jp = t_pkg.json()
+    assert jp["action_type"] == "review"
+    opts = jp["session"]["quote_data"]["options"]
+    assert len(opts) >= 1
+    assert jp["session"]["state"] == "BOOKING_REVIEW"
+
+    # Switch courier if multiple available
+    if len(opts) >= 2:
+        rec = jp["session"]["quote_data"]["recommended_courier"]
+        alt = next((o for o in opts if o["courier_name"] != rec), opts[-1])
+        sw = client.post(
+            f"/api/booking-assistant/session/{sid}/message",
+            json={"message": f"Switch to {alt['courier_name']}"},
+            headers=headers,
+        )
+        assert sw.status_code == 200
+        assert alt["courier_name"].lower() in (sw.json()["session"]["quote_data"].get("selected_courier") or "").lower()
+        assert sw.json()["session"]["state"] in ("BOOKING_REVIEW", "COURIER_SELECTED"), sw.json()
+
+    # Confirm explicit booking via chat -> creates real Order + Shipment
+    conf = client.post(
+        f"/api/booking-assistant/session/{sid}/message",
+        json={"message": "Confirm booking"},
+        headers=headers,
+    )
+    assert conf.status_code == 200, conf.text
+    cdata = conf.json()
+    assert cdata["action_type"] == "payment_ready", (cdata["reply"], cdata["rejected_fields"], cdata["session"]["state"])
+    assert cdata["session"]["shipment_id"] is not None
+    assert cdata["session"]["booking_number"]
+    assert cdata["session"]["order"]["order_number"].startswith("ORD-")

@@ -103,7 +103,14 @@ def _send_followup_message(db: Session, *, tenant_id: int, quote: CRMQuotation, 
             f"{quote.destination_country} (₹{quote.final_total:,.2f}) is still available. Reply or visit "
             "our site to confirm your booking."
         )
-        result = dispatch_real_message(channel, identifier, subject="Your UniEx quotation is waiting", body=body)
+        result = dispatch_real_message(
+            channel,
+            identifier,
+            subject="Your UniEx quotation is waiting",
+            body=body,
+            tenant_id=tenant_id,
+            db=db,
+        )
         if result["ok"]:
             attempt.status = "sent"
             attempt.provider_message_id = result.get("provider_message_id")

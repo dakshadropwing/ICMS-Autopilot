@@ -1233,7 +1233,7 @@ def _mask_name(name: Optional[str]) -> Optional[str]:
     return " ".join(parts)
 
 
-def resolve_shipment(db: Session, query: str, tenant_id: Optional[int] = None) -> Optional[Shipment]:
+def resolve_shipment(db: Session, query: str, tenant_id: Optional[int] = None, allow_internal_id: bool = True) -> Optional[Shipment]:
     """Find a shipment by booking number, AWB, invoice number, or numeric id.
 
     Tracking previously worked only on `booking_number`, so a customer holding
@@ -1263,12 +1263,12 @@ def resolve_shipment(db: Session, query: str, tenant_id: Optional[int] = None) -
 
     # Bare digits are treated as an internal shipment id last, so a numeric
     # booking or AWB can never be shadowed by an id collision.
-    if needle.isdigit():
+    if allow_internal_id and needle.isdigit():
         return _apply_tenant(db.query(Shipment).filter(Shipment.id == int(needle))).first()
     return None
 
 
-def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None, current_user: Optional[Any] = None) -> PublicTrackingOut:
+def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None, current_user: Optional[Any] = None, include_release_gate: bool = True) -> PublicTrackingOut:
     """Public tracking view — deliberately excludes PII, pricing and payment ids."""
     shipment = resolve_shipment(db, query, tenant_id=tenant_id)
     if not shipment:
@@ -1352,7 +1352,7 @@ def get_public_tracking(db: Session, query: str, tenant_id: Optional[int] = None
         id=shipment.id,
         customer_id=shipment.customer_id,
         is_owner=is_owner,
-        release_gate=gate_out,
+        release_gate=gate_out if include_release_gate else None,
         ndr=ndr_out,
         is_delivered=bool(pod),
         delivered_at=pod.delivered_at if pod else None,

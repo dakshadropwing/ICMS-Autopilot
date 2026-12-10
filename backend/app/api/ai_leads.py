@@ -13,12 +13,17 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.deps import get_db, get_current_user_optional, resolve_tenant_from_request
+from app.core.tenant import require_public_tenant_feature
 from app.middleware import limiter
 from app.models.user import User
 from app.schemas.ai import LeadQualifyRequest, LeadQualifyResponse
 from app.services import ai_lead_service
 
-router = APIRouter(prefix="/ai/leads", tags=["ai-leads"])
+router = APIRouter(
+    prefix="/ai/leads",
+    tags=["ai-leads"],
+    dependencies=[Depends(require_public_tenant_feature("ai_customer_concierge"))],
+)
 
 
 @router.post("/qualify", response_model=LeadQualifyResponse)

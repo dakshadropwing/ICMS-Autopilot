@@ -100,9 +100,11 @@ def create_quote_endpoint(
     if not res["success"]:
         raise HTTPException(status_code=400, detail=res["error"])
 
-    # Trigger Automation 7: Quote Delivery
+    # Trigger Automation 7: Quote Delivery (only when AUTO-FLOW automation_workflows is enabled)
+    from app.core.tenant import has_tenant_feature
     quote_no = res["data"]["quote_number"]
-    automation_engine.run_quote_delivery(quote_number=quote_no, db=db)
+    if has_tenant_feature(db, tenant_id, "automation_workflows"):
+        automation_engine.run_quote_delivery(quote_number=quote_no, db=db)
 
     return res["data"]
 

@@ -61,14 +61,18 @@ class EmbeddingService:
 
     async def _get_gemini_embeddings(self, texts: List[str]) -> List[List[float]]:
         results = []
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key={self.gemini_key}"
+        url = "https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent"
+        headers = {
+            "x-goog-api-key": self.gemini_key or "",
+            "Content-Type": "application/json",
+        }
         async with httpx.AsyncClient(timeout=20.0) as client:
             for t in texts:
                 payload = {
                     "model": "models/text-embedding-004",
                     "content": {"parts": [{"text": t}]}
                 }
-                res = await client.post(url, json=payload)
+                res = await client.post(url, json=payload, headers=headers)
                 res.raise_for_status()
                 data = res.json()
                 results.append(data["embedding"]["values"])

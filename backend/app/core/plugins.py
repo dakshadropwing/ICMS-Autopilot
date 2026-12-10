@@ -1,7 +1,8 @@
 """
-ICMS Standard Modular Software Plugins Registry & Entitlement Engine (Zero-AI).
+ICMS AUTOPILOT Modular Plugins, AI Agents & Automation Registry.
 
-Pure deterministic software logic for 7 canonical enterprise logistics plugins:
+Pure deterministic logistics add-ons + governed AI agents + event automation workflows:
+Deterministic Software Add-ons (MOD-*):
 1. MOD-HUB: Advanced Hub Sortation & Bagging Engine
 2. MOD-CRM: Corporate B2B Credit Ledger & Consolidated Billing
 3. MOD-NOTIF: WhatsApp & SMS Gateway
@@ -9,6 +10,16 @@ Pure deterministic software logic for 7 canonical enterprise logistics plugins:
 5. MOD-PRINT: Direct Thermal 4x6 Printing Engine
 6. MOD-FIN: Branch COD Reconciliation & Cash Ledger
 7. MOD-API: Developer Webhooks & REST API Engine
+
+AI Agents & Automation Modules (AI-* / AUTO-FLOW):
+8. AI-CORE: ICMS AUTOPILOT AI Suite (Master Engine)
+9. AI-ADMIN: Admin AI Command Center & Work Sessions
+10. AI-CONCIERGE: Customer Website Concierge, AI Booking & Live Takeover Queue
+11. AI-OPS: Operations, Pickup, Hub & Vendor AI Copilot
+12. AI-FIN: Finance, Ledger Dunning & Payment AI Agent
+13. AI-GROWTH: CRM, Marketing, Coupons, CMS & Retention AI Suite
+14. AI-DOC-RAG: Document AI (OCR/KYC) & Tenant RAG Knowledge Base
+15. AUTO-FLOW: Event-Driven Automation Engine (16 Workflows & Scheduled Sweeps)
 """
 import json
 from typing import Dict, List, Optional, Any
@@ -31,6 +42,7 @@ class PluginDefinition(BaseModel):
     default_config: Dict[str, Any] = {}
     requires_setup: bool = False
     setup_route: Optional[str] = None
+    plugin_type: str = "software"  # software, ai, automation
 
 
 CANONICAL_PLUGINS: List[PluginDefinition] = [
@@ -198,13 +210,220 @@ CANONICAL_PLUGINS: List[PluginDefinition] = [
         requires_setup=True,
         setup_route="/settings?tab=api",
     ),
+    # ── AI Agents & Automation Modules (ICMS AUTOPILOT) ─────────────────────
+    PluginDefinition(
+        code="AI-CORE",
+        key="ai_agent",
+        name="ICMS AUTOPILOT AI Suite (Master Engine)",
+        description="Governs LLM orchestrators, multi-tenant cost budgets, circuit breakers, human-approval gates, and AI controls.",
+        category="ai",
+        price_monthly=4999.0,
+        icon="Sparkles",
+        plugin_type="ai",
+        features=[
+            "Master tenant switch for all AI copilots & agents",
+            "Per-tenant daily LLM token budget & circuit breaker guards",
+            "Mandatory human approval gates on financial & booking writes",
+            "Tenant-isolated telemetry & Prometheus AI metrics",
+            "Instant platform kill-switch & pilot allowlist compliance",
+        ],
+        default_config={
+            "daily_budget_inr": 500.0,
+            "circuit_breaker_enabled": True,
+            "require_financial_approval": True,
+        },
+        requires_setup=True,
+        setup_route="/ai-assistant",
+    ),
+    PluginDefinition(
+        code="AI-ADMIN",
+        key="ai_command_center",
+        name="Admin AI Command Center & Work Sessions",
+        description="Full-screen executive AI workspace with daily BI briefs, prioritized pending work queue, guided tasks & profit agent.",
+        category="ai",
+        price_monthly=0.0,
+        icon="Bot",
+        plugin_type="ai",
+        features=[
+            "Daily & comparative Business Intelligence reports",
+            "Cross-department prioritized pending work queue",
+            "Guided work sessions with single-use action confirmations",
+            "Proactive operational insights & anomaly alerts",
+            "Profit & routing decision copilot (read-only finance)",
+        ],
+        default_config={
+            "enable_daily_bi": True,
+            "enable_pending_work": True,
+            "enable_proactive_insights": True,
+            "enable_profit_agent": True,
+        },
+        requires_setup=False,
+        setup_route="/ai-assistant",
+    ),
+    PluginDefinition(
+        code="AI-CONCIERGE",
+        key="ai_customer_concierge",
+        name="Customer AI Concierge & Synchronized Booking",
+        description="Public website assistant, synchronized two-way booking AI, quotation & support triage, and staff live-takeover queue.",
+        category="ai",
+        price_monthly=0.0,
+        icon="Headphones",
+        plugin_type="ai",
+        features=[
+            "Public website assistant widget with rate & tracking tools",
+            "Real-time synchronized AI <-> /book shipment form state",
+            "Sticky multi-turn lead, quote, support & payment concierge",
+            "Human staff claim, transfer, reply & stale-reclaim console",
+            "Strict signed-in scoping on booking & payment flows",
+        ],
+        default_config={
+            "enable_booking_sync": True,
+            "enable_human_takeover": True,
+            "stale_reclaim_minutes": 30,
+        },
+        requires_setup=False,
+        setup_route="/ai-assistant-console",
+    ),
+    PluginDefinition(
+        code="AI-OPS",
+        key="ai_ops_copilot",
+        name="Operations, Pickup, Hub & Vendor AI Copilot",
+        description="Staff operations orchestrator covering dynamic pricing, pickup routing, hub status, vendor SLA audits, QA & KYC triage.",
+        category="ai",
+        price_monthly=0.0,
+        icon="Cpu",
+        plugin_type="ai",
+        features=[
+            "Ops Concierge unified router for operations & hub teams",
+            "Pickup failure analysis & assignment recommendations",
+            "Courier vendor SLA compliance & tariff reconciliation copilot",
+            "QA exception triage & stuck-shipment anomaly detection",
+            "Role-gated AI tool registry with confirmation previews",
+        ],
+        default_config={
+            "enable_pricing": True,
+            "enable_pickup": True,
+            "enable_hub": True,
+            "enable_vendor": True,
+            "enable_qa_exception": True,
+            "enable_kyc_review": True,
+        },
+        requires_setup=False,
+        setup_route="/ai-assistant",
+    ),
+    PluginDefinition(
+        code="AI-FIN",
+        key="ai_finance_copilot",
+        name="Finance, Ledger Dunning & Payment AI Agent",
+        description="Finance-scoped copilot for invoice status, payment link previews, accounts aging audits & COD cash verification.",
+        category="ai",
+        price_monthly=0.0,
+        icon="Wallet",
+        plugin_type="ai",
+        features=[
+            "Accounts ledger aging & overdue dunning drafts",
+            "Customer invoice & payment status verification",
+            "COD cash handover summary copilot",
+            "Finance-only RBAC isolation (hidden from non-finance roles)",
+            "Approval-gated payment link & financial actions",
+        ],
+        default_config={
+            "enable_payment_agent": True,
+            "enable_accounts_audit": True,
+            "enable_cash_copilot": True,
+            "require_approval": True,
+        },
+        requires_setup=False,
+        setup_route="/finance",
+    ),
+    PluginDefinition(
+        code="AI-GROWTH",
+        key="ai_growth_crm",
+        name="CRM, Marketing, Coupons & Retention AI Suite",
+        description="Automated lead qualification, churn prediction scans, quotation follow-up sweeps, campaign batching & promo CMS drafts.",
+        category="ai",
+        price_monthly=0.0,
+        icon="Megaphone",
+        plugin_type="ai",
+        features=[
+            "AI lead scoring & CRM pipeline follow-up copilot",
+            "Scheduled daily customer churn & retention assessment",
+            "Automated pending quotation follow-up scan",
+            "Approved marketing campaign batch dispatcher",
+            "AI promo coupon & landing page CMS copy assistant",
+        ],
+        default_config={
+            "enable_lead_scoring": True,
+            "enable_campaign_cron": True,
+            "enable_retention_scan": True,
+            "enable_quote_followup_cron": True,
+        },
+        requires_setup=False,
+        setup_route="/crm",
+    ),
+    PluginDefinition(
+        code="AI-DOC-RAG",
+        key="ai_document_rag",
+        name="Document AI (OCR/KYC) & Tenant RAG KB",
+        description="Automated OCR classification & field extraction for invoices/Aadhaar/Passport/GSTIN plus tenant-scoped vector knowledge search.",
+        category="ai",
+        price_monthly=0.0,
+        icon="FileScan",
+        plugin_type="ai",
+        features=[
+            "Multi-format PDF & image OCR text extraction",
+            "Commercial invoice & KYC document classification",
+            "Confidence threshold gating with needs-review guardrails",
+            "Tenant-isolated RAG vector store ingestion & retrieval",
+            "Gated document & policy Q&A grounding",
+        ],
+        default_config={
+            "ocr_confidence_threshold": 0.75,
+            "include_shared_kb": True,
+            "auto_flag_needs_review": True,
+        },
+        requires_setup=True,
+        setup_route="/kyc",
+    ),
+    PluginDefinition(
+        code="AUTO-FLOW",
+        key="automation_workflows",
+        name="Event Automation Engine (16 Workflows)",
+        description="Idempotent event & sweep engine covering lead follow-up, quote delivery, NDR recovery, payment reminders, POD & dunning.",
+        category="automation",
+        price_monthly=1999.0,
+        icon="Workflow",
+        plugin_type="automation",
+        features=[
+            "16 pre-configured logistics workflows (WF-01 to WF-16)",
+            "Idempotency locks & retry policies across domain events",
+            "Quote-to-booking & automated quote delivery triggers",
+            "Payment reminder & export compliance scheduled sweeps",
+            "Honest WhatsApp/Email/Voice dispatch respecting MOD-NOTIF",
+        ],
+        default_config={
+            "enabled_workflows": ["all"],
+            "disabled_workflows": [],
+            "max_retries": 3,
+            "payment_reminder_hours": 2,
+        },
+        requires_setup=False,
+        setup_route="/ai-assistant",
+    ),
 ]
 
 PLUGINS_BY_KEY: Dict[str, PluginDefinition] = {p.key: p for p in CANONICAL_PLUGINS}
 
 
 def get_plugin_status_for_tenant(tenant: Tenant, db: Session) -> List[Dict[str, Any]]:
-    """Resolve live enablement, pricing, and configuration for all 7 plugins for a given tenant."""
+    """Resolve live enablement, pricing, and configuration for all plugins for a given tenant."""
+    from app.core.feature_flags import (
+        PARENTS,
+        is_ai_feature,
+        is_global_ai_enabled,
+        is_tenant_allowed_for_pilot,
+    )
+
     # 1. Inspect base plan features
     plan_features = {}
     if tenant.plan and tenant.plan.features:
@@ -234,26 +453,53 @@ def get_plugin_status_for_tenant(tenant: Tenant, db: Session) -> List[Dict[str, 
         for tf in db.query(TenantFeature).filter(TenantFeature.tenant_id == tenant.id).all()
     }
 
+    global_ai_ok = is_global_ai_enabled()
+    pilot_ai_ok = is_tenant_allowed_for_pilot(tenant.id)
+
+    def _raw_enabled(feature_key: str) -> bool:
+        tf_row = tenant_features.get(feature_key)
+        if tf_row is not None:
+            return bool(tf_row.is_enabled)
+        if feature_key in plan_features:
+            return bool(plan_features.get(feature_key, False))
+        # Child AI modules inherit enabled state from parent `ai_agent` unless overridden
+        if PARENTS.get(feature_key) == "ai_agent":
+            return True
+        return False
+
     result = []
     for plugin in CANONICAL_PLUGINS:
         included_in_plan = bool(plan_features.get(plugin.key, False))
         tf = tenant_features.get(plugin.key)
+        parent_key = PARENTS.get(plugin.key)
 
-        is_enabled = False
         config = dict(plugin.default_config)
+        if tf is not None and tf.config:
+            try:
+                parsed_cfg = json.loads(tf.config) if isinstance(tf.config, str) else tf.config
+                if isinstance(parsed_cfg, dict):
+                    config.update(parsed_cfg)
+            except Exception:
+                pass
 
-        if tf is not None:
-            is_enabled = bool(tf.is_enabled)
-            if tf.config:
-                try:
-                    parsed_cfg = json.loads(tf.config) if isinstance(tf.config, str) else tf.config
-                    if isinstance(parsed_cfg, dict):
-                        config.update(parsed_cfg)
-                except Exception:
-                    pass
-        else:
-            # Fall back to plan entitlement or default
-            is_enabled = included_in_plan
+        blocked_reason: Optional[str] = None
+        is_enabled = _raw_enabled(plugin.key)
+
+        if is_ai_feature(plugin.key):
+            if not global_ai_ok:
+                is_enabled = False
+                blocked_reason = "AI_DISABLED_GLOBAL"
+            elif not pilot_ai_ok:
+                is_enabled = False
+                blocked_reason = "AI_PILOT_RESTRICTED"
+
+        if parent_key:
+            parent_enabled = _raw_enabled(parent_key)
+            if is_ai_feature(parent_key) and (not global_ai_ok or not pilot_ai_ok):
+                parent_enabled = False
+            if not parent_enabled:
+                is_enabled = False
+                blocked_reason = blocked_reason or f"PARENT_DISABLED:{parent_key}"
 
         result.append({
             "code": plugin.code,
@@ -272,6 +518,9 @@ def get_plugin_status_for_tenant(tenant: Tenant, db: Session) -> List[Dict[str, 
             "is_addon": not included_in_plan,
             "requires_setup": plugin.requires_setup,
             "setup_route": plugin.setup_route,
+            "plugin_type": plugin.plugin_type,
+            "parent_key": parent_key,
+            "blocked_reason": blocked_reason,
         })
 
     return result

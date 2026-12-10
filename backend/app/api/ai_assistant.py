@@ -12,12 +12,17 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.deps import get_db, get_current_user_optional, resolve_tenant_from_request
+from app.core.tenant import require_public_tenant_feature
 from app.middleware import limiter
 from app.models.user import User
 from app.schemas.ai import AIAssistantChatRequest, AIAssistantChatResponse
 from app.services import ai_assistant_service
 
-router = APIRouter(prefix="/ai/assistant", tags=["ai-assistant"])
+router = APIRouter(
+    prefix="/ai/assistant",
+    tags=["ai-assistant"],
+    dependencies=[Depends(require_public_tenant_feature("ai_customer_concierge"))],
+)
 
 
 @router.post("/chat", response_model=AIAssistantChatResponse)

@@ -49,3 +49,51 @@ groups:
         annotations:
           summary: "🚨 P0 CRITICAL: Crashloop Detected on {{ $labels.name }}"
           description: "Container {{ $labels.name }} has restarted more than 2 times in the last 10 minutes."
+
+      # 5. Stopped Celery Beat Scheduler
+      - alert: CelerySchedulerStopped
+        expr: icms_celery_scheduler_up == 0 or (time() - icms_celery_beat_last_heartbeat_timestamp) > 180
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Celery Beat scheduler heartbeat missing"
+          description: "Celery Beat scheduler has not emitted a heartbeat in over 180 seconds."
+
+      # 6. LLM Daily Spend Thresholds (80% warning, 100% / circuit open critical)
+      - alert: LLMSpendWarning80Pct
+        expr: icms_ai_budget_utilization_percent >= 80 and icms_ai_budget_utilization_percent < 100
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "LLM daily spend reached >= 80% of budget"
+          description: "Daily AI budget utilization is at {{ $value }}% (spend: {{ $labels.instance }})."
+
+      - alert: LLMSpendLimitReached
+        expr: icms_ai_budget_utilization_percent >= 100 or icms_ai_circuit_breaker_open == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "LLM daily budget exhausted / circuit breaker open"
+          description: "Daily AI spend reached 100% or circuit breaker tripped; deterministic fallback active."
+
+      # 7. Celery Broker Queue Depth Spike
+      - alert: CeleryQueueDepthHigh
+        expr: icms_celery_queue_depth_total > 100
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Celery queue depth elevated (> 100 queued tasks)"
+          description: "Total queued background tasks is {{ $value }} across broker queues."
+
+      - alert: CeleryQueueDepthCritical
+        expr: icms_celery_queue_depth_total > 500
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Celery queue depth critical (> 500 queued tasks)"
+          description: "Total queued background tasks is {{ $value }}; check worker liveness immediately."

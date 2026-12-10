@@ -143,7 +143,7 @@ def create_shipment_quotation(tenant_id: int, fields: Dict[str, Any]) -> Dict[st
                 height=quote.height,
                 category=quote.category,
             )
-            pricing_res = calculate_pricing(p_req, db)
+            pricing_res = calculate_pricing(p_req, db, tenant_id=tenant_id)
             matched = _select_matching_option(pricing_res, quote.courier_name)
             if matched is not None:
                 requires_review = bool(getattr(matched, "requires_ceo_approval", False))
@@ -319,27 +319,59 @@ def apply_quotation_discount(
     approver_name: Optional[str],
     db: Session,
     tenant_id: Optional[int] = None,
+    actor_user_id: Optional[int] = None,
 ) -> Dict[str, Any]:
+    from app.ai.governance.approvals import ApprovalManager
+    from app.services import audit_service
+
     quote = _find_quotation(quote_number_or_id, db, tenant_id)
     if not quote:
         return {"success": False, "error": f"Quotation '{quote_number_or_id}' not found."}
     if quote.status not in ("draft", "requested", "sent"):
         return {"success": False, "error": f"Cannot discount a quotation in '{quote.status}' status."}
-    if discount_percent > DISCOUNT_APPROVAL_THRESHOLD_PCT and not approval_code:
-        return {
-            "success": False,
-            "error": (
-                f"A discount above {DISCOUNT_APPROVAL_THRESHOLD_PCT:.0f}% requires an approval_code "
-                f"from a manager — none was provided."
-            ),
-        }
+
+    approved_req = None
+    if discount_percent > DISCOUNT_APPROVAL_THRESHOLD_PCT:
+        if not approval_code:
+            return {
+                "success": False,
+                "error": (
+                    f"A discount above {DISCOUNT_APPROVAL_THRESHOLD_PCT:.0f}% requires an approved "
+                    f"governance approval_code from finance/admin — none was provided."
+                ),
+            }
+        try:
+            approved_req = ApprovalManager.consume_approved_request(
+                approval_code.strip(),
+                expected_action_type="price_override",
+                tenant_id=tenant_id if tenant_id is not None else quote.tenant_id,
+                actor_user_id=actor_user_id,
+            )
+        except (KeyError, PermissionError, ValueError) as exc:
+            return {"success": False, "error": f"Invalid or unauthorized discount approval_code: {exc}"}
 
     pre_discount_total = quote.final_total + (quote.discount_amount or 0.0)
     new_discount = round(pre_discount_total * (discount_percent / 100.0), 2)
     quote.discount_amount = new_discount
     quote.final_total = round(pre_discount_total - new_discount, 2)
     if approval_code:
-        quote.notes = f"{quote.notes or ''}\nDiscount approved by {approver_name or 'manager'} (code {approval_code}).".strip()
+        resolved_by = (approved_req.resolved_by if approved_req and approved_req.resolved_by else None) or approver_name or "manager"
+        quote.notes = f"{quote.notes or ''}\nDiscount approved by {resolved_by} (code {approval_code}).".strip()
+    audit_service.record(
+        db,
+        action="quotation.discount_applied",
+        entity_type="quotation",
+        entity_id=str(quote.id),
+        new_value={
+            "quote_number": quote.quote_number,
+            "discount_percent": discount_percent,
+            "discount_amount": new_discount,
+            "approval_code": approval_code,
+            "approved_by": approved_req.resolved_by if approved_req else None,
+        },
+        reason=f"Quotation discount {discount_percent}%",
+        tenant_id=tenant_id if tenant_id is not None else quote.tenant_id,
+    )
     db.commit()
     db.refresh(quote)
     return {"success": True, "data": _quotation_to_dict(quote)}

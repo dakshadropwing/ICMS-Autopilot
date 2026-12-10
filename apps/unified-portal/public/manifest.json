@@ -1,6 +1,6 @@
 {
-  "name": "UniEx Express",
-  "short_name": "UniEx",
+  "name": "ICMS-AUTOPILOT",
+  "short_name": "ICMS-AUTOPILOT",
   "description": "International shipping, made simple.",
   "start_url": "/dashboard",
   "display": "standalone",

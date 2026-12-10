@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.deps import get_db, get_current_user_optional, resolve_tenant_from_request
+from app.core.tenant import require_public_tenant_feature
 from app.middleware import limiter
 from app.models.user import User
 from app.schemas.ai import (
@@ -25,7 +26,11 @@ from app.schemas.ai import (
 )
 from app.services import ai_concierge_service
 
-router = APIRouter(prefix="/ai/concierge", tags=["ai-concierge"])
+router = APIRouter(
+    prefix="/ai/concierge",
+    tags=["ai-concierge"],
+    dependencies=[Depends(require_public_tenant_feature("ai_customer_concierge"))],
+)
 
 
 @router.post("/message", response_model=ConciergeMessageResponse)

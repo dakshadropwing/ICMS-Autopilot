@@ -18,7 +18,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.core import auth_cookies, request_context
+from app.core import auth_cookies, metrics, request_context
 from app.core.file_access import is_sensitive_path, redact_sensitive_path
 
 # Use a dedicated logger so operators can route audit lines separately
@@ -88,9 +88,11 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
         except Exception:
             # An unhandled exception used to skip the request log entirely (the 500 is built by the error handler,
             # outside this middleware), which hid exactly the failures that matter. Log it as a 500, then re-raise.
+            metrics.record_http_request(500)
             self._log(request, request_id, 500, start, tenant_ctx)
             raise
 
+        metrics.record_http_request(response.status_code)
         self._log(request, request_id, response.status_code, start, tenant_ctx)
 
         # Stamp every response with a traceable request ID

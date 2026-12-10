@@ -9,6 +9,7 @@ from typing import Dict, Any, List, Optional
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core import redis_state
 from app.schemas.ai import ActionDefinition
 
 logger = logging.getLogger("icms.ai.automation.scheduler")
@@ -23,7 +24,9 @@ class ScheduledJob(BaseModel):
 
 
 class AutomationScheduler:
-    """Manages in-memory / worker schedule queues."""
+    """Manages Redis-shared / worker schedule queues."""
+
+    _REDIS_JOBS_HASH = "ai:automation:jobs"
 
     def __init__(self):
         self._jobs: Dict[str, ScheduledJob] = {}
@@ -46,24 +49,39 @@ class AutomationScheduler:
             execute_at=exec_time,
         )
         self._jobs[job_id] = job
+        redis_state.hset_json(self._REDIS_JOBS_HASH, job_id, job.model_dump(mode="json"))
         return job
 
     def get_pending_jobs(self) -> List[ScheduledJob]:
         """Returns jobs whose execute_at has passed and are still pending."""
         now = datetime.datetime.now(datetime.timezone.utc)
+        raw_all = redis_state.hgetall_json(self._REDIS_JOBS_HASH)
+        jobs = (
+            [ScheduledJob(**v) for v in raw_all.values() if isinstance(v, dict)]
+            if raw_all else list(self._jobs.values())
+        )
         ready = []
-        for job in self._jobs.values():
+        for job in jobs:
+            self._jobs[job.job_id] = job
             if job.status == "pending" and job.execute_at <= now:
                 ready.append(job)
         return ready
 
     def mark_job_completed(self, job_id: str) -> None:
-        if job_id in self._jobs:
-            self._jobs[job_id].status = "executed"
+        raw = redis_state.hget_json(self._REDIS_JOBS_HASH, job_id)
+        job = ScheduledJob(**raw) if isinstance(raw, dict) else self._jobs.get(job_id)
+        if job is not None:
+            job.status = "executed"
+            self._jobs[job_id] = job
+            redis_state.hset_json(self._REDIS_JOBS_HASH, job_id, job.model_dump(mode="json"))
 
     def cancel_job(self, job_id: str) -> None:
-        if job_id in self._jobs:
-            self._jobs[job_id].status = "cancelled"
+        raw = redis_state.hget_json(self._REDIS_JOBS_HASH, job_id)
+        job = ScheduledJob(**raw) if isinstance(raw, dict) else self._jobs.get(job_id)
+        if job is not None:
+            job.status = "cancelled"
+            self._jobs[job_id] = job
+            redis_state.hset_json(self._REDIS_JOBS_HASH, job_id, job.model_dump(mode="json"))
 
     def run_payment_reminder_sweep(self, hours_unpaid: int, db: Session, tenant_id: Optional[int] = None) -> Dict[str, Any]:
         """Finds real shipments still `payment_status == "pending"` after
@@ -73,6 +91,18 @@ class AutomationScheduler:
         which were skipped (no phone on file), never a fabricated "done"."""
         from app.models.shipment import Shipment
         from app.ai.tools.communication_tools import send_whatsapp_message
+
+        if tenant_id is not None:
+            from app.core.tenant import has_tenant_feature
+            if not has_tenant_feature(db, tenant_id, "automation_workflows"):
+                return {
+                    "status": "skipped",
+                    "reason": "feature_disabled:automation_workflows",
+                    "hours_unpaid": hours_unpaid,
+                    "checked": 0,
+                    "notified": [],
+                    "skipped": [],
+                }
 
         cutoff = datetime.datetime.utcnow() - datetime.timedelta(hours=hours_unpaid)
         q = (
@@ -99,6 +129,7 @@ class AutomationScheduler:
                 ),
                 is_promotional=False,
                 db=db,
+                tenant_id=tenant_id if tenant_id is not None else getattr(shipment, "tenant_id", None),
             )
             (notified if result.success else skipped).append(shipment.booking_number)
 
@@ -118,6 +149,17 @@ class AutomationScheduler:
         from app.models.shipment import Shipment
         from app.models.kyc import KYCDocument
         from app.models.cash import Exception_
+
+        if tenant_id is not None:
+            from app.core.tenant import has_tenant_feature
+            if not has_tenant_feature(db, tenant_id, "automation_workflows"):
+                return {
+                    "status": "skipped",
+                    "reason": "feature_disabled:automation_workflows",
+                    "checked": 0,
+                    "flagged": [],
+                    "compliant": [],
+                }
 
         q = (
             db.query(Shipment)

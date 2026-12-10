@@ -111,7 +111,13 @@ async def handle_operations_request(
         )
 
     state = operations_agent.get_session_state(session_id)
-    conversation.agent_state = {"last_reference": state["last_reference"]}
+    conversation.agent_state = {
+        "last_reference": state["last_reference"],
+        "pending_confirmation": state.get("pending_confirmation", False),
+        "pending_intent": state.get("pending_intent"),
+        "pending_payload": state.get("pending_payload"),
+        "pending_confirmation_record": state.get("pending_confirmation_record"),
+    }
 
     if result["status"] == "action_taken":
         audit_service.record(

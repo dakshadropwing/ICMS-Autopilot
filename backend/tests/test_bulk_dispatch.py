@@ -38,7 +38,7 @@ def _stub_carrier(monkeypatch, success=True):
     from app.api import carriers as carriers_api
     from app.carriers.base import CarrierShipmentResponse
 
-    def fake(carrier_code, request, fallback_to_shiprocket=True):
+    def fake(carrier_code, request, fallback_to_shiprocket=True, **kwargs):
         assert fallback_to_shiprocket is False
         if not success:
             return CarrierShipmentResponse(success=False, error_message="Carrier says no")
@@ -48,9 +48,11 @@ def _stub_carrier(monkeypatch, success=True):
 
 
 def _setup(client, make_user, db, email):
+    from app.models.kyc import KYCDocument
     cust = make_user(role="customer", email=f"{email}_c@tenant1.com")
     admin = make_user(role="admin", email=f"{email}_a@tenant1.com")
     db.query(User).filter(User.id.in_([cust["user_id"], admin["user_id"]])).update({"tenant_id": 1}, synchronize_session=False)
+    db.add(KYCDocument(user_id=cust["user_id"], doc_type="pan", status="approved", is_superseded=False, file_url="/p.jpg", file_name="p.jpg"))
     db.commit()
     return cust, admin
 
@@ -60,8 +62,8 @@ def test_bulk_dispatch_succeeds_for_paid_and_collected_cod(client, make_user, db
     cust, admin = _setup(client, make_user, db, "bd_ok")
     paid = _shipment(client, cust["headers"])
     cod = _shipment(client, cust["headers"])
-    db.query(Shipment).filter(Shipment.id == paid).update({"payment_status": "paid", "status": "received_hub"})
-    db.query(Shipment).filter(Shipment.id == cod).update({"payment_mode": "cash_on_pickup", "payment_status": "cash_collected", "status": "picked_up"})
+    db.query(Shipment).filter(Shipment.id == paid).update({"payment_status": "paid", "status": "received_hub", "carrier_code": "DHL", "courier_name": "DHL", "carrier_assignment_status": "admin_assigned"})
+    db.query(Shipment).filter(Shipment.id == cod).update({"payment_mode": "cash_on_pickup", "payment_status": "cash_collected", "status": "picked_up", "carrier_code": "DHL", "courier_name": "DHL", "carrier_assignment_status": "admin_assigned"})
     db.commit()
 
     r = client.post("/api/carriers/shipments/bulk/create", json={"shipment_ids": [paid, cod], "carrier_code": "DHL"}, headers=admin["headers"])
@@ -94,7 +96,7 @@ def test_bulk_dispatch_surfaces_carrier_rejection(client, make_user, db, monkeyp
     _stub_carrier(monkeypatch, success=False)
     cust, admin = _setup(client, make_user, db, "bd_rej")
     sid = _shipment(client, cust["headers"])
-    db.query(Shipment).filter(Shipment.id == sid).update({"payment_status": "paid", "status": "received_hub"})
+    db.query(Shipment).filter(Shipment.id == sid).update({"payment_status": "paid", "status": "received_hub", "carrier_code": "DHL", "courier_name": "DHL", "carrier_assignment_status": "admin_assigned"})
     db.commit()
     r = client.post("/api/carriers/shipments/bulk/create", json={"shipment_ids": [sid], "carrier_code": "dhl"}, headers=admin["headers"])
     assert r.status_code == 200

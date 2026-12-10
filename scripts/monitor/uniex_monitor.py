@@ -41,8 +41,10 @@ class Monitor:
     def __init__(self, cfg: dict, *, state: dict, docker, probe: Callable = lib.http_probe, now: Callable = time.time,
                  disk_usage: Callable = shutil.disk_usage, read_text: Optional[Callable] = None,
                  webhook_url: Optional[str] = None, log_path: Optional[str] = None, silence_path: Optional[str] = None,
-                 poster: Callable = lib.post_json, allow_insecure: bool = False):
+                 poster: Callable = lib.post_json, allow_insecure: bool = False,
+                 metrics_probe: Callable = lib.text_probe):
         self.cfg, self.docker, self.probe, self.now = cfg, docker, probe, now
+        self.metrics_probe = metrics_probe
         self.disk_usage = disk_usage
         self.read_text = read_text or self._read_text
         self.engine = lib.AlertEngine(state.setdefault("checks", {}))
@@ -172,11 +174,71 @@ class Monitor:
             self._decide(backup["id"], ok, service="backups", severity=backup["severity"], owner=backup["owner"],
                          summary_fail=why, summary_ok="backups are current again", fail_after=1)
 
+    def check_metrics_alerts(self) -> None:
+        mcfg = self.cfg.get("metrics_alerts")
+        if not mcfg:
+            return
+        url = mcfg.get("local_url")
+        if not url:
+            return
+        status, body, error = self.metrics_probe(url, self.timeout)
+        if error or status != 200 or not body:
+            return  # avoid false alerts in container setups where /api/metrics is not reachable directly
+        parsed = lib.parse_prometheus_metrics(body)
+        if "icms_celery_scheduler_up" in parsed:
+            max_age = float(mcfg.get("scheduler_max_age_seconds", 180))
+            age = parsed.get("icms_celery_scheduler_heartbeat_age_seconds", 999999.0)
+            sched_ok = (parsed.get("icms_celery_scheduler_up", 0.0) >= 1.0) and (age <= max_age)
+            self._decide(
+                "celery-scheduler-stopped",
+                sched_ok,
+                service="celery-beat",
+                severity="SEV1",
+                owner="platform",
+                summary_fail=f"Celery Beat scheduler stopped or stale (heartbeat age {age:.0f}s > {max_age:.0f}s)",
+                summary_ok="Celery Beat scheduler heartbeat resumed",
+                fail_after=1,
+            )
+        if "icms_ai_budget_utilization_percent" in parsed:
+            util = parsed.get("icms_ai_budget_utilization_percent", 0.0)
+            cb_open = parsed.get("icms_ai_circuit_breaker_open", 0.0) >= 1.0
+            warn_pct = float(mcfg.get("llm_spend_warn_pct", 80))
+            crit_pct = float(mcfg.get("llm_spend_crit_pct", 100))
+            spend_ok = (util < warn_pct) and not cb_open
+            sev = "SEV1" if (util >= crit_pct or cb_open) else "SEV2"
+            self._decide(
+                "llm-spend-threshold",
+                spend_ok,
+                service="backend",
+                severity=sev,
+                owner="platform",
+                summary_fail=f"LLM daily spend alert: {util:.1f}% of budget used (circuit_open={cb_open})",
+                summary_ok="LLM daily spend back below warning threshold",
+                fail_after=1,
+            )
+        if "icms_celery_queue_depth_total" in parsed:
+            depth = parsed.get("icms_celery_queue_depth_total", 0.0)
+            warn_d = float(mcfg.get("queue_depth_warn", 100))
+            crit_d = float(mcfg.get("queue_depth_crit", 500))
+            depth_ok = depth <= warn_d
+            sev = "SEV1" if depth > crit_d else "SEV2"
+            self._decide(
+                "queue-depth-high",
+                depth_ok,
+                service="celery-worker",
+                severity=sev,
+                owner="platform",
+                summary_fail=f"Celery queue depth high: {int(depth)} queued tasks (threshold {int(warn_d)})",
+                summary_ok="Celery queue depth returned to normal",
+                fail_after=1,
+            )
+
     def run(self) -> dict:
         self.check_containers()   # first: it learns each service's release for the notifications below
         self.check_http()
         self.check_error_rate()
         self.check_host()
+        self.check_metrics_alerts()
         failing = sorted(k for k, v in self.engine.state.items() if v.get("firing"))
         return {"firing": failing, "notifications": self.sent}
 

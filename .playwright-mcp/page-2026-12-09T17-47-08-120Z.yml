@@ -1,0 +1,40 @@
+- generic [active] [ref=f3e1]:
+  - banner [ref=f3e2]:
+    - generic [ref=f3e6]:
+      - generic [ref=f3e10]: Daily Flights Ex-Chennai & Bengaluru ·
+      - text: 100% Doorstep Pickup & Customs Support
+    - navigation [ref=f3e11]:
+      - generic [ref=f3e13]:
+        - link "ICMS-AUTOPILOT Home" [ref=f3e14] [cursor=pointer]:
+          - /url: /
+          - generic "ICMS-AUTOPILOT — International Express & Cargo" [ref=f3e15]:
+            - generic [ref=f3e22]:
+              - generic [ref=f3e23]:
+                - generic [ref=f3e24]: ICMS
+                - generic [ref=f3e25]: AUTOPILOT
+              - generic [ref=f3e26]: International Express
+        - generic [ref=f3e27]:
+          - link "Home" [ref=f3e28] [cursor=pointer]:
+            - /url: /
+          - link "About" [ref=f3e29] [cursor=pointer]:
+            - /url: /about/
+          - link "Services" [ref=f3e30] [cursor=pointer]:
+            - /url: /services/
+          - link "Track Shipment" [ref=f3e31] [cursor=pointer]:
+            - /url: /track/
+          - link "Blog" [ref=f3e36] [cursor=pointer]:
+            - /url: /blog/
+          - link "FAQ" [ref=f3e37] [cursor=pointer]:
+            - /url: /faq/
+          - link "Contact" [ref=f3e38] [cursor=pointer]:
+            - /url: /contact/
+        - generic [ref=f3e39]:
+          - link "Book Now" [ref=f3e40] [cursor=pointer]:
+            - /url: /book/
+          - generic [ref=f3e48]:
+            - link "Login" [ref=f3e49] [cursor=pointer]:
+              - /url: /login/
+            - link "Register" [ref=f3e50] [cursor=pointer]:
+              - /url: /register/
+  - paragraph [ref=f3e56]: Loading booking portal…
+  - button "Open Next.js Dev Tools" [ref=f3e62] [cursor=pointer]

@@ -50,5 +50,13 @@
     "settle_seconds": 20,
     "unhealthy_grace_seconds": 30,
     "services": ["container-backend", "container-superadmin-backend", "container-portal", "container-admin", "container-super-admin"]
+  },
+  "metrics_alerts": {
+    "local_url": "http://127.0.0.1:8000/api/metrics",
+    "scheduler_max_age_seconds": 180,
+    "llm_spend_warn_pct": 80,
+    "llm_spend_crit_pct": 100,
+    "queue_depth_warn": 100,
+    "queue_depth_crit": 500
   }
 }

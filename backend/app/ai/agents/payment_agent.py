@@ -39,6 +39,7 @@ from app.ai.llm_client import llm_client
 from app.ai.prompts import PAYMENT_EXTRACTION_PROMPT
 from app.ai.tools.registry import tool_registry
 from app.ai.governance.guardrails import guardrail_engine
+from app.core.redis_state import SharedSessionStore, sync_agent_session
 from app.schemas.ai import PaymentExtraction
 
 logger = logging.getLogger("icms.ai.agents.payment_agent")
@@ -89,12 +90,10 @@ def _parse_extraction(raw_text: str) -> Optional[PaymentExtraction]:
 
 class PaymentAgent:
     def __init__(self):
-        self._sessions: Dict[str, PaymentSession] = {}
+        self._sessions = SharedSessionStore("payment_agent", PaymentSession)
 
     def get_or_create_session(self, session_id: str) -> PaymentSession:
-        if session_id not in self._sessions:
-            self._sessions[session_id] = PaymentSession(session_id)
-        return self._sessions[session_id]
+        return self._sessions.get_or_create(session_id)
 
     def hydrate_session(self, session_id: str, history: List[Dict[str, str]], state: Dict[str, Any]) -> PaymentSession:
         session = PaymentSession(session_id)
@@ -103,7 +102,7 @@ class PaymentAgent:
         session.pending_confirmation = bool(state.get("pending_confirmation"))
         session.confirmed_snapshot = state.get("confirmed_snapshot")
         session.order_result = state.get("order_result")
-        self._sessions[session_id] = session
+        self._sessions.save(session_id, session)
         return session
 
     def get_session_history(self, session_id: str) -> List[Dict[str, str]]:
@@ -121,6 +120,7 @@ class PaymentAgent:
             "order_result": dict(session.order_result) if session.order_result else None,
         }
 
+    @sync_agent_session
     async def handle_message(
         self, message: str, session_id: str, tenant_id: int, user_id: int, role: str,
     ) -> Dict[str, Any]:

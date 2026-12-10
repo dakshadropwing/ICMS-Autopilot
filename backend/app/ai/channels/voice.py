@@ -13,12 +13,14 @@ from typing import Optional, Dict, Any, List, Tuple
 from pydantic import BaseModel, Field
 
 from app.core.config import settings
+from app.core import redis_state
 
 logger = logging.getLogger("icms.ai.channels.voice")
 
 
 class VoiceCallSession(BaseModel):
     call_sid: str
+    tenant_id: Optional[int] = None
     recipient_phone: str
     direction: str = "outbound"  # "inbound" | "outbound"
     intent: str
@@ -41,21 +43,43 @@ class VoiceEngine:
         self.deepgram_key = getattr(settings, "DEEPGRAM_API_KEY", "")
         self.elevenlabs_key = getattr(settings, "ELEVENLABS_API_KEY", "")
 
+    @staticmethod
+    def _session_key(call_sid: str, tenant_id: Optional[int] = None) -> str:
+        t_part = str(int(tenant_id)) if tenant_id is not None else "global"
+        return f"ai:voice:session:{t_part}:{call_sid}"
+
+    def _save_session(self, session: VoiceCallSession) -> None:
+        redis_state.set_json(
+            self._session_key(session.call_sid, session.tenant_id),
+            session.model_dump(mode="json"),
+            ttl_seconds=3600,
+        )
+
+    def get_session(self, call_sid: str, tenant_id: Optional[int] = None) -> Optional[VoiceCallSession]:
+        raw = redis_state.get_json(self._session_key(call_sid, tenant_id))
+        if isinstance(raw, dict):
+            return VoiceCallSession(**raw)
+        return None
+
     def create_session(
         self,
         recipient_phone: str,
         intent: str,
         direction: str = "outbound",
         call_sid: Optional[str] = None,
+        tenant_id: Optional[int] = None,
     ) -> VoiceCallSession:
-        """Initialize a new voice call session tracking context."""
+        """Initialize a new voice call session and persist to Redis."""
         sid = call_sid or f"CA_{uuid.uuid4().hex[:16]}"
-        return VoiceCallSession(
+        session = VoiceCallSession(
             call_sid=sid,
+            tenant_id=tenant_id,
             recipient_phone=recipient_phone,
             direction=direction,
             intent=intent,
         )
+        self._save_session(session)
+        return session
 
     def process_customer_turn(
         self,
@@ -87,6 +111,7 @@ class VoiceEngine:
                 "text": response,
                 "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             })
+            self._save_session(session)
             return response, True
 
         # 2. Intent-specific dialog logic
@@ -115,6 +140,7 @@ class VoiceEngine:
             "text": response,
             "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         })
+        self._save_session(session)
         return response, False
 
     def generate_transfer_twiml(self, transfer_phone_number: str = "+918045678900") -> str:
@@ -162,6 +188,7 @@ class VoiceEngine:
         session.duration_seconds = max(1.0, (session.end_time - session.start_time).total_seconds())
         if session.status == "active":
             session.status = "completed"
+        self._save_session(session)
 
         return {
             "call_sid": session.call_sid,

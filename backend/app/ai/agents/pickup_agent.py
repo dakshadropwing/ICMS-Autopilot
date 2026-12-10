@@ -13,6 +13,7 @@ from app.ai.tools.pickup_tools import VALID_PICKUP_SLOTS
 
 
 class PickupAgentInput(BaseModel):
+    tenant_id: Optional[int] = None
     shipment_id: int
     booking_number: str
     customer_id: int

@@ -43,8 +43,9 @@ class RateLimitExceededError(Exception):
 
 
 class TenantRateLimiter:
-    def __init__(self):
-        self._memory = FixedWindowRateLimiter(MemoryStorage())
+    def __init__(self, shared_storage=None):
+        self._memory = FixedWindowRateLimiter(shared_storage if shared_storage is not None else MemoryStorage())
+        self._shared_storage = shared_storage
         self._redis: Optional[FixedWindowRateLimiter] = None
         self._redis_down_until = 0.0
         self._parsed: Dict[str, list] = {}
@@ -73,6 +74,8 @@ class TenantRateLimiter:
 
     # -- storage ----------------------------------------------------------
     def _strategy(self):
+        if self._shared_storage is not None:
+            return self._memory
         if settings.REDIS_URL and time.monotonic() >= self._redis_down_until:
             if self._redis is None:
                 try:

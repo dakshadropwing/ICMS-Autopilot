@@ -1,0 +1,191 @@
+- generic [active] [ref=f11e10]:
+  - button "Open Next.js Dev Tools" [ref=f11e6] [cursor=pointer]
+  - alert [ref=f11e11]
+  - generic [ref=f11e12]:
+    - complementary [ref=f11e13]:
+      - button "Collapse sidebar" [ref=f11e14] [cursor=pointer]
+      - generic [ref=f11e19]:
+        - link "ICMS-AUTOPILOT Tenant Admin" [ref=f11e20] [cursor=pointer]:
+          - /url: /
+          - generic [ref=f11e24]:
+            - generic [ref=f11e25]: ICMS-AUTOPILOT
+            - generic [ref=f11e26]: Tenant Admin
+        - button "Switch to light mode" [ref=f11e28]
+      - navigation [ref=f11e36]:
+        - generic [ref=f11e37]:
+          - button "Operations & Logistics" [expanded] [ref=f11e38] [cursor=pointer]
+          - generic [ref=f11e46]:
+            - link "Overview" [ref=f11e47] [cursor=pointer]:
+              - /url: /
+            - link "Shipments" [ref=f11e55] [cursor=pointer]:
+              - /url: /shipments/
+            - link "New Booking" [ref=f11e62] [cursor=pointer]:
+              - /url: /booking/
+            - link "Manifest & Bags" [ref=f11e67] [cursor=pointer]:
+              - /url: /manifest/
+            - link "Fleet & Executives" [ref=f11e73] [cursor=pointer]:
+              - /url: /pickup-executives/
+            - link "Day-End Report" [ref=f11e81] [cursor=pointer]:
+              - /url: /reports/day-end/
+            - link "Claims & Disputes" [ref=f11e87] [cursor=pointer]:
+              - /url: /claims/
+        - generic [ref=f11e92]:
+          - button "Hub Operations" [expanded] [ref=f11e93] [cursor=pointer]
+          - generic [ref=f11e102]:
+            - link "Hub Workspaces" [ref=f11e103] [cursor=pointer]:
+              - /url: /hubs/
+            - link "Hub Reports" [ref=f11e110] [cursor=pointer]:
+              - /url: /hub-reports/
+        - generic [ref=f11e115]:
+          - button "Sales & CRM" [expanded] [ref=f11e116] [cursor=pointer]
+          - generic [ref=f11e125]:
+            - link "Leads & Pipeline" [ref=f11e126] [cursor=pointer]:
+              - /url: /crm/
+            - link "Leads List" [ref=f11e134] [cursor=pointer]:
+              - /url: /crm/leads/
+            - link "Quotations" [ref=f11e141] [cursor=pointer]:
+              - /url: /crm/quotes/
+            - link "Customers" [ref=f11e147] [cursor=pointer]:
+              - /url: /customers/
+            - link "Analytics" [ref=f11e155] [cursor=pointer]:
+              - /url: /analytics/
+        - generic [ref=f11e160]:
+          - button "Finance & Pricing" [expanded] [ref=f11e161] [cursor=pointer]
+          - generic [ref=f11e170]:
+            - link "Overview" [ref=f11e171] [cursor=pointer]:
+              - /url: /finance/
+            - link "Proforma Invoices" [ref=f11e179] [cursor=pointer]:
+              - /url: /invoices/
+            - link "Payments" [ref=f11e185] [cursor=pointer]:
+              - /url: /payments/
+            - link "Vendor Bills" [ref=f11e190] [cursor=pointer]:
+              - /url: /vendor-bills/
+            - link "Pricing Console" [ref=f11e195] [cursor=pointer]:
+              - /url: /pricing/
+            - link "Incentives" [ref=f11e202] [cursor=pointer]:
+              - /url: /incentives/
+            - link "Wallet Lookup" [ref=f11e208] [cursor=pointer]:
+              - /url: /wallet/
+        - generic [ref=f11e214]:
+          - button "AI & Automation" [expanded] [ref=f11e215] [cursor=pointer]
+          - generic [ref=f11e224]:
+            - link "AI Command Center" [ref=f11e225] [cursor=pointer]:
+              - /url: /ai-assistant/
+            - link "AI Conversation Queue" [ref=f11e231] [cursor=pointer]:
+              - /url: /ai-assistant-console/
+        - generic [ref=f11e236]:
+          - button "Administration & Tools" [expanded] [ref=f11e237] [cursor=pointer]
+          - generic [ref=f11e245]:
+            - link "Staff Management" [ref=f11e246] [cursor=pointer]:
+              - /url: /staff/
+            - link "KYC Verification" [ref=f11e253] [cursor=pointer]:
+              - /url: /kyc/
+            - link "Promo Coupons" [ref=f11e259] [cursor=pointer]:
+              - /url: /coupons/
+            - link "Support Helpdesk" [ref=f11e265] [cursor=pointer]:
+              - /url: /support/
+            - link "Settings" [ref=f11e275] [cursor=pointer]:
+              - /url: /settings/
+            - link "Plan & Billing" [ref=f11e281] [cursor=pointer]:
+              - /url: /subscription/
+            - link "Plugins & Add-ons" [ref=f11e286] [cursor=pointer]:
+              - /url: /plugins/
+      - generic [ref=f11e300] [cursor=pointer]:
+        - generic [ref=f11e301]: A
+        - generic [ref=f11e302]:
+          - generic [ref=f11e303]: Arun Prakash
+          - generic [ref=f11e304]: admin@uniex.in
+        - button "Sign out" [ref=f11e305]
+    - generic [ref=f11e309]:
+      - banner [ref=f11e310]:
+        - generic [ref=f11e311]:
+          - 'generic "Tenant: ICMS-AUTOPILOT" [ref=f11e312]':
+            - generic [ref=f11e317]: ICMS-AUTOPILOT
+            - generic [ref=f11e318]: T-1
+          - generic [ref=f11e320]:
+            - textbox "Search..." [ref=f11e321]
+            - button "⌘K" [ref=f11e322] [cursor=pointer]
+        - generic [ref=f11e323]:
+          - link "Open ICMS-AUTOPILOT Command Center" [ref=f11e324] [cursor=pointer]:
+            - /url: /ai-assistant/
+            - generic [ref=f11e328]: AI Copilot
+          - button "Notifications" [ref=f11e330] [cursor=pointer]
+          - button "User profile menu" [ref=f11e336] [cursor=pointer]:
+            - generic [ref=f11e337]: A
+            - generic [ref=f11e338]:
+              - generic [ref=f11e339]: Arun Prakash
+              - generic [ref=f11e340]: Tenant Admin
+      - generic [ref=f11e343]:
+        - generic [ref=f11e344]:
+          - generic [ref=f11e348]:
+            - generic [ref=f11e349]: KYC Compliance Verification Active
+            - generic [ref=f11e350]: All corporate parcel exports above INR 15,000 require verified Aadhaar/PAN or IEC.
+            - link "Review KYC Queue" [ref=f11e351] [cursor=pointer]:
+              - /url: /kyc/
+          - button "Dismiss notification" [ref=f11e356]
+        - generic [ref=f11e360]:
+          - generic [ref=f11e364]:
+            - generic [ref=f11e365]: Peak Season International Linehaul Cutoffs
+            - generic [ref=f11e366]: MAA, BOM, and DEL Gateway manifests dispatch at 20:30 IST daily through December.
+            - link "Open Manifests" [ref=f11e367] [cursor=pointer]:
+              - /url: /manifest/
+          - button "Dismiss notification" [ref=f11e372]
+      - status [ref=f11e377]:
+        - generic [ref=f11e381]: Verify your business to keep your account in good standing
+        - link "Start verification" [ref=f11e382] [cursor=pointer]:
+          - /url: /business-kyc/
+        - button "Dismiss verification reminder" [ref=f11e383]
+      - main [ref=f11e387]:
+        - generic [ref=f11e389]:
+          - generic [ref=f11e391]:
+            - generic [ref=f11e397]:
+              - generic [ref=f11e398]:
+                - heading "Marketing" [level=1] [ref=f11e399]
+                - generic [ref=f11e400]: 2 campaigns
+              - paragraph [ref=f11e401]: Real campaign drafts over persisted customers/leads — audience, consent eligibility, and delivery outcomes are all live, not simulated. Approving a campaign never skips a recipient's current, real consent at send time.
+            - generic [ref=f11e403]:
+              - button "Refresh" [ref=f11e404] [cursor=pointer]
+              - button "New Campaign" [ref=f11e411]
+          - list [ref=f11e415]:
+            - listitem [ref=f11e416]:
+              - generic [ref=f11e417]:
+                - generic [ref=f11e418]: Draft
+                - generic [ref=f11e424]: "1"
+            - listitem [ref=f11e425]:
+              - generic [ref=f11e426]:
+                - generic [ref=f11e427]: Approved
+                - generic [ref=f11e433]: "0"
+            - listitem [ref=f11e434]:
+              - generic [ref=f11e435]:
+                - generic [ref=f11e436]: Sending
+                - generic [ref=f11e442]: "0"
+            - listitem [ref=f11e443]:
+              - generic [ref=f11e444]:
+                - generic [ref=f11e445]: Completed
+                - generic [ref=f11e451]: "1"
+          - generic [ref=f11e452]:
+            - navigation "Tabs" [ref=f11e454]:
+              - button "Campaigns" [ref=f11e455]
+              - button "Consent & Opt-outs" [ref=f11e456]
+              - button "Retention" [ref=f11e457]
+            - table [ref=f11e459]:
+              - rowgroup [ref=f11e460]:
+                - row [ref=f11e461]:
+                  - columnheader "Campaign" [ref=f11e462]
+                  - columnheader "Channel" [ref=f11e463]
+                  - columnheader "Status" [ref=f11e464]
+                  - columnheader "Recipients" [ref=f11e465]
+                  - columnheader "Created" [ref=f11e466]
+              - rowgroup [ref=f11e467]:
+                - row [ref=f11e468] [cursor=pointer]:
+                  - cell "#2 January Corporate Corridor Winback" [ref=f11e469]
+                  - cell "whatsapp" [ref=f11e470]
+                  - cell "draft" [ref=f11e473]
+                  - cell "0" [ref=f11e475]
+                  - cell "10/12/2026, 10:44:07 am" [ref=f11e476]
+                - row [ref=f11e477] [cursor=pointer]:
+                  - cell "#1 Year-End Student & NRI Express Offer" [ref=f11e478]
+                  - cell "email" [ref=f11e479]
+                  - cell "completed" [ref=f11e483]
+                  - cell "4" [ref=f11e485]
+                  - cell "10/12/2026, 10:44:07 am" [ref=f11e486]

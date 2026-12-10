@@ -52,9 +52,9 @@ export default function AIMessageList({
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      className="flex-1 overflow-y-auto px-4 py-6 sm:px-6"
+      className="flex-1 min-h-0 overflow-y-auto px-4 py-6 sm:px-8"
     >
-      <div className="mx-auto max-w-3xl space-y-2">
+      <div className="mx-auto max-w-4xl space-y-2.5">
         {turns.map((turn) => (
           <AIMessage
             key={turn.id}
@@ -81,7 +81,7 @@ export default function AIMessageList({
               <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-400 [animation-delay:-0.3s]" />
               <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-400 [animation-delay:-0.15s]" />
               <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-400" />
-              <span className="ml-1">Analyzing UniEx operations...</span>
+              <span className="ml-1">Analyzing ICMS-AUTOPILOT operations...</span>
             </div>
           </div>
         )}

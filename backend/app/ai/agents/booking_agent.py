@@ -47,7 +47,13 @@ from app.ai.llm_client import llm_client
 from app.ai.prompts import BOOKING_EXTRACTION_PROMPT
 from app.ai.tools.customs_tools import check_item_customs_compliance
 from app.ai.tools.registry import tool_registry
+from app.ai.governance.confirmation import (
+    issue_booking_approval_token,
+    revoke_booking_approval_token,
+    verify_and_consume_booking_approval_token,
+)
 from app.ai.governance.guardrails import guardrail_engine
+from app.core.redis_state import SharedSessionStore
 from app.schemas.ai import BookingExtraction
 from app.schemas.pricing import (
     detect_negative_measurement_in_text,
@@ -69,6 +75,14 @@ _DEFAULT_PAYMENT_MODE = "cash_on_pickup"
 
 _CANCEL_BOOKING_RE = re.compile(
     r"^(?:no[,.\s]*)?(?:please\s+)?(?:cancel(?:\s+(?:this|the|my)?\s*(?:booking|draft|shipment|request|order))?|abort|never\s*mind|stop(?:\s+booking)?)\.?$",
+    re.IGNORECASE,
+)
+
+# Server-side guard preventing ambiguous/hedging phrasing from ever booking even if LLM
+# over-eagerly classifies an unclear turn as confirmation_intent="confirm" (D-4).
+_AMBIGUOUS_CONFIRMATION_RE = re.compile(
+    r"\?|maybe|perhaps|possibly|not\s+sure|think\s+about|let\s+me\s+(?:think|check)|"
+    r"hold\s+on|wait\b|later\b|idk|hmm+|unsure|might|depends",
     re.IGNORECASE,
 )
 
@@ -190,6 +204,8 @@ class BookingSession:
         # compared against the live `collected` dict to detect a post-summary
         # edit. None whenever no summary is currently pending confirmation.
         self.confirmed_snapshot: Optional[Dict[str, Any]] = None
+        self.quoted_snapshot: Optional[Dict[str, Any]] = None
+        self.approval_token: Optional[str] = None
         self.pending_confirmation: bool = False
         # Once set, this session has already created a real shipment — every
         # subsequent turn short-circuits to re-reporting it, never calling
@@ -231,6 +247,23 @@ def _parse_extraction(raw_text: str) -> Optional[BookingExtraction]:
 
 def _fields_changed_since_summary(collected: Dict[str, Any], snapshot: Dict[str, Any]) -> bool:
     return collected != snapshot
+
+
+def _build_quoted_snapshot(collected: Dict[str, Any], price_result: Dict[str, Any]) -> Dict[str, Any]:
+    options = price_result.get("options") or []
+    cheapest = options[0] if options else {}
+    coupon_preview = price_result.get("coupon_preview") or {}
+    return {
+        "fields": dict(collected),
+        "quote": {
+            "total": cheapest.get("total"),
+            "currency": cheapest.get("currency"),
+            "courier_name": cheapest.get("courier_name"),
+            "service_name": cheapest.get("service_name"),
+            "coupon_valid": bool(coupon_preview.get("valid")) if coupon_preview else None,
+            "coupon_discount": coupon_preview.get("discount_amount") if coupon_preview else None,
+        },
+    }
 
 
 def _format_summary(collected: Dict[str, Any], price_result: Dict[str, Any]) -> str:
@@ -278,12 +311,10 @@ def _format_summary(collected: Dict[str, Any], price_result: Dict[str, Any]) -> 
 
 class BookingAgent:
     def __init__(self):
-        self._sessions: Dict[str, BookingSession] = {}
+        self._sessions = SharedSessionStore("booking_agent", BookingSession)
 
     def get_or_create_session(self, session_id: str) -> BookingSession:
-        if session_id not in self._sessions:
-            self._sessions[session_id] = BookingSession(session_id)
-        return self._sessions[session_id]
+        return self._sessions.get_or_create(session_id)
 
     def hydrate_session(
         self, session_id: str, history: List[Dict[str, str]], state: Dict[str, Any],
@@ -294,11 +325,13 @@ class BookingAgent:
         session.history = list(history)
         session.collected = dict(state.get("collected") or {})
         session.confirmed_snapshot = state.get("confirmed_snapshot")
+        session.quoted_snapshot = state.get("quoted_snapshot")
+        session.approval_token = state.get("approval_token")
         session.pending_confirmation = bool(state.get("pending_confirmation"))
         session.shipment_result = state.get("shipment_result")
         session.lead_id = state.get("lead_id")
         session.last_asked_field = state.get("last_asked_field")
-        self._sessions[session_id] = session
+        self._sessions.save(session_id, session)
         return session
 
     def get_session_history(self, session_id: str) -> List[Dict[str, str]]:
@@ -308,10 +341,12 @@ class BookingAgent:
     def get_session_state(self, session_id: str) -> Dict[str, Any]:
         session = self._sessions.get(session_id)
         if not session:
-            return {"collected": {}, "confirmed_snapshot": None, "pending_confirmation": False, "shipment_result": None, "lead_id": None, "last_asked_field": None}
+            return {"collected": {}, "confirmed_snapshot": None, "quoted_snapshot": None, "approval_token": None, "pending_confirmation": False, "shipment_result": None, "lead_id": None, "last_asked_field": None}
         return {
             "collected": dict(session.collected),
             "confirmed_snapshot": dict(session.confirmed_snapshot) if session.confirmed_snapshot else None,
+            "quoted_snapshot": dict(session.quoted_snapshot) if session.quoted_snapshot else None,
+            "approval_token": session.approval_token,
             "pending_confirmation": session.pending_confirmation,
             "shipment_result": dict(session.shipment_result) if session.shipment_result else None,
             "lead_id": session.lead_id,
@@ -502,8 +537,31 @@ class BookingAgent:
         session_id: str,
         customer_id: int,
         tenant_id: int,
+        approval_token: Optional[str] = None,
     ) -> Dict[str, Any]:
         session = self.get_or_create_session(session_id)
+        try:
+            return await self._request_booking_inner(
+                message=message,
+                session_id=session_id,
+                session=session,
+                customer_id=customer_id,
+                tenant_id=tenant_id,
+                approval_token=approval_token,
+            )
+        finally:
+            self._sessions.save(session_id, session)
+
+    async def _request_booking_inner(
+        self,
+        *,
+        message: str,
+        session_id: str,
+        session: BookingSession,
+        customer_id: int,
+        tenant_id: int,
+        approval_token: Optional[str] = None,
+    ) -> Dict[str, Any]:
 
         # Session-level idempotency: once this session has produced a real
         # shipment, never call the booking tool again for it — every further
@@ -520,8 +578,11 @@ class BookingAgent:
         session.add_message("user", clean_input)
 
         if (session.collected or session.pending_confirmation) and _CANCEL_BOOKING_RE.match(clean_input.strip()):
+            revoke_booking_approval_token(session.approval_token)
             session.pending_confirmation = False
             session.confirmed_snapshot = None
+            session.quoted_snapshot = None
+            session.approval_token = None
             session.collected.clear()
             reply = "No problem, I've cancelled that booking. Let me know if you'd like to start over."
             session.add_message("assistant", reply)
@@ -703,8 +764,11 @@ class BookingAgent:
         if session.pending_confirmation and (
             changed_this_turn or _fields_changed_since_summary(session.collected, session.confirmed_snapshot or {})
         ):
+            revoke_booking_approval_token(session.approval_token)
             session.pending_confirmation = False
             session.confirmed_snapshot = None
+            session.quoted_snapshot = None
+            session.approval_token = None
 
         await self._capture_crm_lead(session, customer_id, tenant_id)
 
@@ -741,25 +805,65 @@ class BookingAgent:
 
         if session.pending_confirmation:
             if extraction.confirmation_intent == "cancel":
+                revoke_booking_approval_token(session.approval_token)
                 session.pending_confirmation = False
                 session.confirmed_snapshot = None
+                session.quoted_snapshot = None
+                session.approval_token = None
                 reply = "No problem, I've cancelled that booking. Let me know if you'd like to start over."
                 session.add_message("assistant", reply)
                 return {"status": "cancelled", "reply": reply, "missing_fields": []}
 
-            if extraction.confirmation_intent == "confirm":
+            is_ambiguous_reply = bool(_AMBIGUOUS_CONFIRMATION_RE.search(clean_input))
+            if extraction.confirmation_intent == "confirm" and not is_ambiguous_reply:
+                candidate_token = approval_token if approval_token is not None else session.approval_token
+                tok_ok, tok_err = verify_and_consume_booking_approval_token(
+                    candidate_token,
+                    user_id=customer_id,
+                    tenant_id=tenant_id,
+                    session_id=session_id,
+                    quoted_snapshot=session.quoted_snapshot,
+                    consume=False,
+                )
+                if not tok_ok:
+                    reply = (
+                        f"Your booking confirmation couldn't be verified ({tok_err}). "
+                        "Let me refresh the quote summary before confirming."
+                    )
+                    price_result = await self._reprice(session.collected, customer_id, tenant_id)
+                    summary = _format_summary(session.collected, price_result)
+                    session.confirmed_snapshot = dict(session.collected)
+                    session.quoted_snapshot = _build_quoted_snapshot(session.collected, price_result)
+                    session.approval_token = issue_booking_approval_token(
+                        user_id=customer_id,
+                        tenant_id=tenant_id,
+                        session_id=session_id,
+                        quoted_snapshot=session.quoted_snapshot,
+                    )
+                    session.add_message("assistant", summary)
+                    return {
+                        "status": "needs_confirmation",
+                        "reply": reply + "\n\n" + summary,
+                        "summary": summary,
+                        "approval_token": session.approval_token,
+                        "missing_fields": [],
+                    }
+
                 tool_result = await tool_registry.execute_tool(
                     "create_shipment_booking",
-                    {"fields": session.collected, "customer_id": customer_id, "tenant_id": tenant_id},
+                    {
+                        "fields": session.collected,
+                        "customer_id": customer_id,
+                        "tenant_id": tenant_id,
+                        "approval_token": candidate_token,
+                        "quoted_snapshot": session.quoted_snapshot,
+                        "session_id": session_id,
+                    },
                 )
                 inner = tool_result.get("result") or {}
                 if not tool_result.get("success") or not inner.get("success"):
                     error_detail = inner.get("error") or tool_result.get("error")
                     logger.error("Booking creation failed: %s", error_detail)
-                    # Keep pending_confirmation True — a validation failure
-                    # (e.g. an undeliverable address) is recoverable; the
-                    # customer can correct a field and the normal
-                    # field-changed path above will reprice/re-summarize.
                     reply = (
                         f"I couldn't complete that booking: {error_detail}. "
                         "Could you correct the detail in question?"
@@ -778,8 +882,8 @@ class BookingAgent:
                 }
                 session.pending_confirmation = False
                 session.confirmed_snapshot = None
-                # The AWB is assigned later by operations (PATCH /shipments/{id}/awb),
-                # so it is normally absent at booking time - only mention it if set.
+                session.quoted_snapshot = None
+                session.approval_token = None
                 awb_part = f" (AWB {inner['awb_number']})" if inner.get("awb_number") else ""
                 reply = (
                     f"Booked! Your booking number is {inner['booking_number']}"
@@ -792,13 +896,29 @@ class BookingAgent:
                 return {"status": "booked", "reply": reply, "missing_fields": [], **session.shipment_result}
 
             # Ambiguous or missing confirmation_intent — never book on an
-            # unclear reply. Re-show the summary, repricing rather than
-            # caching so the re-ask always reflects the latest real price.
+            # unclear reply. Preserve the unconsumed token bound to the quoted snapshot
+            # when summary price hasn't changed, or rotate if snapshot changed.
             price_result = await self._reprice(session.collected, customer_id, tenant_id)
+            new_qsnap = _build_quoted_snapshot(session.collected, price_result)
+            if not session.approval_token or new_qsnap != session.quoted_snapshot:
+                revoke_booking_approval_token(session.approval_token)
+                session.quoted_snapshot = new_qsnap
+                session.approval_token = issue_booking_approval_token(
+                    user_id=customer_id,
+                    tenant_id=tenant_id,
+                    session_id=session_id,
+                    quoted_snapshot=new_qsnap,
+                )
             summary = _format_summary(session.collected, price_result)
             reply = "Sorry, I didn't catch a clear yes or no. " + summary
             session.add_message("assistant", reply)
-            return {"status": "needs_confirmation", "reply": reply, "summary": summary, "missing_fields": []}
+            return {
+                "status": "needs_confirmation",
+                "reply": reply,
+                "summary": summary,
+                "approval_token": session.approval_token,
+                "missing_fields": [],
+            }
 
         # All required fields present, nothing pending yet (or just
         # invalidated above) — (re)price and present a fresh summary.
@@ -821,9 +941,22 @@ class BookingAgent:
             if notes:
                 summary = f"Compliance Note ({notes})\n\n" + summary
         session.confirmed_snapshot = dict(session.collected)
+        session.quoted_snapshot = _build_quoted_snapshot(session.collected, price_result)
+        session.approval_token = issue_booking_approval_token(
+            user_id=customer_id,
+            tenant_id=tenant_id,
+            session_id=session_id,
+            quoted_snapshot=session.quoted_snapshot,
+        )
         session.pending_confirmation = True
         session.add_message("assistant", summary)
-        return {"status": "needs_confirmation", "reply": summary, "summary": summary, "missing_fields": []}
+        return {
+            "status": "needs_confirmation",
+            "reply": summary,
+            "summary": summary,
+            "approval_token": session.approval_token,
+            "missing_fields": [],
+        }
 
 
 booking_agent = BookingAgent()

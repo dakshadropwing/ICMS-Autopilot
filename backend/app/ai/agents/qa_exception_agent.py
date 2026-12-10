@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 
 class QAIncidentInput(BaseModel):
+    tenant_id: Optional[int] = None
     stuck_shipments: List[Dict[str, Any]] = Field(default_factory=list)
     system_errors: List[Dict[str, Any]] = Field(default_factory=list)
     failed_automations: List[Dict[str, Any]] = Field(default_factory=list)

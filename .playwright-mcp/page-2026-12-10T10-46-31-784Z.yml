@@ -1,0 +1,231 @@
+- generic [active] [ref=f12e11]:
+  - button "Open Next.js Dev Tools" [ref=f12e6] [cursor=pointer]
+  - alert [ref=f12e10]
+  - generic [ref=f12e12]:
+    - complementary [ref=f12e13]:
+      - button "Collapse sidebar" [ref=f12e14] [cursor=pointer]
+      - generic [ref=f12e19]:
+        - link "ICMS-AUTOPILOT Tenant Admin" [ref=f12e20] [cursor=pointer]:
+          - /url: /
+          - generic [ref=f12e24]:
+            - generic [ref=f12e25]: ICMS-AUTOPILOT
+            - generic [ref=f12e26]: Tenant Admin
+        - button "Switch to light mode" [ref=f12e28]
+      - navigation [ref=f12e36]:
+        - generic [ref=f12e37]:
+          - button "Operations & Logistics" [expanded] [ref=f12e38] [cursor=pointer]
+          - generic [ref=f12e46]:
+            - link "Overview" [ref=f12e47] [cursor=pointer]:
+              - /url: /
+            - link "Shipments" [ref=f12e55] [cursor=pointer]:
+              - /url: /shipments/
+            - link "New Booking" [ref=f12e62] [cursor=pointer]:
+              - /url: /booking/
+            - link "Manifest & Bags" [ref=f12e67] [cursor=pointer]:
+              - /url: /manifest/
+            - link "Fleet & Executives" [ref=f12e73] [cursor=pointer]:
+              - /url: /pickup-executives/
+            - link "Day-End Report" [ref=f12e81] [cursor=pointer]:
+              - /url: /reports/day-end/
+            - link "Claims & Disputes" [ref=f12e87] [cursor=pointer]:
+              - /url: /claims/
+        - generic [ref=f12e92]:
+          - button "Hub Operations" [expanded] [ref=f12e93] [cursor=pointer]
+          - generic [ref=f12e102]:
+            - link "Hub Workspaces" [ref=f12e103] [cursor=pointer]:
+              - /url: /hubs/
+            - link "Hub Reports" [ref=f12e110] [cursor=pointer]:
+              - /url: /hub-reports/
+        - generic [ref=f12e115]:
+          - button "Sales & CRM" [expanded] [ref=f12e116] [cursor=pointer]
+          - generic [ref=f12e125]:
+            - link "Leads & Pipeline" [ref=f12e126] [cursor=pointer]:
+              - /url: /crm/
+            - link "Leads List" [ref=f12e134] [cursor=pointer]:
+              - /url: /crm/leads/
+            - link "Quotations" [ref=f12e141] [cursor=pointer]:
+              - /url: /crm/quotes/
+            - link "Customers" [ref=f12e147] [cursor=pointer]:
+              - /url: /customers/
+            - link "Analytics" [ref=f12e155] [cursor=pointer]:
+              - /url: /analytics/
+        - generic [ref=f12e160]:
+          - button "Finance & Pricing" [expanded] [ref=f12e161] [cursor=pointer]
+          - generic [ref=f12e170]:
+            - link "Overview" [ref=f12e171] [cursor=pointer]:
+              - /url: /finance/
+            - link "Proforma Invoices" [ref=f12e179] [cursor=pointer]:
+              - /url: /invoices/
+            - link "Payments" [ref=f12e185] [cursor=pointer]:
+              - /url: /payments/
+            - link "Vendor Bills" [ref=f12e190] [cursor=pointer]:
+              - /url: /vendor-bills/
+            - link "Pricing Console" [ref=f12e195] [cursor=pointer]:
+              - /url: /pricing/
+            - link "Incentives" [ref=f12e202] [cursor=pointer]:
+              - /url: /incentives/
+            - link "Wallet Lookup" [ref=f12e208] [cursor=pointer]:
+              - /url: /wallet/
+        - generic [ref=f12e214]:
+          - button "AI & Automation" [expanded] [ref=f12e215] [cursor=pointer]
+          - generic [ref=f12e224]:
+            - link "AI Command Center" [ref=f12e225] [cursor=pointer]:
+              - /url: /ai-assistant/
+            - link "AI Conversation Queue" [ref=f12e231] [cursor=pointer]:
+              - /url: /ai-assistant-console/
+        - generic [ref=f12e236]:
+          - button "Administration & Tools" [expanded] [ref=f12e237] [cursor=pointer]
+          - generic [ref=f12e245]:
+            - link "Staff Management" [ref=f12e246] [cursor=pointer]:
+              - /url: /staff/
+            - link "KYC Verification" [ref=f12e253] [cursor=pointer]:
+              - /url: /kyc/
+            - link "Promo Coupons" [ref=f12e259] [cursor=pointer]:
+              - /url: /coupons/
+            - link "Support Helpdesk" [ref=f12e265] [cursor=pointer]:
+              - /url: /support/
+            - link "Settings" [ref=f12e275] [cursor=pointer]:
+              - /url: /settings/
+            - link "Plan & Billing" [ref=f12e281] [cursor=pointer]:
+              - /url: /subscription/
+            - link "Plugins & Add-ons" [ref=f12e286] [cursor=pointer]:
+              - /url: /plugins/
+      - generic [ref=f12e300] [cursor=pointer]:
+        - generic [ref=f12e301]: A
+        - generic [ref=f12e302]:
+          - generic [ref=f12e303]: Arun Prakash
+          - generic [ref=f12e304]: admin@uniex.in
+        - button "Sign out" [ref=f12e305]
+    - generic [ref=f12e309]:
+      - banner [ref=f12e310]:
+        - generic [ref=f12e311]:
+          - 'generic "Tenant: ICMS-AUTOPILOT" [ref=f12e312]':
+            - generic [ref=f12e317]: ICMS-AUTOPILOT
+            - generic [ref=f12e318]: T-1
+          - generic [ref=f12e320]:
+            - textbox "Search..." [ref=f12e321]
+            - button "⌘K" [ref=f12e322] [cursor=pointer]
+        - generic [ref=f12e323]:
+          - link "Open ICMS-AUTOPILOT Command Center" [ref=f12e324] [cursor=pointer]:
+            - /url: /ai-assistant/
+            - generic [ref=f12e328]: AI Copilot
+          - button "Notifications" [ref=f12e330] [cursor=pointer]
+          - button "User profile menu" [ref=f12e336] [cursor=pointer]:
+            - generic [ref=f12e337]: A
+            - generic [ref=f12e338]:
+              - generic [ref=f12e339]: Arun Prakash
+              - generic [ref=f12e340]: Tenant Admin
+      - generic [ref=f12e343]:
+        - generic [ref=f12e344]:
+          - generic [ref=f12e348]:
+            - generic [ref=f12e349]: KYC Compliance Verification Active
+            - generic [ref=f12e350]: All corporate parcel exports above INR 15,000 require verified Aadhaar/PAN or IEC.
+            - link "Review KYC Queue" [ref=f12e351] [cursor=pointer]:
+              - /url: /kyc/
+          - button "Dismiss notification" [ref=f12e356]
+        - generic [ref=f12e360]:
+          - generic [ref=f12e364]:
+            - generic [ref=f12e365]: Peak Season International Linehaul Cutoffs
+            - generic [ref=f12e366]: MAA, BOM, and DEL Gateway manifests dispatch at 20:30 IST daily through December.
+            - link "Open Manifests" [ref=f12e367] [cursor=pointer]:
+              - /url: /manifest/
+          - button "Dismiss notification" [ref=f12e372]
+      - status [ref=f12e377]:
+        - generic [ref=f12e381]: Verify your business to keep your account in good standing
+        - link "Start verification" [ref=f12e382] [cursor=pointer]:
+          - /url: /business-kyc/
+        - button "Dismiss verification reminder" [ref=f12e383]
+      - main [ref=f12e387]:
+        - generic [ref=f12e389]:
+          - generic [ref=f12e390]:
+            - generic [ref=f12e391]:
+              - generic [ref=f12e397]:
+                - generic [ref=f12e398]:
+                  - heading "Blog" [level=1] [ref=f12e399]
+                  - generic [ref=f12e400]: 4 posts
+                - paragraph [ref=f12e401]: Create and manage articles shown on the public blog.
+              - button "New Post" [ref=f12e403]
+            - textbox "Search title or slug…" [ref=f12e410]
+          - list [ref=f12e412]:
+            - listitem [ref=f12e413]:
+              - generic [ref=f12e414]:
+                - generic [ref=f12e415]: Total Posts
+                - generic [ref=f12e421]: "4"
+                - generic [ref=f12e422]: All articles
+            - listitem [ref=f12e423]:
+              - generic [ref=f12e424]:
+                - generic [ref=f12e425]: Published
+                - generic [ref=f12e431]: "4"
+                - generic [ref=f12e432]: Live on public site
+            - listitem [ref=f12e433]:
+              - generic [ref=f12e434]:
+                - generic [ref=f12e435]: Draft
+                - generic [ref=f12e443]: "0"
+                - generic [ref=f12e444]: Not yet visible
+            - listitem [ref=f12e445]:
+              - generic [ref=f12e446]:
+                - generic [ref=f12e447]: Total Views
+                - generic [ref=f12e452]: "750"
+                - generic [ref=f12e453]: Across all articles
+          - table [ref=f12e456]:
+            - rowgroup [ref=f12e457]:
+              - row [ref=f12e458]:
+                - columnheader "Title" [ref=f12e459]
+                - columnheader "Category" [ref=f12e460]
+                - columnheader "Author" [ref=f12e461]
+                - columnheader "Views" [ref=f12e462]
+                - columnheader "Status" [ref=f12e463]
+                - columnheader "Actions" [ref=f12e464]
+            - rowgroup [ref=f12e465]:
+              - row [ref=f12e466]:
+                - cell "Fast Track University Transcripts & Admission Dossiers /university-transcript-express-shipping" [ref=f12e467]:
+                  - generic [ref=f12e468]: Fast Track University Transcripts & Admission Dossiers
+                  - generic [ref=f12e469]: /university-transcript-express-shipping
+                - cell "Student Express" [ref=f12e470]
+                - cell "Arun Prakash" [ref=f12e471]
+                - cell "255" [ref=f12e472]
+                - cell [ref=f12e473]:
+                  - button "Published" [ref=f12e474]
+                - cell [ref=f12e478]:
+                  - generic [ref=f12e479]:
+                    - button "Edit" [ref=f12e480]
+                    - button "Delete" [ref=f12e484]
+              - row [ref=f12e488]:
+                - 'cell "Volumetric Weight vs Actual Weight: How Courier Billing Works /volumetric-vs-actual-weight-explained" [ref=f12e489]':
+                  - generic [ref=f12e490]: "Volumetric Weight vs Actual Weight: How Courier Billing Works"
+                  - generic [ref=f12e491]: /volumetric-vs-actual-weight-explained
+                - cell "Pricing & Packaging" [ref=f12e492]
+                - cell "Arun Prakash" [ref=f12e493]
+                - cell "210" [ref=f12e494]
+                - cell [ref=f12e495]:
+                  - button "Published" [ref=f12e496]
+                - cell [ref=f12e500]:
+                  - generic [ref=f12e501]:
+                    - button "Edit" [ref=f12e502]
+                    - button "Delete" [ref=f12e506]
+              - row [ref=f12e510]:
+                - cell "How to Ship Prescription Medicines Internationally from India /shipping-medicines-abroad-india-guide" [ref=f12e511]:
+                  - generic [ref=f12e512]: How to Ship Prescription Medicines Internationally from India
+                  - generic [ref=f12e513]: /shipping-medicines-abroad-india-guide
+                - cell "Pharmaceuticals" [ref=f12e514]
+                - cell "Arun Prakash" [ref=f12e515]
+                - cell "165" [ref=f12e516]
+                - cell [ref=f12e517]:
+                  - button "Published" [ref=f12e518]
+                - cell [ref=f12e522]:
+                  - generic [ref=f12e523]:
+                    - button "Edit" [ref=f12e524]
+                    - button "Delete" [ref=f12e528]
+              - row [ref=f12e532]:
+                - cell "India to USA Courier & Customs Checklist (2026) /india-to-usa-courier-customs-checklist-2026" [ref=f12e533]:
+                  - generic [ref=f12e534]: India to USA Courier & Customs Checklist (2026)
+                  - generic [ref=f12e535]: /india-to-usa-courier-customs-checklist-2026
+                - cell "Customs & Compliance" [ref=f12e536]
+                - cell "Arun Prakash" [ref=f12e537]
+                - cell "120" [ref=f12e538]
+                - cell [ref=f12e539]:
+                  - button "Published" [ref=f12e540]
+                - cell [ref=f12e544]:
+                  - generic [ref=f12e545]:
+                    - button "Edit" [ref=f12e546]
+                    - button "Delete" [ref=f12e550]

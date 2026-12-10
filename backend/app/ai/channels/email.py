@@ -14,7 +14,17 @@ from typing import Optional, Dict, Any, List
 from pydantic import BaseModel, Field
 
 from app.core.config import settings
-from app.services.email_service import _BASE_STYLE
+
+_BASE_STYLE = """
+<style>
+  body { font-family: Arial, sans-serif; background: #f4f4f4; margin: 0; padding: 0; }
+  .wrap { max-width: 600px; margin: 32px auto; background: #fff; border-radius: 8px;
+          overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+  .header { background: #2C6E35; color: #fff; padding: 28px 32px; }
+  .header h1 { margin: 0; font-size: 22px; }
+  .body { padding: 28px 32px; color: #333; line-height: 1.6; }
+</style>
+"""
 
 logger = logging.getLogger("icms.ai.channels.email")
 
@@ -76,20 +86,24 @@ class EmailChannel:
             text_body = f"{subject}\n\n{ctx.get('message', 'Shipment notification.')}\n\nUniEx International Shipping"
 
         if not self.enabled:
-            logger.info(f"[Email Mock Send] To: {to_email} | Subject: {subject} | ID: {email_id}")
+            logger.info("[Email Simulated Dispatch] To: %s | Subject: %s (EMAIL_ENABLED=false)", to_email, subject)
             return {
-                "success": True,
-                "message_id": email_id,
+                "success": False,
+                "status": "simulated",
+                "simulated": True,
+                "is_mock": True,
+                "message_id": None,
+                "provider_message_id": None,
                 "recipient": to_email,
                 "subject": subject,
-                "is_mock": True,
+                "error": "Email provider disabled (EMAIL_ENABLED=false); simulated only.",
                 "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             }
 
         # Run synchronous SMTP inside asyncio executor to prevent blocking the event loop
         loop = asyncio.get_event_loop()
         try:
-            await loop.run_in_executor(
+            provider_msg_id = await loop.run_in_executor(
                 None,
                 self._send_smtp_sync,
                 to_email,
@@ -100,7 +114,10 @@ class EmailChannel:
             )
             return {
                 "success": True,
-                "message_id": email_id,
+                "status": "sent",
+                "simulated": False,
+                "message_id": provider_msg_id,
+                "provider_message_id": provider_msg_id,
                 "recipient": to_email,
                 "subject": subject,
                 "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
@@ -121,12 +138,15 @@ class EmailChannel:
         html: str,
         text: str,
         attachments: List[EmailAttachment],
-    ) -> None:
-        """Synchronous SMTP helper executed in worker thread."""
+    ) -> str:
+        """Synchronous SMTP helper executed in worker thread; returns RFC Message-ID."""
+        from email.utils import make_msgid
+        msg_id = make_msgid()
         msg = MIMEMultipart("mixed")
         msg["Subject"] = subject
         msg["From"] = self.from_email
         msg["To"] = to_email
+        msg["Message-ID"] = msg_id
 
         alt_part = MIMEMultipart("alternative")
         alt_part.attach(MIMEText(text, "plain"))
@@ -144,6 +164,7 @@ class EmailChannel:
             smtp.starttls()
             smtp.login(self.user, self.password)
             smtp.sendmail(self.from_email, to_email, msg.as_string())
+        return msg_id
 
     @staticmethod
     def classify_inbound_email(raw_email_text: str) -> EmailClassificationResult:
@@ -204,11 +225,12 @@ class EmailChannel:
         booking_num = customer_context.get("booking_number", "your shipment")
         status = customer_context.get("status", "in transit")
 
+        portal_url = (settings.FRONTEND_URL or "http://localhost:3000").rstrip("/")
         return (
             f"Dear {name},\n\n"
             f"Thank you for contacting UniEx International Shipping.\n\n"
             f"Regarding {booking_num}, our latest system records show that it is currently {status}.\n"
-            f"You can view live real-time milestone updates at: https://uniex.santhoshv.xyz/dashboard\n\n"
+            f"You can view live real-time milestone updates at: {portal_url}/dashboard\n\n"
             f"If you need any further assistance, please feel free to reply to this email.\n\n"
             f"Warm regards,\n"
             f"UniEx Customer Operations Support\n"

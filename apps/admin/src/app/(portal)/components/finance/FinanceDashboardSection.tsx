@@ -36,10 +36,13 @@ import {
   BadgeAlert
 } from 'lucide-react';
 import { Button } from '@uniex/shared-ui';
+import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
 import PageIntro from '../PageIntro';
 import PortalModal from '../PortalModal';
 
 export default function FinanceDashboardSection() {
+  const { hasFeature } = useFeatureFlags();
+  const cashDeskEnabled = hasFeature('fin_cash_reconciliation') && hasFeature('branch_cod_reconciliation');
   const [data, setData] = useState<FinanceDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -479,13 +482,15 @@ export default function FinanceDashboardSection() {
               <span>Cash Handover</span>
               <ArrowUpRight size={12} className="text-[var(--text-muted)]" />
             </Link>
-            <Link
-              href="/cash-reconciliation"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border-default)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] transition-colors"
-            >
-              <span>Cash Recon</span>
-              <ArrowUpRight size={12} className="text-[var(--text-muted)]" />
-            </Link>
+            {cashDeskEnabled && (
+              <Link
+                href="/cash-reconciliation"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border-default)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] transition-colors"
+              >
+                <span>Cash Recon</span>
+                <ArrowUpRight size={12} className="text-[var(--text-muted)]" />
+              </Link>
+            )}
             <Link
               href="/pricing/lane-rates"
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border-default)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] transition-colors"
@@ -1001,20 +1006,22 @@ export default function FinanceDashboardSection() {
                 <ArrowUpRight size={14} className="text-[var(--text-muted)] group-hover:text-[var(--text-primary)] shrink-0" />
               </Link>
 
-              <Link
-                href="/cash-reconciliation"
-                className="flex items-center justify-between p-3.5 hover:bg-[var(--bg-surface)] transition-colors group"
-              >
-                <div>
-                  <h4 className="font-bold text-[var(--text-primary)] group-hover:text-[var(--brand-primary)] transition-colors">
-                    Cash & COD Reconciliation
-                  </h4>
-                  <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                    Match bank deposit slips against booking counter ledger
-                  </p>
-                </div>
-                <ArrowUpRight size={14} className="text-[var(--text-muted)] group-hover:text-[var(--text-primary)] shrink-0" />
-              </Link>
+              {cashDeskEnabled && (
+                <Link
+                  href="/cash-reconciliation"
+                  className="flex items-center justify-between p-3.5 hover:bg-[var(--bg-surface)] transition-colors group"
+                >
+                  <div>
+                    <h4 className="font-bold text-[var(--text-primary)] group-hover:text-[var(--brand-primary)] transition-colors">
+                      Cash &amp; COD Reconciliation
+                    </h4>
+                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                      Match bank deposit slips against booking counter ledger
+                    </p>
+                  </div>
+                  <ArrowUpRight size={14} className="text-[var(--text-muted)] group-hover:text-[var(--text-primary)] shrink-0" />
+                </Link>
+              )}
 
               <Link
                 href="/pricing/lane-rates"

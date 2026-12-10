@@ -13,6 +13,7 @@ import {
   Trash2, Plus
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useOptionalBookingSession } from '@/contexts/BookingSessionContext';
 import WhatsAppButton from '@/components/WhatsAppButton';
 
 function IndiaFlagIcon({ className = "w-4 h-2.5 shrink-0 rounded-xs overflow-hidden shadow-2xs inline-block" }: { className?: string }) {
@@ -597,6 +598,10 @@ function BookContent() {
   const params = useSearchParams();
   const router = useRouter();
   const { isLoggedIn, loading: authLoading, user, refreshUser } = useAuth();
+  const bookingSessionCtx = useOptionalBookingSession();
+  const lastAiSyncRef = useRef<string | null>(null);
+  const lastFormSyncSigRef = useRef<string>('');
+  const suppressFormSyncUntilRef = useRef<number>(0);
 
   // Require sign-in (phone + OTP) before this page renders at all — previously
   // an unauthenticated visitor could fill out the whole form and only got
@@ -962,6 +967,190 @@ function BookContent() {
       }, 50);
     }
   }, []);
+
+  // Bridge AI concierge booking session updates non-destructively into /book
+  useEffect(() => {
+    const sess = bookingSessionCtx?.session;
+    if (!isHydrated || !sess || bookingSessionCtx?.lastUpdatedFrom !== 'ai') return;
+    const marker = `${sess.session_id}:${sess.version}:${sess.updated_at || ''}`;
+    if (lastAiSyncRef.current === marker) return;
+    lastAiSyncRef.current = marker;
+    suppressFormSyncUntilRef.current = Date.now() + 900;
+
+    const pkg = sess.package_data || {};
+    const snd = sess.sender_data || {};
+    const rcv = sess.receiver_data || {};
+    const q = sess.quote_data || {};
+
+    const destCountry = pkg.destination_country || sess.destination_country_name;
+    if (!params.has('country') && destCountry) {
+      setDestinationCountry(destCountry);
+    }
+    const destPin = rcv.postal_code || pkg.destination_pincode;
+    if (!params.has('postal') && destPin) {
+      setDestinationPostal(destPin);
+    }
+    if (typeof pkg.weight_pending === 'boolean') {
+      setWeightPending(pkg.weight_pending);
+    }
+    if (!params.has('weight') && typeof pkg.actual_weight === 'number' && pkg.actual_weight > 0) {
+      setActualWeight(pkg.actual_weight);
+    }
+    if (!params.has('length') && typeof pkg.length === 'number' && pkg.length > 0) {
+      setLengthCm(pkg.length);
+    }
+    if (!params.has('width') && typeof pkg.width === 'number' && pkg.width > 0) {
+      setWidthCm(pkg.width);
+    }
+    if (!params.has('height') && typeof pkg.height === 'number' && pkg.height > 0) {
+      setHeightCm(pkg.height);
+    }
+    if (!params.has('itemType') && pkg.category) {
+      setCategory(pkg.category);
+      setShipmentType(
+        pkg.shipment_type === 'document' || pkg.category === 'Document & Parcels' ? 'document' : 'parcel',
+      );
+    } else if (pkg.shipment_type === 'document' || pkg.shipment_type === 'parcel') {
+      setShipmentType(pkg.shipment_type);
+    }
+    if (pkg.item_description || (typeof pkg.declared_value === 'number' && pkg.declared_value > 0)) {
+      setPackageItems(prev => {
+        const aiDesc = (pkg.item_description || '').trim();
+        const aiVal = typeof pkg.declared_value === 'number' ? pkg.declared_value : 0;
+        if (prev.length > 1 && prev.some(i => i.description.trim())) return prev;
+        if (prev.length === 1 && prev[0].description === aiDesc && prev[0].value === aiVal) return prev;
+        return [{
+          description: aiDesc || prev[0]?.description || '',
+          value: aiVal > 0 ? aiVal : (prev[0]?.value || 0),
+        }];
+      });
+    }
+
+    if (
+      snd.full_name || snd.phone || snd.email || snd.pincode ||
+      snd.address_line1 || snd.address_line2 || snd.city || snd.state
+    ) {
+      setSender(prev => ({
+        ...prev,
+        full_name: snd.full_name || prev.full_name,
+        phone: snd.phone ? cleanIndianMobile(snd.phone) : prev.phone,
+        email: snd.email || prev.email,
+        pincode: snd.pincode || prev.pincode,
+        address1: snd.address_line1 || prev.address1,
+        address2: snd.address_line2 || prev.address2,
+        city: snd.city || prev.city,
+        state: snd.state || prev.state,
+        pickup_date: snd.pickup_date || prev.pickup_date,
+        pickup_slot: snd.pickup_slot || prev.pickup_slot,
+      }));
+    }
+
+    if (
+      rcv.full_name || rcv.phone || rcv.email || rcv.address ||
+      rcv.city || rcv.state || rcv.postal_code
+    ) {
+      setReceiver(prev => ({
+        ...prev,
+        full_name: rcv.full_name || prev.full_name,
+        phone: rcv.phone || prev.phone,
+        email: rcv.email || prev.email,
+        address: rcv.address || prev.address,
+        city: rcv.city || prev.city,
+        state: rcv.state || prev.state,
+        postal_code: rcv.postal_code || prev.postal_code,
+      }));
+    }
+
+    if (q.selected_courier) {
+      setSelectedCourier(prev => (prev !== q.selected_courier ? q.selected_courier! : prev));
+    }
+    if (q.selected_service) {
+      setSelectedService(prev => (prev !== q.selected_service ? q.selected_service! : prev));
+    }
+  }, [isHydrated, bookingSessionCtx?.session, bookingSessionCtx?.lastUpdatedFrom, params]);
+
+  // Debounced Form -> AI session sync (only forwards complete/valid edits without echo loops)
+  useEffect(() => {
+    const sess = bookingSessionCtx?.session;
+    const patchFromForm = bookingSessionCtx?.patchFromForm;
+    if (!isHydrated || !sess || !patchFromForm || sess.shipment_id) return;
+    if (Date.now() < suppressFormSyncUntilRef.current) return;
+
+    const cleanSenderPhone = sender.phone && validateIndianPhone(sender.phone).valid ? sender.phone.trim() : undefined;
+    const cleanSenderEmail = sender.email && validateEmail(sender.email, false).valid ? sender.email.trim().toLowerCase() : undefined;
+    const cleanSenderPin = sender.pincode && /^[1-8]\d{5}$/.test(sender.pincode.trim()) ? sender.pincode.trim() : undefined;
+    const cleanReceiverEmail = receiver.email && validateEmail(receiver.email, false).valid ? receiver.email.trim().toLowerCase() : undefined;
+    const cleanDestPostal = destinationPostal && validatePostalCode(destinationPostal, destinationCountry).valid ? destinationPostal.trim().toUpperCase() : undefined;
+
+    const payload = {
+      package_data: {
+        origin_country: 'India',
+        destination_country: destinationCountry && !isDomesticDestination(destinationCountry) ? destinationCountry : undefined,
+        destination_pincode: cleanDestPostal,
+        shipment_type: shipmentType,
+        category: category || undefined,
+        actual_weight: !weightPending && actualWeight >= 0.1 ? actualWeight : undefined,
+        weight_pending: weightPending,
+        length: typeof lengthCm === 'number' && lengthCm > 0 ? lengthCm : undefined,
+        width: typeof widthCm === 'number' && widthCm > 0 ? widthCm : undefined,
+        height: typeof heightCm === 'number' && heightCm > 0 ? heightCm : undefined,
+        item_description: itemDescription.trim().length >= 3 ? itemDescription.trim() : undefined,
+        declared_value: shipmentType === 'document' ? 0 : (declaredValue > 0 && declaredValue <= 25000 ? declaredValue : undefined),
+      },
+      sender_data: {
+        full_name: sender.full_name.trim().length >= 2 ? sender.full_name.trim() : undefined,
+        phone: cleanSenderPhone,
+        email: cleanSenderEmail,
+        pincode: cleanSenderPin,
+        address_line1: sender.address1.trim().length >= 5 ? sender.address1.trim() : undefined,
+        address_line2: sender.address2.trim() || undefined,
+        city: sender.city && validateIndianCity(sender.city).valid ? sender.city.trim() : undefined,
+        state: sender.state && validateIndianState(sender.state).valid ? (validateIndianState(sender.state).canonical || sender.state.trim()) : undefined,
+        pickup_date: sender.pickup_date || undefined,
+        pickup_slot: sender.pickup_slot || undefined,
+      },
+      receiver_data: {
+        full_name: receiver.full_name.trim().length >= 2 ? receiver.full_name.trim() : undefined,
+        phone: receiver.phone.trim().length >= 7 ? receiver.phone.trim() : undefined,
+        email: cleanReceiverEmail,
+        address: receiver.address.trim().length >= 5 ? receiver.address.trim() : undefined,
+        city: receiver.city.trim().length >= 2 ? receiver.city.trim() : undefined,
+        state: receiver.state.trim().length >= 2 ? receiver.state.trim() : undefined,
+        postal_code: cleanDestPostal,
+      },
+      selected_courier: selectedCourier || undefined,
+      selected_service: selectedService || undefined,
+    };
+
+    const sig = JSON.stringify(payload);
+    if (sig === lastFormSyncSigRef.current) return;
+
+    const timer = setTimeout(() => {
+      if (Date.now() < suppressFormSyncUntilRef.current) return;
+      lastFormSyncSigRef.current = sig;
+      void patchFromForm(payload);
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [
+    isHydrated,
+    bookingSessionCtx?.session,
+    bookingSessionCtx?.patchFromForm,
+    destinationCountry,
+    destinationPostal,
+    shipmentType,
+    category,
+    itemDescription,
+    declaredValue,
+    actualWeight,
+    weightPending,
+    lengthCm,
+    widthCm,
+    heightCm,
+    sender,
+    receiver,
+    selectedCourier,
+    selectedService,
+  ]);
 
   // Save to localStorage whenever form state changes (only AFTER hydration is done)
   useEffect(() => {

@@ -19,6 +19,7 @@ from app.ai.governance.confirmation import (
     validate_pending_confirmation,
 )
 from app.ai.governance.guardrails import guardrail_engine
+from app.core.redis_state import SharedSessionStore, sync_agent_session
 from app.ai.llm_client import llm_client
 from app.ai.prompts import COUPON_EXTRACTION_PROMPT
 from app.ai.tools.registry import tool_registry
@@ -172,12 +173,10 @@ def _format_summary(payload: Dict[str, Any]) -> str:
 
 class CouponConversationAgent:
     def __init__(self):
-        self._sessions: Dict[str, CouponSession] = {}
+        self._sessions = SharedSessionStore("coupon_agent", CouponSession)
 
     def get_or_create_session(self, session_id: str) -> CouponSession:
-        if session_id not in self._sessions:
-            self._sessions[session_id] = CouponSession(session_id)
-        return self._sessions[session_id]
+        return self._sessions.get_or_create(session_id)
 
     def hydrate_session(self, session_id: str, history: List[Dict[str, str]], state: Dict[str, Any]) -> CouponSession:
         session = CouponSession(session_id)
@@ -186,7 +185,7 @@ class CouponConversationAgent:
         session.pending_confirmation = bool(state.get("pending_confirmation"))
         session.pending_intent = state.get("pending_intent")
         session.pending_confirmation_record = state.get("pending_confirmation_record")
-        self._sessions[session_id] = session
+        self._sessions.save(session_id, session)
         return session
 
     def get_session_history(self, session_id: str) -> List[Dict[str, str]]:
@@ -214,6 +213,7 @@ class CouponConversationAgent:
         session.pending_intent = None
         session.pending_confirmation_record = None
 
+    @sync_agent_session
     async def handle_message(
         self,
         message: str,

@@ -42,8 +42,11 @@ export interface PackageDetailsData {
   destination_city?: string | null;
   destination_state?: string | null;
   destination_pincode?: string | null;
+  shipment_type?: string | null;
   category?: string | null;
   actual_weight?: number | null;
+  weight_pending?: boolean;
+  dimensions_skipped?: boolean;
   length?: number | null;
   width?: number | null;
   height?: number | null;
@@ -62,6 +65,8 @@ export interface SenderDetailsData {
   email?: string | null;
   address_line1?: string | null;
   address_line2?: string | null;
+  address_line2_skipped?: boolean;
+  address_pending?: boolean;
   house_no?: string | null;
   street?: string | null;
   locality?: string | null;
@@ -80,6 +85,8 @@ export interface ReceiverDetailsData {
   full_name?: string | null;
   phone?: string | null;
   email?: string | null;
+  email_skipped?: boolean;
+  address_pending?: boolean;
   address?: string | null;
   house_no?: string | null;
   street?: string | null;
@@ -241,11 +248,28 @@ export interface BookingSessionConfirmIn {
   idempotency_key?: string | null;
 }
 
+export interface AutocorrectionOut {
+  field: string;
+  original: string;
+  corrected: string;
+  note: string;
+}
+
+export interface RejectedFieldOut {
+  field: string;
+  label: string;
+  submitted_value: string;
+  reason: string;
+  expected_format: string;
+  example?: string | null;
+}
+
 export interface BookingMessageTurnOut {
   reply: string;
   intent: string;
   action_type:
     | 'collect'
+    | 'validation_error'
     | 'quoted'
     | 'recommend'
     | 'review'
@@ -257,6 +281,8 @@ export interface BookingMessageTurnOut {
     | 'auth_required'
     | string;
   session: CustomerBookingSessionOut;
+  autocorrections?: AutocorrectionOut[];
+  rejected_fields?: RejectedFieldOut[];
   payment_checkout?: Record<string, any> | null;
   tracking_summary?: Record<string, any> | null;
   history_items?: Record<string, any>[];

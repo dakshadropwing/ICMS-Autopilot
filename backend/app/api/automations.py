@@ -14,13 +14,18 @@ from app.ai.automation.executor import execute_automation
 from app.ai.automation.scheduler import automation_scheduler
 from app.ai.automation.triggers import AutomationEventType, AutomationTrigger
 from app.core.deps import get_tenant_id, require_role
+from app.core.tenant import require_tenant_feature
 from app.database import SessionLocal
 from app.models.shipment import Shipment
 from app.models.user import User
 
 _require_ops = require_role("superadmin", "admin", "operations")
 
-router = APIRouter(prefix="/automations", tags=["AI Automation Engine"])
+router = APIRouter(
+    prefix="/automations",
+    tags=["AI Automation Engine"],
+    dependencies=[Depends(require_tenant_feature("automation_workflows"))],
+)
 
 
 def get_db():

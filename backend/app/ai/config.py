@@ -3,8 +3,24 @@ Configuration module for UniEx Conversational AI and RAG system.
 """
 
 import os
+from pathlib import Path
 from typing import List, Optional
 from pydantic_settings import BaseSettings
+
+_BACKEND_ROOT = Path(__file__).resolve().parents[2]
+_DEFAULT_VECTOR_STORE = str(_BACKEND_ROOT / "app" / "ai" / "rag" / "knowledge_store.json")
+
+
+def resolve_vector_store_path(raw_path: Optional[str]) -> str:
+    """Resolve VECTOR_STORE_PATH without duplicating `backend/backend/...` when CWD is `backend/`."""
+    candidate = (raw_path or "").strip() or _DEFAULT_VECTOR_STORE
+    p = Path(candidate)
+    if p.is_absolute():
+        return str(p)
+    normalized = candidate.replace("\\", "/")
+    if normalized.startswith("backend/"):
+        normalized = normalized[len("backend/"):]
+    return str(_BACKEND_ROOT / normalized)
 
 
 class AIConfig(BaseSettings):
@@ -31,7 +47,7 @@ class AIConfig(BaseSettings):
     # Embedding settings
     EMBEDDING_PROVIDER: str = "local"  # "openai", "gemini", or "local"
     EMBEDDING_MODEL: str = "text-embedding-3-small"
-    VECTOR_STORE_PATH: str = "backend/app/ai/rag/knowledge_store.json"
+    VECTOR_STORE_PATH: str = _DEFAULT_VECTOR_STORE
 
     # RAG parameters
     RAG_TOP_K: int = 4
@@ -68,6 +84,19 @@ class AIConfig(BaseSettings):
 
 
 ai_settings = AIConfig()
+
+try:
+    from app.core.config import settings as _core_settings
+    if not ai_settings.GEMINI_API_KEY and getattr(_core_settings, "GEMINI_API_KEY", ""):
+        ai_settings.GEMINI_API_KEY = _core_settings.GEMINI_API_KEY
+    if not ai_settings.OPENAI_API_KEY and getattr(_core_settings, "OPENAI_API_KEY", ""):
+        ai_settings.OPENAI_API_KEY = _core_settings.OPENAI_API_KEY
+    if not ai_settings.ANTHROPIC_API_KEY and getattr(_core_settings, "ANTHROPIC_API_KEY", ""):
+        ai_settings.ANTHROPIC_API_KEY = _core_settings.ANTHROPIC_API_KEY
+    if ai_settings.LLM_PROVIDER == "mock" and getattr(_core_settings, "LLM_PROVIDER", "mock") != "mock":
+        ai_settings.LLM_PROVIDER = _core_settings.LLM_PROVIDER
+except Exception:
+    pass
 
 # Auto-detect provider if keys are present
 if ai_settings.GEMINI_API_KEY and ai_settings.LLM_PROVIDER == "mock":

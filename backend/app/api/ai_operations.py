@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.deps import get_db, get_tenant_id, require_role
+from app.core.tenant import require_tenant_feature
 from app.middleware import limiter
 from app.models.user import User
 from app.schemas.ai import OperationsRequestIn, OperationsRequestResponse
@@ -25,7 +26,11 @@ from app.services import ai_operations_service
 # staff-role tuple for shipment-adjacent operations endpoints.
 OPS_ROLES = ("superadmin", "admin", "pickup_executive", "operations", "finance", "hub_manager")
 
-router = APIRouter(prefix="/ai/operations", tags=["ai-operations"])
+router = APIRouter(
+    prefix="/ai/operations",
+    tags=["ai-operations"],
+    dependencies=[Depends(require_tenant_feature("ai_ops_copilot"))],
+)
 
 
 @router.post("/request", response_model=OperationsRequestResponse)

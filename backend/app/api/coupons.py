@@ -19,6 +19,7 @@ from app.core.deps import get_db, require_role, get_tenant_id, resolve_tenant_fr
 from app.models.coupon import Coupon
 from app.models.user import User
 from app.models.email_otp import EmailOTP
+from app.services import coupon_service
 
 router = APIRouter(prefix="/coupons", tags=["coupons"])
 
@@ -77,15 +78,45 @@ class CouponCreate(BaseModel):
     code: str
     description: Optional[str] = None
     discount_type: str = "percentage"  # percentage | fixed
-    discount_value: float = Field(..., gt=0)
+    discount_value: float
     min_order_amount: float = Field(0.0, ge=0)
     max_discount_amount: Optional[float] = Field(None, ge=0)
     is_active: bool = True
     max_uses: Optional[int] = Field(None, ge=1)
     max_uses_per_user: Optional[int] = Field(None, ge=1)
+    valid_days: int = 30
     valid_from: Optional[datetime.datetime] = None
     valid_until: Optional[datetime.datetime] = None
     eligible_for: Optional[str] = None
+    approval_code: Optional[str] = None
+
+
+class CouponApprovalCreate(BaseModel):
+    requested_by_user_id: int
+    code: str
+    discount_type: str = "percentage"
+    discount_value: float
+    min_order_amount: float = 0.0
+    max_uses: Optional[int] = None
+    valid_days: int = 30
+    ttl_hours: int = 24
+    reason: Optional[str] = None
+
+
+class CouponApprovalOut(BaseModel):
+    id: int
+    approval_code: str
+    coupon_code: str
+    requested_by_user_id: int
+    approved_by_user_id: int
+    discount_type: str
+    discount_value: float
+    max_uses: Optional[int] = None
+    status: str
+    expires_at: datetime.datetime
+
+    class Config:
+        from_attributes = True
 
 
 class CouponUpdate(BaseModel):
@@ -394,6 +425,15 @@ def validate_coupon(req: CouponValidateRequest, request: Request, db: Session = 
                 message=f"This promo code is available only for {readable} customers. Please confirm your eligibility."
             )
 
+    if coupon.discount_value is None or coupon.discount_value <= 0 or (
+        coupon.discount_type == "percentage" and coupon.discount_value > 100.0
+    ):
+        return CouponValidateResponse(
+            valid=False, code=code_clean, discount_type=coupon.discount_type,
+            discount_value=0.0, discount_amount=0.0, final_amount=req.order_amount,
+            message="This promo code configuration is invalid."
+        )
+
     # Calculate discount
     if coupon.discount_type == "percentage":
         discount = (req.order_amount * coupon.discount_value) / 100.0
@@ -438,41 +478,75 @@ def list_coupons_admin(
 
 
 # 210 is not a real HTTP status code; created resources return 201.
+@router.post("/admin/approvals", response_model=CouponApprovalOut, status_code=201)
+def issue_coupon_approval_admin(
+    req: CouponApprovalCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*tuple(coupon_service.COUPON_APPROVER_ROLES))),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Manager: issue a single-use, payload-bound approval code for high-discount or uncapped coupons."""
+    ip_address = request.client.host if request.client else None
+    try:
+        return coupon_service.issue_coupon_approval(
+            db,
+            tenant_id=tenant_id,
+            approver=current_user,
+            requested_by_user_id=req.requested_by_user_id,
+            code=req.code,
+            discount_type=req.discount_type,
+            discount_value=req.discount_value,
+            min_order_amount=req.min_order_amount,
+            max_uses=req.max_uses,
+            valid_days=req.valid_days,
+            ttl_hours=req.ttl_hours,
+            reason=req.reason,
+            ip_address=ip_address,
+        )
+    except coupon_service.CouponValidationError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+
 @router.post("/admin", response_model=CouponOut, status_code=201)
 def create_coupon_admin(
     req: CouponCreate,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*_COUPON_ADMIN_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
-    """Admin: create a new promo code (tenant-scoped)."""
-    code_clean = req.code.strip().upper()
-    existing = db.query(Coupon).filter(
-        Coupon.code == code_clean,
-        Coupon.tenant_id == tenant_id,
-    ).first()
-    if existing:
-        raise HTTPException(status_code=400, detail=f"Coupon code '{code_clean}' already exists.")
-
-    coupon = Coupon(
-        code=code_clean,
-        tenant_id=tenant_id,
-        description=req.description,
-        discount_type=req.discount_type,
-        discount_value=req.discount_value,
-        min_order_amount=req.min_order_amount,
-        max_discount_amount=req.max_discount_amount,
-        is_active=req.is_active,
-        max_uses=req.max_uses,
-        max_uses_per_user=req.max_uses_per_user,
-        valid_from=req.valid_from,
-        valid_until=req.valid_until,
-        eligible_for=req.eligible_for,
-    )
-    db.add(coupon)
-    db.commit()
-    db.refresh(coupon)
-    return coupon
+    """Admin: create a new promo code (tenant-scoped, bounds-validated, approval-checked)."""
+    ip_address = request.client.host if request.client else None
+    # High percentage discounts (> 15%) always require a valid approval_code.
+    # Uncapped low-percentage coupons require approval_code for non-superadmin staff.
+    is_high_pct = (req.discount_type or "").strip().lower() == "percentage" and req.discount_value > coupon_service.APPROVAL_THRESHOLD_PCT
+    enforce_gate = bool(is_high_pct or (req.approval_code is not None and req.approval_code.strip() != "") or current_user.role != "superadmin")
+    try:
+        return coupon_service.create_coupon_checked(
+            db,
+            tenant_id=tenant_id,
+            actor_user_id=current_user.id,
+            code=req.code,
+            discount_type=req.discount_type,
+            discount_value=req.discount_value,
+            min_order_amount=req.min_order_amount,
+            max_discount_amount=req.max_discount_amount,
+            max_uses=req.max_uses,
+            max_uses_per_user=req.max_uses_per_user,
+            valid_days=req.valid_days,
+            valid_from=req.valid_from,
+            valid_until=req.valid_until,
+            eligible_for=req.eligible_for,
+            is_active=req.is_active,
+            description=req.description,
+            approval_code=req.approval_code,
+            enforce_approval_gate=enforce_gate,
+            audit_actor=current_user,
+            ip_address=ip_address,
+        )
+    except coupon_service.CouponValidationError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
 
 
 @router.patch("/admin/{coupon_id}", response_model=CouponOut)

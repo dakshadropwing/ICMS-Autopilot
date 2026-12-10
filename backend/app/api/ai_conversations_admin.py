@@ -137,6 +137,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_db, get_tenant_id
+from app.core.tenant import require_tenant_feature
 from app.models.user import User
 from app.schemas.ai import (
     AIConversationDetailOut,
@@ -150,7 +151,11 @@ from app.services import ai_conversation_console_service as console_service
 from app.services import ai_conversation_takeover_service as takeover_service
 from app.services.ai_conversation_takeover_service import TakeoverError
 
-router = APIRouter(prefix="/admin/ai-conversations", tags=["admin-ai-conversations"])
+router = APIRouter(
+    prefix="/admin/ai-conversations",
+    tags=["admin-ai-conversations"],
+    dependencies=[Depends(require_tenant_feature("ai_customer_concierge"))],
+)
 
 # General "who may see that a non-support AI conversation happened" gate —
 # unchanged, and deliberately NOT the single support-permission source of

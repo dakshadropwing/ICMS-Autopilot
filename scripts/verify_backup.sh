@@ -20,11 +20,21 @@ bad()  { echo "  FAIL  $*"; fail=1; }
 
 echo "verifying $(basename "$file")"
 [[ -s "$file" ]] && ok "non-empty ($(du -h "$file" | cut -f1))" || bad "empty file"
-mode="$(stat -c %a "$file")"
+if stat -c %a "$file" >/dev/null 2>&1; then
+  mode="$(stat -c %a "$file")"
+  mtime="$(stat -c %y "$file" | cut -d. -f1)"
+else
+  mode="$(stat -f %Lp "$file")"
+  mtime="$(stat -f %Sm -t '%Y-%m-%d %H:%M:%S' "$file")"
+fi
 [[ "$mode" =~ ^[0-7]00$ ]] && ok "permissions $mode" || bad "permissions $mode (backups hold every tenant's data: chmod 600)"
-echo "  info  written $(stat -c %y "$file" | cut -d. -f1)"
+echo "  info  written $mtime"
 if [[ -f "$file.sha256" ]]; then
-  ( cd "$(dirname "$file")" && sha256sum -c --quiet "$(basename "$file").sha256" ) && ok "SHA-256 matches" || bad "SHA-256 mismatch"
+  if command -v sha256sum >/dev/null 2>&1; then
+    ( cd "$(dirname "$file")" && sha256sum -c --quiet "$(basename "$file").sha256" ) && ok "SHA-256 matches" || bad "SHA-256 mismatch"
+  else
+    ( cd "$(dirname "$file")" && shasum -a 256 -c --quiet "$(basename "$file").sha256" ) && ok "SHA-256 matches" || bad "SHA-256 mismatch"
+  fi
 else
   bad "no $(basename "$file").sha256 next to the file"
 fi

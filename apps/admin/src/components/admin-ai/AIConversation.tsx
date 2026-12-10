@@ -87,7 +87,7 @@ export default function AIConversation({
             onQuickPrompt={(p) => onSend(p)}
           />
 
-          <div className="border-t border-white/[0.06] bg-[#0B0F17]/95 px-4 pb-4 pt-3 backdrop-blur-xs">
+          <div className="shrink-0 border-t border-white/[0.06] bg-[#0B0F17]/95 px-4 pb-5 pt-3.5 sm:px-8 backdrop-blur-md">
             <AIComposer
               value={composerValue}
               sending={sending}

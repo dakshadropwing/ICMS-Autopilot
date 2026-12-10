@@ -73,6 +73,7 @@ from app.ai.governance.guardrails import guardrail_engine
 from app.ai.llm_client import llm_client
 from app.ai.prompts import CUSTOMER_SUPPORT_EXTRACTION_PROMPT
 from app.ai.tools.registry import tool_registry
+from app.core.redis_state import SharedSessionStore, sync_agent_session
 from app.schemas.ai import SupportExtraction
 
 logger = logging.getLogger("icms.ai.agents.customer_support_agent")
@@ -124,12 +125,10 @@ def _parse_extraction(raw_text: str) -> Optional[SupportExtraction]:
 
 class CustomerSupportAgent:
     def __init__(self):
-        self._sessions: Dict[str, SupportSession] = {}
+        self._sessions = SharedSessionStore("customer_support_agent", SupportSession)
 
     def get_or_create_session(self, session_id: str) -> SupportSession:
-        if session_id not in self._sessions:
-            self._sessions[session_id] = SupportSession(session_id)
-        return self._sessions[session_id]
+        return self._sessions.get_or_create(session_id)
 
     def hydrate_session(
         self,
@@ -147,7 +146,7 @@ class CustomerSupportAgent:
         session.active_ticket_number = state.get("active_ticket_number")
         session.active_claim_id = state.get("active_claim_id")
         session.active_claim_number = state.get("active_claim_number")
-        self._sessions[session_id] = session
+        self._sessions.save(session_id, session)
         return session
 
     def get_session_history(self, session_id: str) -> List[Dict[str, str]]:
@@ -212,6 +211,7 @@ class CustomerSupportAgent:
             "ticket_id": data["ticket_id"], "ticket_number": data["ticket_number"], "missing_fields": [],
         }
 
+    @sync_agent_session
     async def handle_message(
         self,
         message: str,
@@ -280,12 +280,19 @@ class CustomerSupportAgent:
             return result
 
         intent = extraction.intent
-        if intent in ("unclear", "general_question") and session.last_reference and re.search(
-            r"\b(?:courier|carrier|status|where|deliver(?:ed|y)?|eta|delay|hold|that shipment|same shipment)\b",
-            clean_input,
-            re.IGNORECASE,
-        ):
-            intent = "track_shipment"
+        if intent in ("unclear", "general_question"):
+            ref_in_text = re.search(r"\b((?:BK|UNX|ICMS|AWB)-[A-Z0-9-]+)\b", clean_input, re.IGNORECASE)
+            if ref_in_text and not extraction.reference:
+                extraction.reference = ref_in_text.group(1).upper()
+                session.last_reference = extraction.reference
+            if (session.last_reference or ref_in_text) and re.search(
+                r"\b(?:courier|carrier|status|where|track(?:ing)?|deliver(?:ed|y)?|eta|delay|hold|that shipment|same shipment|parcel|package)\b",
+                clean_input,
+                re.IGNORECASE,
+            ):
+                intent = "track_shipment"
+            elif re.search(r"\b(?:track(?:ing)?|where\s+is\s+my\s+(?:parcel|package|shipment))\b", clean_input, re.IGNORECASE):
+                intent = "track_shipment"
 
         # Dedicated honest guidance for ops/privacy requests before falling through to tracking/menu
         lower_c = clean_input.lower()

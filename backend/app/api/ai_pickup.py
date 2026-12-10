@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.deps import get_db, get_tenant_id, require_role
+from app.core.tenant import require_tenant_feature
 from app.middleware import limiter
 from app.models.user import User
 from app.schemas.ai import PickupAgentRequestIn, PickupAgentResponse
@@ -26,7 +27,11 @@ from app.services import ai_pickup_service
 # role set for the manual pickup-assignment route this agent wraps.
 OPS_ROLES = ("superadmin", "admin", "operations", "hub_manager")
 
-router = APIRouter(prefix="/ai/pickup", tags=["ai-pickup"])
+router = APIRouter(
+    prefix="/ai/pickup",
+    tags=["ai-pickup"],
+    dependencies=[Depends(require_tenant_feature("ai_ops_copilot"))],
+)
 
 
 @router.post("/message", response_model=PickupAgentResponse)

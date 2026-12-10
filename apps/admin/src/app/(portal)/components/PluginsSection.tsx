@@ -5,7 +5,8 @@ import {
   Boxes, ShieldCheck, CheckCircle2, Zap, ArrowUpRight,
   Settings, RefreshCw, AlertCircle, ExternalLink, Sliders,
   Building2, Users, MessageCircle, Globe, Printer, Banknote, Code,
-  Check, X, Sparkles, HelpCircle, ChevronRight
+  Check, X, Sparkles, HelpCircle, ChevronRight, Bot, Headphones,
+  Cpu, Wallet, Megaphone, FileScan, Workflow, Lock
 } from 'lucide-react';
 import { tenantApi } from '@uniex/api-client';
 import { Button } from '@uniex/shared-ui';
@@ -36,6 +37,9 @@ export interface PluginItem {
   is_addon: boolean;
   requires_setup: boolean;
   setup_route?: string | null;
+  plugin_type?: string;
+  parent_key?: string | null;
+  blocked_reason?: string | null;
 }
 
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -47,9 +51,19 @@ const ICON_MAP: Record<string, React.ElementType> = {
   Banknote,
   Code,
   Boxes,
+  Sparkles,
+  Bot,
+  Headphones,
+  Cpu,
+  Wallet,
+  Megaphone,
+  FileScan,
+  Workflow,
 };
 
 const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string }> = {
+  ai: { bg: 'bg-emerald-50 dark:bg-emerald-950/50', text: 'text-emerald-700 dark:text-emerald-300', border: 'border-emerald-300 dark:border-emerald-700/70' },
+  automation: { bg: 'bg-violet-50 dark:bg-violet-950/40', text: 'text-violet-700 dark:text-violet-300', border: 'border-violet-200 dark:border-violet-800/60' },
   operations: { bg: 'bg-emerald-50 dark:bg-emerald-950/40', text: 'text-emerald-700 dark:text-emerald-300', border: 'border-emerald-200 dark:border-emerald-800/60' },
   crm: { bg: 'bg-blue-50 dark:bg-blue-950/40', text: 'text-blue-700 dark:text-blue-300', border: 'border-blue-200 dark:border-blue-800/60' },
   messaging: { bg: 'bg-green-50 dark:bg-green-950/40', text: 'text-green-700 dark:text-green-300', border: 'border-green-200 dark:border-green-800/60' },
@@ -57,6 +71,14 @@ const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string
   finance: { bg: 'bg-amber-50 dark:bg-amber-950/40', text: 'text-amber-700 dark:text-amber-300', border: 'border-amber-200 dark:border-amber-800/60' },
   developer: { bg: 'bg-indigo-50 dark:bg-indigo-950/40', text: 'text-indigo-700 dark:text-indigo-300', border: 'border-indigo-200 dark:border-indigo-800/60' },
 };
+
+function formatBlockedReason(reason?: string | null): string | null {
+  if (!reason) return null;
+  if (reason === 'AI_DISABLED_GLOBAL') return 'Platform AI Kill-Switch OFF';
+  if (reason === 'AI_PILOT_RESTRICTED') return 'Pilot Allowlist Restricted';
+  if (reason.startsWith('PARENT_DISABLED:')) return `Requires ${reason.split(':')[1] === 'ai_agent' ? 'AI-CORE' : reason.split(':')[1]}`;
+  return reason;
+}
 
 export default function PluginsSection() {
   const [plugins, setPlugins] = useState<PluginItem[]>([]);
@@ -116,9 +138,15 @@ export default function PluginsSection() {
       const res = await api.togglePlugin(plugin.key, newStatus);
       const enabled = typeof res?.is_enabled === 'boolean' ? res.is_enabled : newStatus;
 
-      setPlugins(prev =>
-        prev.map(p => (p.key === plugin.key ? { ...p, is_enabled: enabled } : p))
-      );
+      // Refresh full plugin list so parent switches (AI-CORE) cascade live onto children and billing KPIs.
+      const refreshed = api.getPlugins ? await api.getPlugins() : null;
+      if (Array.isArray(refreshed)) {
+        setPlugins(refreshed);
+      } else {
+        setPlugins(prev =>
+          prev.map(p => (p.key === plugin.key ? { ...p, is_enabled: enabled } : p))
+        );
+      }
       showToast(res?.message || `${plugin.name} ${enabled ? 'activated' : 'deactivated'}.`);
       // Sidebar sections and route locks read the feature flags; refresh them
       // now instead of waiting for the next full page load.
@@ -173,7 +201,7 @@ export default function PluginsSection() {
     }
   };
 
-  const categories = ['all', 'operations', 'crm', 'messaging', 'branding', 'finance', 'developer'];
+  const categories = ['all', 'ai', 'automation', 'operations', 'crm', 'messaging', 'branding', 'finance', 'developer'];
   const filteredPlugins = filterCategory === 'all'
     ? plugins
     : plugins.filter(p => p.category === filterCategory);
@@ -223,23 +251,23 @@ export default function PluginsSection() {
 
       {/* Header Intro */}
       <PageIntro
-        title="Modular Software Plugins (Zero-AI)"
-        description="Expand your core ERP logistics stack with deterministic, enterprise-grade pure software add-ons. Zero non-deterministic LLMs or external AI agent dependencies."
+        title="ICMS AUTOPILOT — Plugins, AI Agents & Automations"
+        description="Enable or disable governed AI copilots, automated 16-workflow rules, and deterministic logistics software modules per organization."
       />
 
-      {/* Zero-AI Architecture Banner */}
+      {/* ICMS AUTOPILOT Architecture Banner */}
       <div className="p-5 rounded-2xl bg-gradient-to-r from-zinc-900 via-zinc-800 to-zinc-900 text-white border border-zinc-700/80 shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="p-3 bg-white/10 rounded-xl backdrop-blur-sm border border-white/10">
-            <ShieldCheck size={26} className="text-emerald-400" />
+            <Sparkles size={26} className="text-emerald-400" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">ICMS Standard Architecture</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">100% Deterministic</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">ICMS AUTOPILOT Architecture</span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Governed AI + Deterministic Core</span>
             </div>
             <p className="text-xs text-zinc-300 mt-1 max-w-2xl leading-relaxed">
-              Every add-on is engineered as high-throughput, mission-critical business software. Zero hallucinations, strict cryptographic audit logs, and sub-millisecond barcode scan latencies.
+              Every toggle enforces real runtime control across UI navigation, API endpoints, AI tool execution, and background schedulers—backed by tenant isolation, cost budgets, and human approval gates.
             </p>
           </div>
         </div>
@@ -284,14 +312,14 @@ export default function PluginsSection() {
 
         <div className="p-5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-sm">
           <div className="flex items-center justify-between text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider">
-            <span>Platform Standard</span>
+            <span>Platform Edition</span>
             <Zap size={18} className="text-amber-500" />
           </div>
           <p className="text-2xl font-black mt-2 text-[var(--text-primary)]">
-            v3.0 <span className="text-xs font-semibold text-[var(--text-secondary)]">ICMS Standard</span>
+            v3.0 <span className="text-xs font-semibold text-[var(--text-secondary)]">ICMS AUTOPILOT</span>
           </p>
           <p className="text-[11px] text-[var(--text-secondary)] mt-2">
-            Deterministic state machines & microsecond ZPL rendering.
+            Governed AI copilots, automated workflows &amp; microsecond ZPL rendering.
           </p>
         </div>
       </div>
@@ -319,6 +347,8 @@ export default function PluginsSection() {
           const Icon = ICON_MAP[plugin.icon] || Boxes;
           const catColors = CATEGORY_COLORS[plugin.category] || CATEGORY_COLORS.operations;
           const isToggling = actionLoading === plugin.key;
+          const blockedLabel = formatBlockedReason(plugin.blocked_reason);
+          const isLockedOff = Boolean(plugin.blocked_reason) && !plugin.is_enabled;
 
           return (
             <div
@@ -337,7 +367,7 @@ export default function PluginsSection() {
                       <Icon size={20} />
                     </div>
                     <div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
                           {plugin.code}
                         </span>
@@ -345,9 +375,19 @@ export default function PluginsSection() {
                           <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50">
                             Included in Plan
                           </span>
+                        ) : plugin.parent_key === 'ai_agent' && plugin.price_monthly === 0 ? (
+                          <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50">
+                            AI Sub-Module
+                          </span>
                         ) : (
                           <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/50">
                             Add-on Module
+                          </span>
+                        )}
+                        {blockedLabel && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+                            <Lock size={10} />
+                            {blockedLabel}
                           </span>
                         )}
                       </div>
@@ -356,11 +396,11 @@ export default function PluginsSection() {
                   </div>
 
                   {/* Toggle Switch */}
-                  <label className="relative inline-flex items-center cursor-pointer">
+                  <label className={`relative inline-flex items-center ${isLockedOff ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`} title={blockedLabel || undefined}>
                     <input
                       type="checkbox"
                       checked={plugin.is_enabled}
-                      disabled={isToggling}
+                      disabled={isToggling || isLockedOff}
                       onChange={() => handleToggle(plugin)}
                       aria-label={`${plugin.is_enabled ? 'Disable' : 'Enable'} ${plugin.name}`}
                       className="sr-only peer"
@@ -394,6 +434,8 @@ export default function PluginsSection() {
                   <div className="text-sm font-black text-[var(--text-primary)] tabular-nums">
                     {plugin.included_in_plan ? (
                       <span className="text-emerald-600 dark:text-emerald-400 font-bold">₹0 (Plan Covered)</span>
+                    ) : plugin.parent_key === 'ai_agent' && plugin.price_monthly === 0 ? (
+                      <span className="text-emerald-600 dark:text-emerald-400 font-bold">Bundled in AI-CORE</span>
                     ) : (
                       <>₹{plugin.price_monthly.toLocaleString('en-IN')}<span className="text-[10px] font-normal text-[var(--text-secondary)]">/mo</span></>
                     )}

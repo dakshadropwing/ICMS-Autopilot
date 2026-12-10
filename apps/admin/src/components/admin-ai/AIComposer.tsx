@@ -39,8 +39,8 @@ export default function AIComposer({
   };
 
   return (
-    <div className={`w-full ${centered ? 'max-w-2xl' : 'max-w-3xl'} mx-auto`}>
-      <div className="relative flex flex-col rounded-2xl border border-white/10 bg-[#151C2B] px-4 py-3 shadow-lg transition-colors focus-within:border-emerald-500/40">
+    <div className={`w-full ${centered ? 'max-w-3xl' : 'max-w-4xl'} mx-auto`}>
+      <div className="relative flex flex-col rounded-2xl border border-white/12 bg-[#141B29] px-4 py-3.5 shadow-xl transition-colors focus-within:border-emerald-500/50 focus-within:ring-2 focus-within:ring-emerald-500/15">
         <textarea
           ref={textareaRef}
           rows={centered ? 2 : 1}
@@ -48,7 +48,7 @@ export default function AIComposer({
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Ask UniEx anything about your operations..."
+          placeholder="Ask ICMS-AUTOPILOT anything about your operations..."
           className="max-h-44 w-full resize-none bg-transparent pr-11 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none disabled:opacity-60"
         />
 

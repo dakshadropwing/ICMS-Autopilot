@@ -7,12 +7,13 @@ import os
 import math
 from typing import List, Dict, Any, Optional, Tuple
 
+from app.ai.config import ai_settings, resolve_vector_store_path
 from app.ai.rag.chunking import DocumentChunk
 
 
 class VectorStore:
     def __init__(self, persistence_path: Optional[str] = None):
-        self.persistence_path = persistence_path or "backend/app/ai/rag/knowledge_store.json"
+        self.persistence_path = resolve_vector_store_path(persistence_path or ai_settings.VECTOR_STORE_PATH)
         self.chunks: Dict[str, DocumentChunk] = {}
         self.vectors: Dict[str, List[float]] = {}
         self.load_if_exists()
@@ -27,19 +28,43 @@ class VectorStore:
         for chunk, vector in zip(chunks, vectors):
             self.add_chunk(chunk, vector)
 
+    @staticmethod
+    def chunk_matches_tenant(
+        chunk: DocumentChunk,
+        tenant_id: Optional[int],
+        include_shared: bool = True,
+    ) -> bool:
+        """Enforce strict tenant isolation for knowledge chunks (D-8).
+
+        - If `tenant_id` is set: return only chunks owned by `tenant_id`
+          (or unscoped default platform chunks `tenant_id is None` when `include_shared=True`).
+        - If `tenant_id` is None: return only unscoped default chunks (`chunk.tenant_id is None`),
+          never leaking any private tenant's chunks.
+        """
+        if tenant_id is None:
+            return chunk.tenant_id is None
+        if chunk.tenant_id == int(tenant_id):
+            return True
+        return bool(include_shared and chunk.tenant_id is None)
+
     def search(
         self,
         query_vector: List[float],
         top_k: int = 4,
         similarity_threshold: float = 0.2,
         category_filter: Optional[str] = None,
+        tenant_id: Optional[int] = None,
+        include_shared: bool = True,
     ) -> List[Tuple[DocumentChunk, float]]:
-        """Search for top_k most similar chunks using cosine similarity."""
+        """Search for top_k most similar chunks within the resolved tenant scope."""
         results: List[Tuple[DocumentChunk, float]] = []
 
         for chunk_id, vector in self.vectors.items():
             chunk = self.chunks.get(chunk_id)
             if not chunk:
+                continue
+
+            if not self.chunk_matches_tenant(chunk, tenant_id, include_shared=include_shared):
                 continue
 
             if category_filter and chunk.category != category_filter:

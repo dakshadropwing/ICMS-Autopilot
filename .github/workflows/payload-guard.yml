@@ -7,4 +7,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: python3 -m unittest scripts/test_check_no_payload.py
       - run: python3 scripts/check_no_payload.py

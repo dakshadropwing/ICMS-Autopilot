@@ -15,12 +15,17 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.deps import get_db, get_current_user_optional, resolve_tenant_from_request
+from app.core.tenant import require_public_tenant_feature
 from app.middleware import limiter
 from app.models.user import User
 from app.schemas.ai import PricingAgentRequestIn, PricingAgentResponse
 from app.services import ai_pricing_service
 
-router = APIRouter(prefix="/ai/pricing", tags=["ai-pricing"])
+router = APIRouter(
+    prefix="/ai/pricing",
+    tags=["ai-pricing"],
+    dependencies=[Depends(require_public_tenant_feature("ai_ops_copilot"))],
+)
 
 
 @router.post("/quote", response_model=PricingAgentResponse)

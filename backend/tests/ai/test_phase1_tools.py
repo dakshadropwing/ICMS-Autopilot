@@ -40,28 +40,49 @@ from app.models.address import Address
 # Communication Tools Tests
 # ---------------------------------------------------------------------------
 
-def test_communication_tools_valid_dispatches(db_session, sample_customer):
-    """Test WhatsApp, Email, and Voice valid dispatches."""
-    wa_res = send_whatsapp_message("+919876543210", "Your shipment has been picked up!", db=db_session)
-    assert wa_res.success is True
-    assert wa_res.data["channel"] == "whatsapp"
-    assert wa_res.data["status"] == "delivered"
-    assert "message_id" in wa_res.data
+def test_communication_tools_valid_dispatches(db_session, sample_customer, monkeypatch):
+    """Test WhatsApp, Email, and Voice honest dispatch reporting (simulated vs real delivery ID)."""
+    from unittest.mock import patch
+    from app.core.config import settings
+    from app.services import notification_service
 
-    email_res = send_email_notification(
+    monkeypatch.setattr(settings, "TWILIO_ACCOUNT_SID", "")
+    monkeypatch.setattr(settings, "TWILIO_AUTH_TOKEN", "")
+    monkeypatch.setattr(settings, "EMAIL_ENABLED", False)
+
+    wa_sim = send_whatsapp_message("+919876543210", "Your shipment has been picked up!", db=db_session)
+    assert wa_sim.success is False
+    assert wa_sim.data["channel"] == "whatsapp"
+    assert wa_sim.data["status"] == "simulated"
+    assert wa_sim.data["simulated"] is True
+
+    email_sim = send_email_notification(
         "customer@example.com",
         "Booking Confirmation",
         "<p>Your shipment is booked</p>",
         db=db_session,
     )
-    assert email_res.success is True
-    assert email_res.data["channel"] == "email"
-    assert email_res.data["status"] == "sent"
+    assert email_sim.success is False
+    assert email_sim.data["channel"] == "email"
+    assert email_sim.data["status"] == "simulated"
+    assert email_sim.data["simulated"] is True
+
+    with patch.object(
+        notification_service,
+        "send_twilio_whatsapp",
+        return_value={"success": True, "status": "SENT", "message_id": "SM12345", "error": None},
+    ):
+        wa_res = send_whatsapp_message("+919876543210", "Your shipment has been picked up!", db=db_session)
+    assert wa_res.success is True
+    assert wa_res.data["status"] == "sent"
+    assert wa_res.data["simulated"] is False
+    assert wa_res.data["provider_message_id"] == "SM12345"
 
     voice_res = trigger_voice_call("+919876543210", {"booking_number": "ICMS-001"}, intent="ndr_recovery")
-    assert voice_res.success is True
+    assert voice_res.success is False
     assert voice_res.data["intent"] == "ndr_recovery"
-    assert voice_res.data["status"] == "initiated"
+    assert voice_res.data["status"] == "simulated"
+    assert voice_res.data["simulated"] is True
 
 
 def test_communication_tools_invalid_inputs():

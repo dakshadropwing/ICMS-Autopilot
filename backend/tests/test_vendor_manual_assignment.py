@@ -161,6 +161,7 @@ def test_manifest_dispatch_does_not_pick_or_fall_back_to_a_vendor(client, make_u
     db.add(hub)
     db.commit()
     s = _shipment(db, admin["user_id"], status="received_hub", hub_id=hub.id)
+    assert client.post(f"/api/shipments/{s.id}/release-gate/override", headers=admin["headers"], json={"reason": "No-vendor dispatch test override"}).status_code == 200
     with patch("app.carriers.registry.carrier_registry.create_shipment_with_fallback") as booking:
         r = client.post("/api/manifest/dispatch", headers=admin["headers"], json={
             "shipment_ids": [s.id], "carrier_code": "DHL", "manifest_no": f"M-{uuid.uuid4().hex[:6]}", "hub_id": hub.id})
@@ -172,7 +173,9 @@ def test_manifest_dispatch_does_not_pick_or_fall_back_to_a_vendor(client, make_u
 
 
 def test_manifest_dispatch_books_only_the_assigned_vendor_without_fallback(client, make_user, db):
+    from app.models.kyc import KYCDocument
     admin = make_user(role="admin")
+    db.add(KYCDocument(user_id=admin["user_id"], doc_type="pan", status="approved", is_superseded=False, file_url="/p.jpg", file_name="p.jpg"))
     hub = Hub(tenant_id=1, name="H2", code=uuid.uuid4().hex[:5], is_active=True)
     db.add(hub)
     db.commit()

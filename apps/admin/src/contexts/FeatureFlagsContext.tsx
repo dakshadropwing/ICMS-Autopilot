@@ -67,7 +67,10 @@ export const FeatureFlagsProvider = ({ children }: { children: React.ReactNode }
     return () => window.removeEventListener(FEATURE_DISABLED_EVENT, onDisabled);
   }, [fetchFlags]);
 
-  const hasFeature = (key: string) => (loading ? true : flags[key] === true);
+  const hasFeature = (key: string) => {
+    if (key === 'ai_agent') return flags[key] === true;
+    return loading ? true : flags[key] === true;
+  };
 
   return (
     <FeatureFlagsContext.Provider value={{ flags, loading, loaded, hasFeature, refresh: fetchFlags }}>

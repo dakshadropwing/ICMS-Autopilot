@@ -1,0 +1,75 @@
+name: CI Safety & Regression Gates
+
+on:
+  push:
+    branches: [main, autopilot]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  payload-and-migration-guards:
+    name: Payload & Migration Guards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Payload guard tests
+        run: |
+          python3 -m unittest scripts/test_check_no_payload.py
+          python3 scripts/check_no_payload.py
+      - name: Migration checker self-test
+        run: python3 -m unittest scripts/test_check_migrations.py
+
+  backend-regression:
+    name: Backend Regression & AI Safety Gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install backend dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt
+      - name: Verify linear Alembic head
+        working-directory: backend
+        run: |
+          heads=$(alembic heads)
+          test "$(echo "$heads" | wc -l)" -eq 1
+      - name: Run core & AI safety pytest suite
+        working-directory: backend
+        env:
+          ENV: testing
+          RATE_LIMITS_ENABLED: "false"
+        run: |
+          pytest -p no:logfire \
+            tests/test_security.py \
+            tests/test_pricing.py \
+            tests/test_feature_flags_effective.py \
+            tests/test_celery_tasks.py \
+            tests/test_observability.py \
+            tests/test_ai_feature_gating.py \
+            tests/test_priority2_step2.py \
+            tests/test_priority2_step3.py \
+            tests/test_priority3_step2.py \
+            tests/test_priority3_step3.py -q
+
+  frontend-checks:
+    name: Admin Portal Model Tests & Api-Client Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run admin unit model tests
+        working-directory: apps/admin
+        run: |
+          for t in tests/*.test.cjs; do
+            node "$t"
+          done

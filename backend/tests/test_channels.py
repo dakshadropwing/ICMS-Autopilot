@@ -14,7 +14,8 @@ async def test_whatsapp_channel():
     channel = WhatsAppChannel(token="", phone_number_id="")
 
     res_txt = await channel.send_text(to_phone="+919840012345", message="Test message")
-    assert res_txt["status"] == "success"
+    assert res_txt["status"] == "simulated"
+    assert res_txt.get("simulated") is True
     assert res_txt.get("is_mock") is True
 
     res_btn = await channel.send_interactive_buttons(
@@ -22,7 +23,8 @@ async def test_whatsapp_channel():
         body="Choose an option",
         buttons=[("btn_1", "Option 1")],
     )
-    assert res_btn["status"] == "success"
+    assert res_btn["status"] == "simulated"
+    assert res_btn.get("simulated") is True
 
 
 @pytest.mark.asyncio
@@ -32,7 +34,9 @@ async def test_email_channel():
         subject="Your quotation QT-20260829-0001",
         context={"title": "Quotation", "message": "Your quote for the United States is ready."},
     )
-    assert res["success"] is True
+    assert res["success"] is False
+    assert res["status"] == "simulated"
+    assert res.get("simulated") is True
     assert res.get("is_mock") is True
     assert res["recipient"] == "customer@example.com"
 

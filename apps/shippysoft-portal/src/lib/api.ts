@@ -119,8 +119,26 @@ export {
   walletApi,
   incentivesApi,
   claimsApi,
+  aiAssistantApi,
+  aiConciergeApi,
+  aiLeadApi,
+  aiQuotationApi,
+  aiPricingApi,
+  aiSupportApi,
+  aiBookingApi,
+  bookingAssistantApi,
   NDR_REASONS,
   NDR_ACTIONS,
 } from '@uniex/api-client';
 
-export type { AeroBillData, ClaimItem } from '@uniex/api-client';
+export type {
+  AeroBillData,
+  ClaimItem,
+  BookingCategoryItem,
+  BookingConfirmResponse,
+  BookingCountryItem,
+  BookingMessageTurnOut,
+  BookingSessionConfirmIn,
+  BookingSessionPatchIn,
+  CustomerBookingSessionOut,
+} from '@uniex/api-client';

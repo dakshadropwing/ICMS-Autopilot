@@ -235,33 +235,16 @@ def create_carrier_shipment(
 
     caps = adapter.get_capabilities()
     if not caps.create_shipment:
-        # Carrier operates via Rate Card / manual dispatch
-        # Generate carrier booking reference without breaking shipment
-        carrier_awb = f"{carrier_code.upper()}-{shipment.booking_number}"
-        cs = CarrierShipment(
-            shipment_id=shipment.id,
-            carrier_code=carrier_code,
-            carrier_service=shipment.service_name or adapter.display_name,
-            carrier_shipment_id=f"MANUAL-{carrier_awb}",
-            carrier_tracking_number=carrier_awb,
-            idempotency_key=f"MANUAL-{shipment.id}-{datetime.datetime.utcnow().timestamp()}",
-            status="allocated",
-            label_format="pdf",
-            label_url=f"/api/carriers/shipments/{shipment.id}/label",
-            raw_response=json.dumps({"source": "MANUAL_ALLOCATION"}),
+        from app.services.exception_service import create_carrier_exception_ticket
+        reason = f"Carrier '{carrier_code}' is non-live (rate-card only / live shipment creation disabled)."
+        exc_ticket = create_carrier_exception_ticket(
+            db, shipment=shipment, carrier_code=carrier_code, reason=reason, actor=current_user,
         )
-        db.add(cs)
-        shipment.carrier_awb = carrier_awb
         db.commit()
-        db.refresh(shipment)
-        return {
-            "success": True,
-            "carrier_code": carrier_code,
-            "carrier_awb": carrier_awb,
-            "carrier_shipment_id": cs.carrier_shipment_id,
-            "status": cs.status,
-            "note": "Carrier operates via authoritative rate card / manual linehaul allocation.",
-        }
+        raise HTTPException(
+            status_code=502,
+            detail=f"Carrier integration error ({carrier_code}): live shipment creation is not supported. Exception ticket #{exc_ticket.id} created.",
+        )
 
     # Parse boxes if available in shipment.boxes_detail
     boxes = []
@@ -313,13 +296,18 @@ def create_carrier_shipment(
         )
     except Exception as exc:
         logger.warning("carrier_request_failed carrier=%s operation=create_shipment failure_type=%s shipment_id=%s", carrier_code, type(exc).__name__, shipment.id)
-        resp = CarrierShipmentResponse(
-            success=False, carrier_code=carrier_code, status="pending_confirmation",
-            error_message="Carrier booking outcome is being verified. Do not retry this booking yet.",
-            raw_response={"outcome": "unknown", "retry_safe": False},
+        from app.services.exception_service import create_carrier_exception_ticket
+        exc_ticket = create_carrier_exception_ticket(
+            db, shipment=shipment, carrier_code=carrier_code, reason=f"Carrier integration error: {exc}", actor=current_user,
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=502,
+            detail=f"Carrier integration error ({carrier_code}): {exc}. Exception ticket #{exc_ticket.id} created.",
         )
 
     if resp.status == "pending_confirmation":
+        from app.services.exception_service import create_carrier_exception_ticket
         pending = existing or CarrierShipment(shipment_id=shipment.id, idempotency_key=idemp_key)
         pending.carrier_code = carrier_code
         pending.carrier_service = adapter.display_name
@@ -328,7 +316,10 @@ def create_carrier_shipment(
         pending.last_sync_status = "PENDING"
         pending.last_sync_error = "Carrier booking outcome is being verified."
         pending.raw_response = json.dumps({"outcome": "unknown", "retry_safe": False})
-        shipment.assignment_pending_reason = "Carrier booking outcome is being verified."
+        create_carrier_exception_ticket(
+            db, shipment=shipment, carrier_code=carrier_code,
+            reason="Carrier booking outcome is pending confirmation.", actor=current_user,
+        )
         if not existing:
             db.add(pending)
         db.commit()
@@ -338,9 +329,17 @@ def create_carrier_shipment(
         )
 
     if not resp.success:
-        shipment.assignment_pending_reason = "Carrier rejected shipment creation."
+        from app.services.exception_service import create_carrier_exception_ticket
+        err_reason = resp.error_message or "Carrier booking could not be completed."
+        exc_ticket = create_carrier_exception_ticket(
+            db, shipment=shipment, carrier_code=carrier_code, reason=err_reason, actor=current_user,
+        )
         db.commit()
-        raise HTTPException(status_code=502, detail="Carrier booking could not be completed.")
+        status_out = 400 if resp.error_message and "UNAVAILABLE" not in (resp.integration_mode or "") else 502
+        raise HTTPException(
+            status_code=status_out,
+            detail=f"Carrier integration error ({carrier_code}): {err_reason} (Exception ticket #{exc_ticket.id})",
+        )
 
     # Update carrier_code to reflect which carrier actually booked it (may differ after fallback)
     carrier_code = resp.carrier_code
@@ -787,6 +786,13 @@ def bulk_create_carrier_shipment(
         try:
             validate_status_transition(shipment.status, "dispatched")
             check_advancement_prerequisites(db, shipment, "dispatched")
+            from app.services.release_service import evaluate_release_gate
+            gate = evaluate_release_gate(db, shipment, commit=False)
+            if not gate.is_ready_for_release and not gate.is_overridden:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Release gate blocked: {gate.failure_notes}",
+                )
         except HTTPException as exc:
             results.append({
                 "shipment_id": shipment_id,
@@ -867,11 +873,18 @@ def bulk_create_carrier_shipment(
             continue
 
         if not resp.success:
+            from app.services.exception_service import create_carrier_exception_ticket
+            err_reason = resp.error_message or "Carrier booking could not be completed."
+            exc_ticket = create_carrier_exception_ticket(
+                db, shipment=shipment, carrier_code=target_carrier, reason=err_reason, actor=current_user,
+            )
+            db.commit()
             results.append({
                 "shipment_id": shipment_id,
                 "booking_number": shipment.booking_number,
                 "success": False,
-                "error": "Carrier booking could not be completed.",
+                "exception_id": exc_ticket.id,
+                "error": err_reason,
             })
             continue
 

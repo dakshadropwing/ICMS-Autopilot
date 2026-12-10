@@ -177,15 +177,17 @@ class WhatsAppChannel:
         return await self._dispatch(payload)
 
     async def _dispatch(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        """Internal dispatch with mock fallback if unconfigured or in testing."""
+        """Dispatch via Meta Cloud API. Never fabricate a sent status or provider ID when unconfigured."""
         if not self.token or not self.phone_number_id:
-            mock_id = f"wamid_mock_{uuid.uuid4().hex[:16]}"
-            logger.info(f"[WhatsApp Mock Dispatch] To: {payload.get('to')} | Type: {payload.get('type')} | ID: {mock_id}")
+            logger.info("[WhatsApp Simulated Dispatch] To: %s | Type: %s (unconfigured)", payload.get("to"), payload.get("type"))
             return {
-                "status": "success",
-                "message_id": mock_id,
-                "recipient": payload.get("to"),
+                "success": False,
+                "status": "simulated",
+                "simulated": True,
                 "is_mock": True,
+                "message_id": None,
+                "provider_message_id": None,
+                "recipient": payload.get("to"),
                 "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             }
 
@@ -199,10 +201,23 @@ class WhatsAppChannel:
                 resp = await client.post(self.api_url, json=payload, headers=headers)
                 if resp.status_code in (200, 201):
                     data = resp.json()
-                    messages = data.get("messages", [{}])
+                    messages = data.get("messages") or []
+                    msg_id = messages[0].get("id") if isinstance(messages, list) and messages else None
+                    if not msg_id:
+                        logger.error("WhatsApp Meta API HTTP %s returned without delivery message ID", resp.status_code)
+                        return {
+                            "status": "failed",
+                            "simulated": False,
+                            "message_id": None,
+                            "provider_message_id": None,
+                            "error": "Meta API returned 2xx without a delivery message ID",
+                            "recipient": payload.get("to"),
+                        }
                     return {
-                        "status": "success",
-                        "message_id": messages[0].get("id", f"wamid_{uuid.uuid4().hex[:12]}"),
+                        "status": "sent",
+                        "simulated": False,
+                        "message_id": msg_id,
+                        "provider_message_id": msg_id,
                         "recipient": payload.get("to"),
                         "response": data,
                     }
@@ -210,6 +225,9 @@ class WhatsAppChannel:
                     logger.error(f"WhatsApp Meta API Error {resp.status_code}: {resp.text}")
                     return {
                         "status": "failed",
+                        "simulated": False,
+                        "message_id": None,
+                        "provider_message_id": None,
                         "error": f"Meta API HTTP {resp.status_code}: {resp.text}",
                         "recipient": payload.get("to"),
                     }

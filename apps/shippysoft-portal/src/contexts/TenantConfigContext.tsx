@@ -85,7 +85,7 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
         if (effectiveSlug && !subdomain) {
           query += (query ? '&' : '?') + `slug=${encodeURIComponent(effectiveSlug)}`;
         }
-        const res = await fetch(`${apiUrl}/api/tenant/public/config${query}`, { headers });
+        const res = await fetch(`${apiUrl}/api/public/tenant/config${query}`, { headers });
 
         if (res.ok) {
           const data = await res.json();

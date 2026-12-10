@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { sanitizeThemeCss } from '@uniex/tenant-config';
 
 interface TenantBranding {
   logo_url: string | null;
@@ -41,7 +42,7 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
     const fetchConfig = async () => {
       try {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-        const res = await fetch(`${apiUrl}/api/tenant/public/config`);
+        const res = await fetch(`${apiUrl}/api/public/tenant/config`);
 
         if (res.ok) {
           const data = await res.json();
@@ -70,9 +71,16 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
             document.documentElement.style.setProperty('--brand-blue-text', luminance > 0.55 ? '#0F2B13' : '#ffffff');
           }
           if (data.branding?.theme_css) {
-            const style = document.createElement('style');
-            style.innerHTML = data.branding.theme_css;
-            document.head.appendChild(style);
+            const safeCss = sanitizeThemeCss(data.branding.theme_css);
+            if (safeCss) {
+              let style = document.getElementById('tenant-dynamic-theme-css') as HTMLStyleElement | null;
+              if (!style) {
+                style = document.createElement('style');
+                style.id = 'tenant-dynamic-theme-css';
+                document.head.appendChild(style);
+              }
+              style.textContent = safeCss;
+            }
           }
           if (data.branding?.favicon_url) {
             let link: HTMLLinkElement | null = document.querySelector("link[rel~='icon']");

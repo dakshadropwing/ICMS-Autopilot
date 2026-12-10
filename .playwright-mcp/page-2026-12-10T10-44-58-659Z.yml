@@ -1,0 +1,446 @@
+- generic [active] [ref=f1e10]:
+  - button "Open Next.js Dev Tools" [ref=f1e6] [cursor=pointer]
+  - alert [ref=f1e11]
+  - generic [ref=f1e12]:
+    - complementary [ref=f1e13]:
+      - button "Collapse sidebar" [ref=f1e14] [cursor=pointer]
+      - generic [ref=f1e19]:
+        - link "ICMS-AUTOPILOT Tenant Admin" [ref=f1e20] [cursor=pointer]:
+          - /url: /
+          - generic [ref=f1e24]:
+            - generic [ref=f1e25]: ICMS-AUTOPILOT
+            - generic [ref=f1e26]: Tenant Admin
+        - button "Switch to light mode" [ref=f1e28]
+      - navigation [ref=f1e36]:
+        - generic [ref=f1e37]:
+          - button "Operations & Logistics" [expanded] [ref=f1e38] [cursor=pointer]
+          - generic [ref=f1e46]:
+            - link "Overview" [ref=f1e47] [cursor=pointer]:
+              - /url: /
+            - link "Shipments" [ref=f1e55] [cursor=pointer]:
+              - /url: /shipments/
+            - link "New Booking" [ref=f1e62] [cursor=pointer]:
+              - /url: /booking/
+            - link "Manifest & Bags" [ref=f1e67] [cursor=pointer]:
+              - /url: /manifest/
+            - link "Fleet & Executives" [ref=f1e73] [cursor=pointer]:
+              - /url: /pickup-executives/
+            - link "Day-End Report" [ref=f1e81] [cursor=pointer]:
+              - /url: /reports/day-end/
+            - link "Claims & Disputes" [ref=f1e87] [cursor=pointer]:
+              - /url: /claims/
+        - generic [ref=f1e92]:
+          - button "Hub Operations" [expanded] [ref=f1e93] [cursor=pointer]
+          - generic [ref=f1e102]:
+            - link "Hub Workspaces" [ref=f1e103] [cursor=pointer]:
+              - /url: /hubs/
+            - link "Hub Reports" [ref=f1e110] [cursor=pointer]:
+              - /url: /hub-reports/
+        - generic [ref=f1e115]:
+          - button "Sales & CRM" [expanded] [ref=f1e116] [cursor=pointer]
+          - generic [ref=f1e125]:
+            - link "Leads & Pipeline" [ref=f1e126] [cursor=pointer]:
+              - /url: /crm/
+            - link "Leads List" [ref=f1e134] [cursor=pointer]:
+              - /url: /crm/leads/
+            - link "Quotations" [ref=f1e141] [cursor=pointer]:
+              - /url: /crm/quotes/
+            - link "Customers" [ref=f1e147] [cursor=pointer]:
+              - /url: /customers/
+            - link "Analytics" [ref=f1e155] [cursor=pointer]:
+              - /url: /analytics/
+        - generic [ref=f1e160]:
+          - button "Finance & Pricing" [expanded] [ref=f1e161] [cursor=pointer]
+          - generic [ref=f1e170]:
+            - link "Overview" [ref=f1e171] [cursor=pointer]:
+              - /url: /finance/
+            - link "Proforma Invoices" [ref=f1e179] [cursor=pointer]:
+              - /url: /invoices/
+            - link "Payments" [ref=f1e185] [cursor=pointer]:
+              - /url: /payments/
+            - link "Vendor Bills" [ref=f1e190] [cursor=pointer]:
+              - /url: /vendor-bills/
+            - link "Pricing Console" [ref=f1e195] [cursor=pointer]:
+              - /url: /pricing/
+            - link "Incentives" [ref=f1e202] [cursor=pointer]:
+              - /url: /incentives/
+            - link "Wallet Lookup" [ref=f1e208] [cursor=pointer]:
+              - /url: /wallet/
+        - generic [ref=f1e214]:
+          - button "AI & Automation" [expanded] [ref=f1e215] [cursor=pointer]
+          - generic [ref=f1e224]:
+            - link "AI Command Center" [ref=f1e225] [cursor=pointer]:
+              - /url: /ai-assistant/
+            - link "AI Conversation Queue" [ref=f1e231] [cursor=pointer]:
+              - /url: /ai-assistant-console/
+        - generic [ref=f1e236]:
+          - button "Administration & Tools" [expanded] [ref=f1e237] [cursor=pointer]
+          - generic [ref=f1e245]:
+            - link "Staff Management" [ref=f1e246] [cursor=pointer]:
+              - /url: /staff/
+            - link "KYC Verification" [ref=f1e253] [cursor=pointer]:
+              - /url: /kyc/
+            - link "Promo Coupons" [ref=f1e259] [cursor=pointer]:
+              - /url: /coupons/
+            - link "Support Helpdesk" [ref=f1e265] [cursor=pointer]:
+              - /url: /support/
+            - link "Settings" [ref=f1e275] [cursor=pointer]:
+              - /url: /settings/
+            - link "Plan & Billing" [ref=f1e281] [cursor=pointer]:
+              - /url: /subscription/
+            - link "Plugins & Add-ons" [ref=f1e286] [cursor=pointer]:
+              - /url: /plugins/
+      - generic [ref=f1e300] [cursor=pointer]:
+        - generic [ref=f1e301]: A
+        - generic [ref=f1e302]:
+          - generic [ref=f1e303]: Arun Prakash
+          - generic [ref=f1e304]: admin@uniex.in
+        - button "Sign out" [ref=f1e305]
+    - generic [ref=f1e309]:
+      - banner [ref=f1e310]:
+        - generic [ref=f1e311]:
+          - 'generic "Tenant: ICMS-AUTOPILOT" [ref=f1e312]':
+            - generic [ref=f1e317]: ICMS-AUTOPILOT
+            - generic [ref=f1e318]: T-1
+          - generic [ref=f1e320]:
+            - textbox "Search..." [ref=f1e321]
+            - button "⌘K" [ref=f1e322] [cursor=pointer]
+        - generic [ref=f1e323]:
+          - link "Open ICMS-AUTOPILOT Command Center" [ref=f1e324] [cursor=pointer]:
+            - /url: /ai-assistant/
+            - generic [ref=f1e328]: AI Copilot
+          - button "Notifications" [ref=f1e330] [cursor=pointer]
+          - button "User profile menu" [ref=f1e336] [cursor=pointer]:
+            - generic [ref=f1e337]: A
+            - generic [ref=f1e338]:
+              - generic [ref=f1e339]: Arun Prakash
+              - generic [ref=f1e340]: Tenant Admin
+      - generic [ref=f1e343]:
+        - generic [ref=f1e344]:
+          - generic [ref=f1e348]:
+            - generic [ref=f1e349]: KYC Compliance Verification Active
+            - generic [ref=f1e350]: All corporate parcel exports above INR 15,000 require verified Aadhaar/PAN or IEC.
+            - link "Review KYC Queue" [ref=f1e351] [cursor=pointer]:
+              - /url: /kyc/
+          - button "Dismiss notification" [ref=f1e356]
+        - generic [ref=f1e360]:
+          - generic [ref=f1e364]:
+            - generic [ref=f1e365]: Peak Season International Linehaul Cutoffs
+            - generic [ref=f1e366]: MAA, BOM, and DEL Gateway manifests dispatch at 20:30 IST daily through December.
+            - link "Open Manifests" [ref=f1e367] [cursor=pointer]:
+              - /url: /manifest/
+          - button "Dismiss notification" [ref=f1e372]
+      - status [ref=f1e377]:
+        - generic [ref=f1e381]: Verify your business to keep your account in good standing
+        - link "Start verification" [ref=f1e382] [cursor=pointer]:
+          - /url: /business-kyc/
+        - button "Dismiss verification reminder" [ref=f1e383]
+      - main [ref=f1e387]:
+        - generic [ref=f1e389]:
+          - generic [ref=f1e391]:
+            - generic [ref=f1e398]:
+              - generic [ref=f1e399]:
+                - heading "Hub Management" [level=1] [ref=f1e400]
+                - generic [ref=f1e401]: 5 of 5 Active
+              - paragraph [ref=f1e402]: Physical logistics hubs & distribution centers — manage staff rosters, parcel inwarding, linehaul dispatches, and capacity throughput.
+            - generic [ref=f1e403]:
+              - button "Refresh" [ref=f1e404] [cursor=pointer]
+              - button "Merge Hubs" [ref=f1e411] [cursor=pointer]
+              - button "New Hub" [ref=f1e417] [cursor=pointer]
+          - list [ref=f1e421]:
+            - listitem [ref=f1e422]:
+              - button "Total Hubs 5 All registered" [ref=f1e423] [cursor=pointer]:
+                - generic [ref=f1e424]: Total Hubs
+                - generic [ref=f1e431]: "5"
+                - generic [ref=f1e432]: All registered
+            - listitem [ref=f1e433]:
+              - button "Active Facilities 5 100% operational uptime" [ref=f1e434] [cursor=pointer]:
+                - generic [ref=f1e435]: Active Facilities
+                - generic [ref=f1e441]: "5"
+                - generic [ref=f1e442]: 100% operational uptime
+            - listitem [ref=f1e443]:
+              - generic [ref=f1e444]:
+                - generic [ref=f1e445]: Field Staff Roster
+                - generic [ref=f1e453]: "0"
+                - generic [ref=f1e454]: 5 hub needs riders
+            - listitem [ref=f1e455]:
+              - generic [ref=f1e456]:
+                - generic [ref=f1e457]: In-Hub Parcels
+                - generic [ref=f1e464]: "42"
+                - generic [ref=f1e465]: Across facility queues
+            - listitem [ref=f1e466]:
+              - generic [ref=f1e467]:
+                - generic [ref=f1e468]: Daily Capacity
+                - generic [ref=f1e474]: 1,380
+                - generic [ref=f1e475]: Parcels / day combined
+          - generic [ref=f1e476]:
+            - generic [ref=f1e477]:
+              - generic [ref=f1e478]:
+                - heading "Network Capacity & Load Balance" [level=2] [ref=f1e484]
+                - button "Detailed Report" [ref=f1e485]
+              - generic [ref=f1e489]:
+                - generic [ref=f1e491]:
+                  - generic [ref=f1e492]:
+                    - generic [ref=f1e493]: BLR
+                    - text: Bengaluru Export Center
+                  - generic [ref=f1e494]: 3 / 240 (1%)
+                - generic [ref=f1e498]:
+                  - generic [ref=f1e499]:
+                    - generic [ref=f1e500]: MAA
+                    - text: Chennai Gateway Hub
+                  - generic [ref=f1e501]: 13 / 350 (4%)
+                - generic [ref=f1e505]:
+                  - generic [ref=f1e506]:
+                    - generic [ref=f1e507]: DEL
+                    - text: Delhi IGI Cargo Hub
+                  - generic [ref=f1e508]: 7 / 280 (3%)
+                - generic [ref=f1e512]:
+                  - generic [ref=f1e513]:
+                    - generic [ref=f1e514]: HYD
+                    - text: Hyderabad Express Hub
+                  - generic [ref=f1e515]: 4 / 190 (2%)
+                - generic [ref=f1e519]:
+                  - generic [ref=f1e520]:
+                    - generic [ref=f1e521]: BOM
+                    - text: Mumbai Air Cargo Hub
+                  - generic [ref=f1e522]: 15 / 320 (5%)
+            - generic [ref=f1e525]:
+              - generic [ref=f1e526]:
+                - heading "Field Staff Distribution & Readiness" [level=2] [ref=f1e534]
+                - generic [ref=f1e535]: Attention needed
+              - generic [ref=f1e537]:
+                - generic [ref=f1e538] [cursor=pointer]:
+                  - generic [ref=f1e539]:
+                    - generic [ref=f1e540]: Bengaluru Export Center
+                    - generic [ref=f1e541]:
+                      - generic [ref=f1e542]: Bengaluru
+                      - generic [ref=f1e543]: •
+                      - generic [ref=f1e544]: 07:00 - 22:00 IST
+                  - generic [ref=f1e545]: 0 Riders
+                - generic [ref=f1e548] [cursor=pointer]:
+                  - generic [ref=f1e549]:
+                    - generic [ref=f1e550]: Chennai Gateway Hub
+                    - generic [ref=f1e551]:
+                      - generic [ref=f1e552]: Chennai
+                      - generic [ref=f1e553]: •
+                      - generic [ref=f1e554]: 07:00 - 22:00 IST
+                  - generic [ref=f1e555]: 0 Riders
+                - generic [ref=f1e558] [cursor=pointer]:
+                  - generic [ref=f1e559]:
+                    - generic [ref=f1e560]: Delhi IGI Cargo Hub
+                    - generic [ref=f1e561]:
+                      - generic [ref=f1e562]: New Delhi
+                      - generic [ref=f1e563]: •
+                      - generic [ref=f1e564]: 07:00 - 22:00 IST
+                  - generic [ref=f1e565]: 0 Riders
+                - generic [ref=f1e568] [cursor=pointer]:
+                  - generic [ref=f1e569]:
+                    - generic [ref=f1e570]: Hyderabad Express Hub
+                    - generic [ref=f1e571]:
+                      - generic [ref=f1e572]: Hyderabad
+                      - generic [ref=f1e573]: •
+                      - generic [ref=f1e574]: 07:00 - 22:00 IST
+                  - generic [ref=f1e575]: 0 Riders
+                - generic [ref=f1e578] [cursor=pointer]:
+                  - generic [ref=f1e579]:
+                    - generic [ref=f1e580]: Mumbai Air Cargo Hub
+                    - generic [ref=f1e581]:
+                      - generic [ref=f1e582]: Mumbai
+                      - generic [ref=f1e583]: •
+                      - generic [ref=f1e584]: 07:00 - 22:00 IST
+                  - generic [ref=f1e585]: 0 Riders
+            - generic [ref=f1e588]:
+              - heading "Pincode Serviceability Engine" [level=2] [ref=f1e595]
+              - generic [ref=f1e597]:
+                - generic [ref=f1e598]:
+                  - paragraph [ref=f1e599]: "Instant network routing check: enter any Indian postal code to check hub assignment."
+                  - textbox "Enter 6-digit Pincode (e.g. 600032)..." [ref=f1e601]
+                - generic [ref=f1e602]:
+                  - generic [ref=f1e603]: Coverage active across 4 metropolitan regions
+                  - generic [ref=f1e604]: UniEx Express
+          - generic [ref=f1e605]:
+            - textbox "Search by facility name, code (e.g. BLR01), city, or pincode..." [ref=f1e610]
+            - generic [ref=f1e611]:
+              - generic [ref=f1e612]:
+                - button "All (5)" [ref=f1e613]
+                - button "Active (5)" [ref=f1e614]
+                - button "Inactive (0)" [ref=f1e615]
+              - generic [ref=f1e617]:
+                - button "Grid Cards View" [ref=f1e618]
+                - button "Data Table View" [ref=f1e624]
+          - generic [ref=f1e626]:
+            - generic [ref=f1e627] [cursor=pointer]:
+              - generic [ref=f1e628]:
+                - generic [ref=f1e636]:
+                  - heading "Bengaluru Export Center" [level=3] [ref=f1e637]
+                  - generic [ref=f1e638]:
+                    - generic [ref=f1e639]: BLR
+                    - generic [ref=f1e640]: Active
+                    - generic [ref=f1e641]: Karnataka
+                - generic [ref=f1e642]:
+                  - generic [ref=f1e643]: Plot 28, Peenya 2nd Stage, Bengaluru, Karnataka
+                  - generic [ref=f1e648]: "PIN: 560058"
+                - generic [ref=f1e649]:
+                  - generic [ref=f1e650]:
+                    - generic [ref=f1e651]: "0"
+                    - generic [ref=f1e657]: Staff
+                  - generic [ref=f1e658]:
+                    - generic [ref=f1e659]: "3"
+                    - generic [ref=f1e664]: In Hub
+                  - generic [ref=f1e665]:
+                    - generic [ref=f1e666]: "240"
+                    - generic [ref=f1e670]: Capacity
+                  - generic [ref=f1e671]:
+                    - generic [ref=f1e672]: 07:00
+                    - generic [ref=f1e676]: Hours
+                - generic [ref=f1e678]:
+                  - generic [ref=f1e679]: Facility Load
+                  - generic [ref=f1e680]: 1%
+                - generic [ref=f1e683]:
+                  - generic [ref=f1e684]: "Coverage:"
+                  - generic [ref=f1e685]: 560001-560110
+              - generic [ref=f1e686]:
+                - generic [ref=f1e687]:
+                  - button "Edit Hub Details" [ref=f1e688]
+                  - button "Deactivate Hub" [ref=f1e692]
+                - generic [ref=f1e697]: Open Workspace
+            - generic [ref=f1e700] [cursor=pointer]:
+              - generic [ref=f1e701]:
+                - generic [ref=f1e709]:
+                  - heading "Chennai Gateway Hub" [level=3] [ref=f1e710]
+                  - generic [ref=f1e711]:
+                    - generic [ref=f1e712]: MAA
+                    - generic [ref=f1e713]: Active
+                    - generic [ref=f1e714]: Tamil Nadu
+                - generic [ref=f1e715]:
+                  - generic [ref=f1e716]: 42 GST Road, Guindy Industrial Estate, Chennai, Tamil Nadu
+                  - generic [ref=f1e721]: "PIN: 600032"
+                - generic [ref=f1e722]:
+                  - generic [ref=f1e723]:
+                    - generic [ref=f1e724]: "0"
+                    - generic [ref=f1e730]: Staff
+                  - generic [ref=f1e731]:
+                    - generic [ref=f1e732]: "13"
+                    - generic [ref=f1e737]: In Hub
+                  - generic [ref=f1e738]:
+                    - generic [ref=f1e739]: "350"
+                    - generic [ref=f1e743]: Capacity
+                  - generic [ref=f1e744]:
+                    - generic [ref=f1e745]: 07:00
+                    - generic [ref=f1e749]: Hours
+                - generic [ref=f1e751]:
+                  - generic [ref=f1e752]: Facility Load
+                  - generic [ref=f1e753]: 4%
+                - generic [ref=f1e756]:
+                  - generic [ref=f1e757]: "Coverage:"
+                  - generic [ref=f1e758]: 600001-600130
+              - generic [ref=f1e759]:
+                - generic [ref=f1e760]:
+                  - button "Edit Hub Details" [ref=f1e761]
+                  - button "Deactivate Hub" [ref=f1e765]
+                - generic [ref=f1e770]: Open Workspace
+            - generic [ref=f1e773] [cursor=pointer]:
+              - generic [ref=f1e774]:
+                - generic [ref=f1e782]:
+                  - heading "Delhi IGI Cargo Hub" [level=3] [ref=f1e783]
+                  - generic [ref=f1e784]:
+                    - generic [ref=f1e785]: DEL
+                    - generic [ref=f1e786]: Active
+                    - generic [ref=f1e787]: Delhi
+                - generic [ref=f1e788]:
+                  - generic [ref=f1e789]: Block C, Mahipalpur Extension, New Delhi, Delhi
+                  - generic [ref=f1e794]: "PIN: 110037"
+                - generic [ref=f1e795]:
+                  - generic [ref=f1e796]:
+                    - generic [ref=f1e797]: "0"
+                    - generic [ref=f1e803]: Staff
+                  - generic [ref=f1e804]:
+                    - generic [ref=f1e805]: "7"
+                    - generic [ref=f1e810]: In Hub
+                  - generic [ref=f1e811]:
+                    - generic [ref=f1e812]: "280"
+                    - generic [ref=f1e816]: Capacity
+                  - generic [ref=f1e817]:
+                    - generic [ref=f1e818]: 07:00
+                    - generic [ref=f1e822]: Hours
+                - generic [ref=f1e824]:
+                  - generic [ref=f1e825]: Facility Load
+                  - generic [ref=f1e826]: 3%
+                - generic [ref=f1e829]:
+                  - generic [ref=f1e830]: "Coverage:"
+                  - generic [ref=f1e831]: 110001-110097
+              - generic [ref=f1e832]:
+                - generic [ref=f1e833]:
+                  - button "Edit Hub Details" [ref=f1e834]
+                  - button "Deactivate Hub" [ref=f1e838]
+                - generic [ref=f1e843]: Open Workspace
+            - generic [ref=f1e846] [cursor=pointer]:
+              - generic [ref=f1e847]:
+                - generic [ref=f1e855]:
+                  - heading "Hyderabad Express Hub" [level=3] [ref=f1e856]
+                  - generic [ref=f1e857]:
+                    - generic [ref=f1e858]: HYD
+                    - generic [ref=f1e859]: Active
+                    - generic [ref=f1e860]: Telangana
+                - generic [ref=f1e861]:
+                  - generic [ref=f1e862]: 5-9-112, Begumpet Air Cargo Park, Hyderabad, Telangana
+                  - generic [ref=f1e867]: "PIN: 500016"
+                - generic [ref=f1e868]:
+                  - generic [ref=f1e869]:
+                    - generic [ref=f1e870]: "0"
+                    - generic [ref=f1e876]: Staff
+                  - generic [ref=f1e877]:
+                    - generic [ref=f1e878]: "4"
+                    - generic [ref=f1e883]: In Hub
+                  - generic [ref=f1e884]:
+                    - generic [ref=f1e885]: "190"
+                    - generic [ref=f1e889]: Capacity
+                  - generic [ref=f1e890]:
+                    - generic [ref=f1e891]: 07:00
+                    - generic [ref=f1e895]: Hours
+                - generic [ref=f1e897]:
+                  - generic [ref=f1e898]: Facility Load
+                  - generic [ref=f1e899]: 2%
+                - generic [ref=f1e902]:
+                  - generic [ref=f1e903]: "Coverage:"
+                  - generic [ref=f1e904]: 500001-500095
+              - generic [ref=f1e905]:
+                - generic [ref=f1e906]:
+                  - button "Edit Hub Details" [ref=f1e907]
+                  - button "Deactivate Hub" [ref=f1e911]
+                - generic [ref=f1e916]: Open Workspace
+            - generic [ref=f1e919] [cursor=pointer]:
+              - generic [ref=f1e920]:
+                - generic [ref=f1e928]:
+                  - heading "Mumbai Air Cargo Hub" [level=3] [ref=f1e929]
+                  - generic [ref=f1e930]:
+                    - generic [ref=f1e931]: BOM
+                    - generic [ref=f1e932]: Active
+                    - generic [ref=f1e933]: Maharashtra
+                - generic [ref=f1e934]:
+                  - generic [ref=f1e935]: Unit 14, Andheri Air Cargo Complex, Sahar, Mumbai, Maharashtra
+                  - generic [ref=f1e940]: "PIN: 400099"
+                - generic [ref=f1e941]:
+                  - generic [ref=f1e942]:
+                    - generic [ref=f1e943]: "0"
+                    - generic [ref=f1e949]: Staff
+                  - generic [ref=f1e950]:
+                    - generic [ref=f1e951]: "15"
+                    - generic [ref=f1e956]: In Hub
+                  - generic [ref=f1e957]:
+                    - generic [ref=f1e958]: "320"
+                    - generic [ref=f1e962]: Capacity
+                  - generic [ref=f1e963]:
+                    - generic [ref=f1e964]: 07:00
+                    - generic [ref=f1e968]: Hours
+                - generic [ref=f1e970]:
+                  - generic [ref=f1e971]: Facility Load
+                  - generic [ref=f1e972]: 5%
+                - generic [ref=f1e975]:
+                  - generic [ref=f1e976]: "Coverage:"
+                  - generic [ref=f1e977]: 400001-400105, 411001-411060
+              - generic [ref=f1e978]:
+                - generic [ref=f1e979]:
+                  - button "Edit Hub Details" [ref=f1e980]
+                  - button "Deactivate Hub" [ref=f1e984]
+                - generic [ref=f1e989]: Open Workspace

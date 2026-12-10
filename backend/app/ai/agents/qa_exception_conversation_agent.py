@@ -33,6 +33,7 @@ from app.ai.llm_client import llm_client
 from app.ai.prompts import QA_EXCEPTION_EXTRACTION_PROMPT
 from app.ai.tools.registry import tool_registry
 from app.ai.governance.guardrails import guardrail_engine
+from app.core.redis_state import SharedSessionStore, sync_agent_session
 from app.schemas.ai import QAExceptionExtraction
 
 logger = logging.getLogger("icms.ai.agents.qa_exception_conversation_agent")
@@ -79,12 +80,10 @@ def _parse_extraction(raw_text: str) -> Optional[QAExceptionExtraction]:
 
 class QAExceptionConversationAgent:
     def __init__(self):
-        self._sessions: Dict[str, QAExceptionSession] = {}
+        self._sessions = SharedSessionStore("qa_exception_agent", QAExceptionSession)
 
     def get_or_create_session(self, session_id: str) -> QAExceptionSession:
-        if session_id not in self._sessions:
-            self._sessions[session_id] = QAExceptionSession(session_id)
-        return self._sessions[session_id]
+        return self._sessions.get_or_create(session_id)
 
     def hydrate_session(self, session_id: str, history: List[Dict[str, str]], state: Dict[str, Any]) -> QAExceptionSession:
         session = QAExceptionSession(session_id)
@@ -93,7 +92,7 @@ class QAExceptionConversationAgent:
         session.pending_intent = state.get("pending_intent")
         session.confirmed_snapshot = state.get("confirmed_snapshot")
         session.pending_confirmation = bool(state.get("pending_confirmation"))
-        self._sessions[session_id] = session
+        self._sessions.save(session_id, session)
         return session
 
     def get_session_history(self, session_id: str) -> List[Dict[str, str]]:
@@ -138,6 +137,7 @@ class QAExceptionConversationAgent:
             "Shall I go ahead?"
         )
 
+    @sync_agent_session
     async def handle_message(
         self, message: str, session_id: str, tenant_id: int, actor_user_id: int,
     ) -> Dict[str, Any]:

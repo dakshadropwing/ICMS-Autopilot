@@ -79,6 +79,8 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/support',
       '/live-support',
       '/claims',
+      '/ai-assistant',
+      '/ai-assistant-console',
     ];
     return allowedPrefixes.some(p => normalized === p || normalized.startsWith(p + '/'));
   }
@@ -92,6 +94,8 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/support',
       '/live-support',
       '/analytics',
+      '/ai-assistant',
+      '/ai-assistant-console',
     ];
     return allowedPrefixes.some(p => normalized === p || normalized.startsWith(p + '/'));
   }
@@ -113,6 +117,8 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/package-categories',
       '/manifest',
       '/claims',
+      '/ai-assistant',
+      '/ai-assistant-console',
     ];
     return allowedPrefixes.some(p => normalized === p || normalized.startsWith(p + '/'));
   }
@@ -137,6 +143,8 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/my-wallet',
       '/pricing',
       '/claims',
+      '/ai-assistant',
+      '/ai-assistant-console',
     ];
     return allowedPrefixes.some(p => normalized === p || normalized.startsWith(p + '/'));
   }

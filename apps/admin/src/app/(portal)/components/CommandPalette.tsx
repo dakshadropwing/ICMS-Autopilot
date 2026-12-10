@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { getApiBaseUrl } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
+import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
 import { canSeeNavItem } from '@/lib/navAccess';
 import { Search, ArrowRight, Loader2, Command } from 'lucide-react';
 
@@ -69,6 +70,7 @@ const NAV_PAGES: { label: string; href: string; group: string; roles?: string[] 
 export default function CommandPalette() {
   const router = useRouter();
   const { user } = useAuth();
+  const { hasFeature } = useFeatureFlags();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [entityResults, setEntityResults] = useState<EntityResult[]>([]);
@@ -95,7 +97,11 @@ export default function CommandPalette() {
     else { setQuery(''); setEntityResults([]); setActiveIdx(0); }
   }, [open]);
 
-  const visibleNavPages = NAV_PAGES.filter(p => canSeeNavItem(p, user?.role));
+  const visibleNavPages = NAV_PAGES.filter(p => {
+    if (!canSeeNavItem(p, user?.role)) return false;
+    if (p.href === '/cash-reconciliation' && (!hasFeature('fin_cash_reconciliation') || !hasFeature('branch_cod_reconciliation'))) return false;
+    return true;
+  });
   const matchedNav = query.trim().length > 0
     ? visibleNavPages.filter(p => p.label.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 6)
     : visibleNavPages.slice(0, 6);

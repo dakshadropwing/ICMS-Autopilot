@@ -1,4 +1,4 @@
-import { getApiBaseUrl, getTenantId, getTenantSlug, getToken, request } from './core';
+import { getApiBaseUrl, getTenantId, getTenantSlug, request, withCookieAuth } from './core';
 
 export interface InvoiceWidget {
   id: number;
@@ -379,16 +379,15 @@ export const financeApi = {
       body: JSON.stringify(payload),
     }),
   exportVendorProfitCsv: async (params: VendorProfitAnalysisParams = {}): Promise<Blob> => {
-    const token = getToken();
     const tenantId = getTenantId();
     const tenantSlug = getTenantSlug();
     const headers: Record<string, string> = {};
-    if (token) headers['Authorization'] = `Bearer ${token}`;
     if (tenantId) headers['X-Tenant-ID'] = tenantId;
     if (tenantSlug) headers['x-tenant-slug'] = tenantSlug;
+    const init = await withCookieAuth({ headers });
     const res = await fetch(
       `${getApiBaseUrl()}/api/finance/vendor-profit-analysis/export${buildVendorProfitQuery(params)}`,
-      { headers, credentials: 'include' },
+      init,
     );
     if (!res.ok) {
       let detail = `Failed to export vendor profit CSV (HTTP ${res.status})`;

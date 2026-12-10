@@ -1,7 +1,7 @@
 import hashlib
 import os
 import json
-from typing import List, Optional, Union, Any
+from typing import Any, Dict, List, Optional, Union
 from pydantic_settings import BaseSettings
 from pydantic import model_validator
 
@@ -328,6 +328,40 @@ class Settings(BaseSettings):
     TWOFACTOR_API_KEY: str = ""
     TWOFACTOR_SENDER_ID: str = "UNIEX"
 
+    # --- AI voice/WhatsApp channels (app/ai/channels/) ---
+    WHATSAPP_API_TOKEN: str = ""
+    WHATSAPP_PHONE_NUMBER_ID: str = ""
+    WHATSAPP_BUSINESS_ACCOUNT_ID: str = ""
+    WHATSAPP_VERIFY_TOKEN: str = ""
+    WHATSAPP_APP_SECRET: str = ""
+
+    # --- AI configuration (read by app/ai/*) ---
+    OPENAI_API_KEY: str = ""
+    ANTHROPIC_API_KEY: str = ""
+    GEMINI_API_KEY: str = ""
+    LLM_PROVIDER: str = "mock"
+    EMBEDDING_PROVIDER: str = "local"
+    VECTOR_STORE_PATH: str = "backend/app/ai/rag/knowledge_store.json"
+    AI_CONFIDENCE_THRESHOLD: float = 0.85
+    AI_DAILY_BUDGET_INR: float = 5000.0
+    AI_TENANT_DAILY_BUDGET_INR: float = 1000.0
+    AI_TENANT_DAILY_TOKEN_LIMIT: int = 1_000_000
+    AI_TIMEOUT_SECONDS: int = 15
+    AI_GLOBAL_ENABLED: bool = True
+    AI_ALLOW_MOCK_PROVIDER: bool = True
+    AI_PILOT_TENANT_IDS: str = ""
+    ENABLE_GUARDRAILS: bool = True
+    ENABLE_PII_MASKING: bool = True
+    TWILIO_PHONE_NUMBER: str = ""
+    AI_VOICE_SUPPORT_FALLBACK_PHONE: str = "+919600879666"
+    ENABLE_IN_PROCESS_SCHEDULER: bool = True
+    DEEPGRAM_API_KEY: str = ""
+    ELEVENLABS_API_KEY: str = ""
+
+    # Sales & Quotation Agent scheduled drip follow-ups
+    QUOTATION_FOLLOWUP_THRESHOLD_HOURS: int = 24
+    QUOTATION_FOLLOWUP_SCAN_INTERVAL_MINUTES: int = 60
+
     # --- Carrier API credentials (optional — rate-card mode used if absent) ---
     DHL_API_KEY: str = ""
     DHL_API_SECRET: str = ""
@@ -496,12 +530,71 @@ class Settings(BaseSettings):
         if getattr(self, "ALLOW_DEV_OTP", False):
             problems.append("ALLOW_DEV_OTP must be False in production")
 
+        # D-2: Refuse mock LLM in production and require the configured provider's API key.
+        llm_provider = (getattr(self, "LLM_PROVIDER", "mock") or "mock").strip().lower()
+        if llm_provider == "mock":
+            problems.append("LLM_PROVIDER cannot be 'mock' in production; configure 'gemini', 'openai', 'anthropic', or 'local'")
+        elif llm_provider == "gemini" and not (getattr(self, "GEMINI_API_KEY", "") or "").strip():
+            problems.append("GEMINI_API_KEY is required in production when LLM_PROVIDER='gemini'")
+        elif llm_provider == "openai" and not (getattr(self, "OPENAI_API_KEY", "") or "").strip():
+            problems.append("OPENAI_API_KEY is required in production when LLM_PROVIDER='openai'")
+        elif llm_provider == "anthropic" and not (getattr(self, "ANTHROPIC_API_KEY", "") or "").strip():
+            problems.append("ANTHROPIC_API_KEY is required in production when LLM_PROVIDER='anthropic'")
+        elif llm_provider == "local" and not (getattr(self, "LOCAL_LLM_URL", "http://localhost:11434/v1") or "").strip():
+            problems.append("LOCAL_LLM_URL is required in production when LLM_PROVIDER='local'")
+        elif llm_provider not in ("gemini", "openai", "anthropic", "local"):
+            problems.append(f"Unsupported LLM_PROVIDER '{llm_provider}' in production")
+
         if problems:
             sep = chr(10) + "  - "
             raise ValueError(
                 "Refusing to start in production:" + sep + sep.join(problems)
             )
         return self
+
+    def check_ai_credentials(self) -> Dict[str, str]:
+        """Audit configuration status for third-party AI/channel credentials without exposing secrets."""
+        results: Dict[str, str] = {}
+        provider = (self.LLM_PROVIDER or "mock").lower()
+        for env_key, provider_name in (
+            ("OPENAI_API_KEY", "openai"),
+            ("ANTHROPIC_API_KEY", "anthropic"),
+            ("GEMINI_API_KEY", "gemini"),
+        ):
+            present = bool(getattr(self, env_key, ""))
+            if present:
+                results[env_key] = "PRESENT"
+            elif provider == provider_name:
+                results[env_key] = f"MISSING (REQUIRED for provider '{provider_name}')"
+            else:
+                results[env_key] = "MISSING (OPTIONAL)"
+
+        for env_key in (
+            "WHATSAPP_API_TOKEN",
+            "WHATSAPP_PHONE_NUMBER_ID",
+            "WHATSAPP_VERIFY_TOKEN",
+            "WHATSAPP_APP_SECRET",
+            "TWILIO_ACCOUNT_SID",
+            "TWILIO_AUTH_TOKEN",
+            "TWILIO_PHONE_NUMBER",
+            "DEEPGRAM_API_KEY",
+            "ELEVENLABS_API_KEY",
+            "REDIS_URL",
+        ):
+            results[env_key] = "PRESENT" if getattr(self, env_key, "") else "MISSING (OPTIONAL)"
+
+        results["VECTOR_STORE"] = "PRESENT (LOCAL JSON - NO THIRD-PARTY API KEY REQUIRED)"
+        return results
+
+    def print_credential_status(self) -> None:
+        """Prints safe credential status table with zero secrets exposed."""
+        statuses = self.check_ai_credentials()
+        print("\n" + "=" * 55)
+        print("AI CONFIGURATION CHECK")
+        print("=" * 55)
+        for key, status in statuses.items():
+            print(f"{key:<26} {status}")
+        print("=" * 55 + "\n")
 
     class Config:
         env_file = (".env", "backend/.env")

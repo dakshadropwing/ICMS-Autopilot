@@ -39,28 +39,38 @@ class CommercialInvoiceExtractor:
     """Extracts structured line items and entities from Commercial Invoice OCR text."""
 
     @staticmethod
-    def extract(text: str, default_currency: str = "INR") -> ExtractedCommercialInvoice:
+    def extract(text: str, default_currency: str = "") -> ExtractedCommercialInvoice:
         # 1. Invoice number regex
         inv_match = re.search(r"(?:invoice\s*(?:no\.?|number|#)\s*[:\s]*|invoice\s*:\s*)([A-Za-z0-9\-\/]+)", text, re.IGNORECASE)
-        inv_no = inv_match.group(1).strip() if inv_match else "INV-UNKNOWN"
+        inv_no = inv_match.group(1).strip() if inv_match else ""
 
         # 2. Date
         date_match = re.search(r"(?:date[:\s]*)([0-9]{4}[-/][0-9]{2}[-/][0-9]{2}|[0-9]{2}[-/][0-9]{2}[-/][0-9]{4})", text, re.IGNORECASE)
-        inv_date = date_match.group(1) if date_match else "2026-08-29"
+        inv_date: Optional[str] = date_match.group(1).strip() if date_match else None
 
         # 3. Exporter / Consignor
         exporter_match = re.search(r"(?:exporter|consignor|seller)[:\s]*([^\n]+)", text, re.IGNORECASE)
-        exporter_name = exporter_match.group(1).strip() if exporter_match else "Unknown Exporter"
+        exporter_name = exporter_match.group(1).strip() if exporter_match else ""
 
         # 4. Importer / Consignee
         importer_match = re.search(r"(?:importer|consignee|buyer)[:\s]*([^\n]+)", text, re.IGNORECASE)
-        importer_name = importer_match.group(1).strip() if importer_match else "Unknown Importer"
+        importer_name = importer_match.group(1).strip() if importer_match else ""
 
         # 5. Destination country
         country_match = re.search(r"(?:country of destination|destination|country)[:\s]*([A-Za-z\s]+)", text, re.IGNORECASE)
-        importer_country = country_match.group(1).strip() if country_match else "USA"
+        importer_country = country_match.group(1).strip() if country_match else ""
 
-        # 6. Total value
+        # 6. Currency if explicitly present in text
+        currency = default_currency
+        if not currency:
+            if re.search(r"\bUSD\b|\$", text):
+                currency = "USD"
+            elif re.search(r"\bINR\b|Rs\.?|₹", text, re.IGNORECASE):
+                currency = "INR"
+            elif re.search(r"\bEUR\b|€", text):
+                currency = "EUR"
+
+        # 7. Total value
         total_match = re.search(r"(?:total(?: invoice)? value|grand total|total amount)[:\s]*(?:₹|Rs\.?|\$|USD|INR)?\s*([0-9,]+\.?[0-9]*)", text, re.IGNORECASE)
         if total_match:
             try:
@@ -70,7 +80,7 @@ class CommercialInvoiceExtractor:
         else:
             total_val = 0.0
 
-        # 7. Line items heuristic
+        # 8. Line items heuristic
         items: List[InvoiceLineItem] = []
         item_matches = re.findall(r"([A-Za-z\s]{3,30})\s+(\d+)\s+([0-9\.]+)\s+([0-9\.]+)", text)
         for desc, qty, rate, amount in item_matches[:5]:
@@ -86,37 +96,22 @@ class CommercialInvoiceExtractor:
             except ValueError:
                 pass
 
-        if not items and total_val > 0:
-            items.append(
-                InvoiceLineItem(
-                    description="General Commercial Goods",
-                    quantity=1.0,
-                    unit_price=total_val,
-                    total_value=total_val,
-                )
-            )
-
-        # Confidence calculation based on extracted required fields
-        confidence = 0.5
-        if inv_no != "INV-UNKNOWN":
-            confidence += 0.15
-        if exporter_name != "Unknown Exporter":
-            confidence += 0.15
-        if total_val > 0:
-            confidence += 0.15
+        # Confidence calculated strictly from extracted fields — never high when fields are absent.
+        extracted_fields = [bool(inv_no), bool(inv_date), bool(exporter_name), bool(importer_name), bool(importer_country), total_val > 0]
+        confidence = sum(1 for present in extracted_fields if present) / len(extracted_fields)
 
         return ExtractedCommercialInvoice(
             invoice_number=inv_no,
             invoice_date=inv_date,
             exporter_name=exporter_name,
-            exporter_address="India",
+            exporter_address="",
             importer_name=importer_name,
-            importer_address=importer_country,
+            importer_address="",
             importer_country=importer_country,
             items=items,
             total_invoice_value=total_val,
-            currency=default_currency,
-            incoterms="DAP",
+            currency=currency,
+            incoterms="",
             confidence_score=round(min(1.0, confidence), 2),
         )
 
@@ -128,30 +123,36 @@ class KYCExtractor:
     def extract(text: str, doc_type: DocumentType) -> ExtractedKYCDocument:
         doc_type_str = doc_type.value
 
-        # Extract name
+        # Extract name (return empty string if missing — never invent placeholder names)
         name_match = re.search(r"(?:name|holder|to)[:\s]*([A-Za-z\s]{3,35})", text, re.IGNORECASE)
-        holder_name = name_match.group(1).strip() if name_match else "Verified Individual"
+        holder_name = name_match.group(1).strip() if name_match else ""
 
-        # Extract ID number
+        # Extract ID number (return empty string if missing — never invent dummy numbers)
+        raw_id = ""
         if doc_type == DocumentType.KYC_AADHAAR:
             id_match = re.search(r"\b(\d{4}\s?\d{4}\s?\d{4})\b", text)
-            raw_id = id_match.group(1) if id_match else "0000 0000 0000"
+            raw_id = id_match.group(1) if id_match else ""
         elif doc_type == DocumentType.KYC_PASSPORT:
             id_match = re.search(r"(?:passport\s*(?:no|number)?[:\s]*|\b)([A-Za-z][0-9]{7})\b", text, re.IGNORECASE)
-            raw_id = id_match.group(1) if id_match else "Z0000000"
+            raw_id = id_match.group(1) if id_match else ""
         elif doc_type == DocumentType.KYC_GSTIN:
             id_match = re.search(r"\b(\d{2}[A-Z]{5}\d{4}[A-Z]{1}[A-Z\d]{1}[Z]{1}[A-Z\d]{1})\b", text)
-            raw_id = id_match.group(1) if id_match else "29AAAAA0000A1Z5"
-        else:
-            raw_id = "ID-0000"
+            raw_id = id_match.group(1) if id_match else ""
 
-        masked_id = mask_pii_identifier(raw_id, doc_type_str)
+        masked_id = mask_pii_identifier(raw_id, doc_type_str) if raw_id else ""
 
         # PIN code
         pin_match = re.search(r"\b([1-9]\d{5})\b", text)
         pincode = pin_match.group(1) if pin_match else None
 
-        confidence = 0.90 if masked_id and "XXXX" in masked_id else 0.60
+        if masked_id and holder_name:
+            confidence = 0.90
+        elif masked_id:
+            confidence = 0.55
+        elif holder_name:
+            confidence = 0.30
+        else:
+            confidence = 0.0
 
         return ExtractedKYCDocument(
             document_type=doc_type_str,

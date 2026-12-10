@@ -135,6 +135,9 @@ class PluginItemOut(BaseModel):
     is_addon: bool
     requires_setup: bool = False
     setup_route: Optional[str] = None
+    plugin_type: str = "software"
+    parent_key: Optional[str] = None
+    blocked_reason: Optional[str] = None
 
 
 class PluginToggleIn(BaseModel):

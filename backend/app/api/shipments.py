@@ -565,7 +565,7 @@ def get_shipment_thermal_zpl(
         "^PW812\n"
         "^LL1218\n"
         "^LH0,0\n"
-        "^FO50,50^A0N,40,40^FDUNIEX EXPRESS - ICMS STANDARD^FS\n"
+        "^FO50,50^A0N,40,40^FDUNIEX EXPRESS - ICMS AUTOPILOT^FS\n"
         "^FO50,100^GB712,3,3^FS\n"
         f"^FO50,120^A0N,30,30^FDAWB: {awb}^FS\n"
         f"^FO50,170^BY3,3,100^BCN,100,Y,N,N^FD{awb}^FS\n"
@@ -1252,11 +1252,16 @@ def update_shipment_status(
     raw_status = body.status.value if isinstance(body.status, ShipmentStatus) else str(body.status)
     status_str = validate_status_transition(shipment.status, raw_status)
 
-    if current_user.role == "pickup_executive":
+    if current_user.role in ("pickup_executive", "driver"):
+        if status_str == "delivered" and not shipment.pod:
+            raise HTTPException(
+                status_code=403,
+                detail="Proof of delivery (POD) is required before field roles can mark a shipment as delivered. Use POST /shipments/{id}/pod.",
+            )
         if status_str not in FIELD_ALLOWED_STATUS_TARGETS:
             raise HTTPException(
                 status_code=403,
-                detail="Pickup executives may only transition shipments to specific field statuses.",
+                detail="Field roles may only transition shipments to specific field statuses.",
             )
         if status_str == "picked_up" and not getattr(shipment, "is_pickup_otp_verified", False) and not settings.ALLOW_DEV_OTP:
             raise HTTPException(
@@ -1275,6 +1280,15 @@ def update_shipment_status(
 
     # ── Strict Universal Advancement Guard (Address, KYC, and Payment Prerequisites) ──
     check_advancement_prerequisites(db, shipment, status_str)
+
+    if status_str in ("vendor_allocated", "dispatched", "manifested", "carrier_handed_over", "in_transit"):
+        from app.services.release_service import evaluate_release_gate
+        gate = evaluate_release_gate(db, shipment, commit=False)
+        if not gate.is_ready_for_release and not gate.is_overridden:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot dispatch shipment {shipment.booking_number}: release gate blocked ({gate.failure_notes}).",
+            )
 
     shipment.status = status_str
     shipment.updated_at = datetime.datetime.utcnow()

@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.agents.website_assistant import website_assistant_agent
 from app.ai.governance.guardrails import guardrail_engine
-from app.ai.llm_client import LLMProviderError
+from app.ai.llm_client import LLMProviderError, reset_ai_tenant_context, set_ai_tenant_context
 from app.models.ai_conversation import AIConversation, AIMessage
 from app.models.user import User
 from app.schemas.ai import (
@@ -180,11 +180,16 @@ async def handle_chat_message(
     history_before = _load_history(db, conversation)
     website_assistant_agent.hydrate_session(session_id, history_before)
 
-    user_metadata = {"name": user.full_name} if user and getattr(user, "full_name", None) else None
+    user_metadata: Optional[Dict[str, Any]] = None
+    if user:
+        user_metadata = {"user_id": user.id}
+        if getattr(user, "full_name", None):
+            user_metadata["name"] = user.full_name
 
+    tenant_ctx_tok = set_ai_tenant_context(tenant_id)
     try:
         result = await website_assistant_agent.chat(
-            message=message, session_id=session_id, user_metadata=user_metadata,
+            message=message, session_id=session_id, user_metadata=user_metadata, tenant_id=tenant_id,
         )
     except LLMProviderError as e:
         # Persist the user's (now-sanitized) turn even on provider failure —
@@ -207,6 +212,8 @@ async def handle_chat_message(
             ),
             status="unavailable",
         )
+    finally:
+        reset_ai_tenant_context(tenant_ctx_tok)
 
     raw_tool_results = result.get("tool_results", [])
     # Enforce the tool allow-list independently of the agent's own dispatch.

@@ -182,12 +182,20 @@ def finish_token_response(request: Request, response: Response, token_response):
 def websocket_token(websocket, query_token: Optional[str] = None, allowed_origins=None) -> Optional[str]:
     """Access token for a WebSocket handshake.
 
-    Browsers cannot set headers on a WebSocket, so cookie clients name their app in `?app=` and the handshake
-    must come from a trusted Origin (protects against cross-site WebSocket hijacking). A `?token=` query token is
-    the legacy path and only honoured while AUTH_LEGACY_TOKEN_BODY is on (URLs end up in logs and history).
+    Tokens in URL query strings (`?token=` / `query_token`) are rejected so credentials
+    never leak into access logs or browser history. Clients authenticate via either
+    `Authorization: Bearer <token>` or httpOnly session cookies with a trusted Origin + `?app=`.
     """
-    if query_token and settings.AUTH_LEGACY_TOKEN_BODY:
-        return query_token
+    if query_token or (
+        hasattr(websocket, "query_params")
+        and (websocket.query_params.get("token") or websocket.query_params.get("access_token"))
+    ):
+        return None
+    auth_hdr = (websocket.headers.get("authorization") or "").strip() if hasattr(websocket, "headers") else ""
+    if auth_hdr.lower().startswith("bearer "):
+        bearer = auth_hdr[7:].strip()
+        if bearer:
+            return bearer
     app = (websocket.query_params.get("app") or "").strip().lower()
     if not settings.AUTH_COOKIES_ENABLED or app not in APPS:
         return None

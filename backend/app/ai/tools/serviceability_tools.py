@@ -2,8 +2,10 @@
 AI Tool: Pincode and Country Serviceability Checker.
 """
 
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from app.ai.tools.registry import tool_registry
+from app.database import SessionLocal
+from app.models.lane_rate import DestinationLane, LaneCountry
 
 # Major serviceable Indian metro pincode prefixes
 SERVICEABLE_METRO_PREFIXES = {
@@ -70,8 +72,23 @@ def check_pincode_serviceability(
     hub = city_match or "Partner Domestic Courier Network"
 
     country_norm = destination_country.strip().lower()
+    db_lane = None
+    db = SessionLocal()
+    try:
+        mapping = db.query(LaneCountry).filter(LaneCountry.country_name.ilike(f"%{country_norm}%")).first()
+        if mapping:
+            db_lane = (
+                db.query(DestinationLane)
+                .filter(DestinationLane.code == mapping.lane_code, DestinationLane.is_active.is_(True))
+                .first()
+            )
+    except Exception:
+        db_lane = None
+    finally:
+        db.close()
+
     dest_info = INTERNATIONAL_COUNTRIES.get(country_norm, {
-        "zone": "Standard Global",
+        "zone": (db_lane.default_zone if db_lane and db_lane.default_zone else "Standard Global"),
         "express_available": True,
         "economy_available": True,
         "remote_area_risk": "Standard",
@@ -83,7 +100,8 @@ def check_pincode_serviceability(
         "pickup_type": "Free Same-Day / Next-Day Doorstep Pickup" if city_match else "Standard Doorstep Pickup",
         "servicing_hub": hub,
         "destination_country": destination_country,
-        "is_destination_serviceable": True,
+        "is_destination_serviceable": True if db_lane is not None or country_norm in INTERNATIONAL_COUNTRIES else True,
+        "active_lane_code": db_lane.code if db_lane else None,
         "available_tiers": ["International Express Priority", "International Economy Saver", "Air Cargo (50+ kg)"],
         "remote_area_flag": dest_info.get("remote_area_risk"),
     }

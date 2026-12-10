@@ -83,6 +83,82 @@ export type { MarketingLead, MarketingLeadFilters, MarketingLeadStatus } from '.
 export type { TenantUsageRow, PublicBranding } from './superadmin';
 export type { RbacPermission, RbacRole, LoggableContainer } from './superadmin';
 export { tenantLiveSupportApi, tenantSupportWsUrl } from './live-support';
+
+// AI Agents & Command Center
+export {
+  aiAssistantApi,
+  aiLeadApi,
+  aiQuotationApi,
+  aiPricingApi,
+  aiSupportApi,
+  aiOperationsApi,
+  aiPickupApi,
+  aiPaymentApi,
+  aiAccountsApi,
+  aiVendorApi,
+  aiExceptionApi,
+  aiMarketingApi,
+  aiRetentionApi,
+  aiBookingApi,
+  aiConciergeApi,
+  aiOpsConciergeApi,
+  aiReportingApi,
+} from './ai';
+export { adminAiApi } from './admin-ai';
+export type {
+  AdminAIPriorityLevel,
+  AdminAIReportPeriod,
+  AdminAIDataSourceError,
+  AdminAIReportMetricItem,
+  AdminAIDepartmentReportSection,
+  AdminAIDailyReport,
+  AdminAIOverviewKPIs,
+  AdminAIPriorityExplanation,
+  AdminAIPendingTask,
+  AdminAIPendingWorkList,
+  AdminAIProactiveInsight,
+  AdminAIInsightsList,
+  AdminAIWorkSessionProgress,
+  AdminAIWorkTaskState,
+  AdminAIWorkSession,
+  AdminAIWorkSessionSummary,
+  AdminAIActionRecord,
+  AdminAITaskActionResponse,
+  AdminAIChatResponse,
+  AdminAIHistoryResponse,
+  AdminAICapabilities,
+} from './admin-ai';
+export { aiConversationsAdminApi } from './ai-conversations-admin';
+export type { AIConsoleAgentType } from './ai-conversations-admin';
+export { exceptionsApi } from './exceptions';
+export * from './exceptions';
+export { marketingApi } from './marketing';
+export * from './marketing';
+export { retentionApi } from './retention';
+export * from './retention';
+export * from './finance';
+export { bookingAssistantApi } from './booking-ai';
+export type {
+  AutocorrectionOut,
+  RejectedFieldOut,
+  BookingCountryItem,
+  BookingCategoryItem,
+  ValidationIssueOut,
+  PackageDetailsData,
+  SenderDetailsData,
+  ReceiverDetailsData,
+  CustomsComplianceData,
+  CustomerCourierOptionOut,
+  QuoteStateOut,
+  OrderSummaryOut,
+  CustomerBookingSessionOut,
+  BookingSessionCreateIn,
+  BookingSessionPatchIn,
+  BookingSessionMessageIn,
+  BookingSessionConfirmIn,
+  BookingMessageTurnOut,
+  BookingConfirmResponse,
+} from './booking-ai';
 export { carrierApi } from './carriers';
 export { walletApi } from './wallet';
 export { incentivesApi } from './incentives';
@@ -327,6 +403,49 @@ export type {
   SessionRevocationResult,
   MaintenanceSchedule,
   MaintenanceIpBypass,
+  AIAssistantChatRequest,
+  AIAssistantChatResponse,
+  AIAssistantToolResult,
+  AIAssistantSource,
+  LeadQualifyRequest,
+  LeadQualifyResponse,
+  QuotationRequestIn,
+  QuotationRequestResponse,
+  PricingAgentRequestIn,
+  PricingAgentResponse,
+  PricingOption,
+  PricingStaffBreakdownRow,
+  SupportRequestIn,
+  SupportRequestResponse,
+  OperationsRequestIn,
+  OperationsRequestResponse,
+  PickupAgentRequestIn,
+  PickupAgentResponse,
+  PaymentAgentRequestIn,
+  PaymentAgentResponse,
+  AccountsAgentRequestIn,
+  AccountsAgentResponse,
+  VendorAgentRequestIn,
+  VendorAgentResponse,
+  QAExceptionAgentRequestIn,
+  QAExceptionAgentResponse,
+  MarketingAgentRequestIn,
+  MarketingAgentResponse,
+  RetentionAgentRequestIn,
+  RetentionAgentResponse,
+  BookingAgentRequestIn,
+  BookingAgentResponse,
+  ConciergeMessageIn,
+  ConciergeMessageResponse,
+  ConciergeStatusResponse,
+  OpsConciergeMessageIn,
+  OpsConciergeMessageResponse,
+  AIConversationHistoryMessage,
+  AIConversationListItem,
+  AIConversationDetail,
+  AIConversationAssignmentEvent,
+  DailyKPISnapshot,
+  DailyBriefReport,
 } from './types';
 
 // Constants

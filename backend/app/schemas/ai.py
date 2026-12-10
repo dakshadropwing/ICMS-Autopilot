@@ -64,6 +64,8 @@ class DocumentValidationResult(BaseModel):
     is_valid: bool
     confidence_score: float
     requires_human_review: bool
+    needs_review: bool = False
+    missing_fields: List[str] = Field(default_factory=list)
     errors: List[str] = Field(default_factory=list)
     warnings: List[str] = Field(default_factory=list)
     extracted_data: Dict[str, Any] = Field(default_factory=dict)
@@ -77,26 +79,26 @@ class InvoiceLineItem(BaseModel):
 
 
 class ExtractedCommercialInvoice(BaseModel):
-    invoice_number: str
-    invoice_date: str
-    exporter_name: str
-    exporter_address: str
-    importer_name: str
-    importer_address: str
-    importer_country: str
+    invoice_number: str = ""
+    invoice_date: Optional[str] = None
+    exporter_name: str = ""
+    exporter_address: str = ""
+    importer_name: str = ""
+    importer_address: str = ""
+    importer_country: str = ""
     items: List[InvoiceLineItem] = Field(default_factory=list)
-    total_invoice_value: float
+    total_invoice_value: float = 0.0
     currency: str = "INR"
-    incoterms: str = "DAP"
-    confidence_score: float
+    incoterms: str = ""
+    confidence_score: float = 0.0
 
 
 class ExtractedKYCDocument(BaseModel):
     document_type: str
-    identification_number: str
-    holder_name: str
+    identification_number: str = ""
+    holder_name: str = ""
     pincode: Optional[str] = None
-    confidence_score: float
+    confidence_score: float = 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -158,6 +160,13 @@ class GovernanceApprovalRequest(BaseModel):
     priority: AISeverityLevel
     status: GovernanceApprovalStatus
     created_at: datetime.datetime
+    requester_user_id: Optional[int] = None
+    tenant_id: Optional[int] = None
+    consumed: bool = False
+    consumed_at: Optional[datetime.datetime] = None
+    resolved_by_user_id: Optional[int] = None
+    resolved_by: Optional[str] = None
+    resolved_at: Optional[datetime.datetime] = None
     resolved_by: Optional[str] = None
     resolved_at: Optional[datetime.datetime] = None
 
@@ -438,6 +447,14 @@ class LeadQualifyResponse(BaseModel):
     missing_fields: List[str] = Field(default_factory=list)
 
 
+class ExtractedBoxDim(BaseModel):
+    actual_weight: Optional[float] = 0.0
+    length: Optional[float] = None
+    width: Optional[float] = None
+    height: Optional[float] = None
+    quantity: int = 1
+
+
 # ---------------------------------------------------------------------------
 # Sales & Quotation Agent (app/ai/agents/quotation_agent.py, app/api/ai_quotations.py)
 # ---------------------------------------------------------------------------
@@ -577,12 +594,6 @@ class SupportRequestResponse(BaseModel):
 # RED_MARGIN_RISK/requires_ceo_approval result is always surfaced honestly,
 # with the reply explicitly stating the AI cannot approve it itself.
 # ---------------------------------------------------------------------------
-class ExtractedBoxDim(BaseModel):
-    actual_weight: Optional[float] = 0.0
-    length: Optional[float] = None
-    width: Optional[float] = None
-    height: Optional[float] = None
-    quantity: int = 1
 
 
 class PricingExtraction(BaseModel):
@@ -676,6 +687,10 @@ class OperationsExtraction(BaseModel):
         default=None,
         description="The single most useful next question if the shipment reference is still missing.",
     )
+    confirmation_intent: Optional[str] = Field(
+        default=None,
+        description="When awaiting confirmation: 'confirm' if clearly approving, 'cancel' if declining, else null.",
+    )
 
 
 class OperationsRequestIn(BaseModel):
@@ -691,7 +706,7 @@ class OperationsRequestIn(BaseModel):
 
 class OperationsRequestResponse(BaseModel):
     session_id: str
-    status: str  # "ok" | "needs_more_info" | "action_taken" | "invalid_input" | "unavailable"
+    status: str  # "ok" | "needs_more_info" | "needs_confirmation" | "action_taken" | "cancelled" | "invalid_input" | "unavailable"
     reply: str
     shipment_id: Optional[int] = None
     missing_fields: List[str] = Field(default_factory=list)
@@ -773,6 +788,7 @@ class BookingExtraction(BaseModel):
 class BookingAgentRequestIn(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     session_id: Optional[str] = None
+    approval_token: Optional[str] = None
 
 
 class BookingAgentResponse(BaseModel):
@@ -784,6 +800,8 @@ class BookingAgentResponse(BaseModel):
     # A human-readable preview (addresses, weight, courier, real priced
     # total) shown before booking — populated only for "needs_confirmation".
     summary: Optional[str] = None
+    # One-time HMAC-signed approval token bound to the quoted snapshot (D-4).
+    approval_token: Optional[str] = None
     # Populated only once a real Shipment row exists (status "booked" or
     # "already_booked") — straight from shipment_service.create_shipment's
     # own ShipmentOut, never fabricated by the agent.
@@ -1232,6 +1250,7 @@ class ConciergeMessageResponse(BaseModel):
     # Booking Agent only — the priced preview shown before a
     # "needs_confirmation" booking is acted on.
     summary: Optional[str] = None
+    approval_token: Optional[str] = None
     booking_number: Optional[str] = None
     awb_number: Optional[str] = None
     courier_name: Optional[str] = None

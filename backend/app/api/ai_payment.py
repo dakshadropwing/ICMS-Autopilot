@@ -14,12 +14,17 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.deps import get_db, get_current_user, get_tenant_id
+from app.core.tenant import require_tenant_feature
 from app.middleware import limiter
 from app.models.user import User
 from app.schemas.ai import PaymentAgentRequestIn, PaymentAgentResponse
 from app.services import ai_payment_service
 
-router = APIRouter(prefix="/ai/payment", tags=["ai-payment"])
+router = APIRouter(
+    prefix="/ai/payment",
+    tags=["ai-payment"],
+    dependencies=[Depends(require_tenant_feature("ai_finance_copilot"))],
+)
 
 
 @router.post("/message", response_model=PaymentAgentResponse)

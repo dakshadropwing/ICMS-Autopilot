@@ -14,13 +14,18 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.deps import get_db, get_tenant_id, require_role
+from app.core.tenant import require_tenant_feature
 from app.middleware import limiter
 from app.models.user import User
 from app.schemas.ai import QAExceptionAgentRequestIn, QAExceptionAgentResponse
 from app.services import ai_exception_service
 from app.services.exception_service import EXCEPTION_STAFF_ROLES
 
-router = APIRouter(prefix="/ai/exceptions", tags=["ai-exceptions"])
+router = APIRouter(
+    prefix="/ai/exceptions",
+    tags=["ai-exceptions"],
+    dependencies=[Depends(require_tenant_feature("ai_ops_copilot"))],
+)
 
 
 @router.post("/message", response_model=QAExceptionAgentResponse)

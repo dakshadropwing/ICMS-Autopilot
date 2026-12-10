@@ -925,8 +925,9 @@ def dispatch_manifest_shipments(
     skipped_terminal = []
     dispatched_shipments: List[Shipment] = []
 
-    # Validate the whole set before touching any shipment, so a payment failure
-    # cannot leave a partially dispatched manifest behind.
+    # Validate the whole set before touching any shipment, so a payment/release-gate
+    # failure cannot leave a partially dispatched manifest behind.
+    from app.services.release_service import evaluate_release_gate
     for s in shipments:
         if s.status in _TERMINAL_STATUSES:
             continue
@@ -934,6 +935,12 @@ def dispatch_manifest_shipments(
             raise HTTPException(
                 status_code=400,
                 detail=f"Cannot dispatch shipment {s.awb_number or s.booking_number} because payment is pending or there is a balance due."
+            )
+        gate = evaluate_release_gate(db, s, commit=False)
+        if not gate.is_ready_for_release and not gate.is_overridden:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot dispatch shipment {s.awb_number or s.booking_number}: release gate blocked ({gate.failure_notes}).",
             )
 
     now = datetime.datetime.utcnow()
@@ -1001,10 +1008,20 @@ def dispatch_manifest_shipments(
                     )
                     db.add(cs)
                 elif carrier_resp and not carrier_resp.success:
-                    s.assignment_pending_reason = carrier_resp.error_message or "Carrier API rejected dispatch"
+                    from app.services.exception_service import create_carrier_exception_ticket
+                    create_carrier_exception_ticket(
+                        db, shipment=s, carrier_code=c_code,
+                        reason=carrier_resp.error_message or "Carrier API rejected dispatch",
+                        actor=current_user,
+                    )
             except Exception as exc:
                 logger.warning("Could not auto-fetch 3PL carrier AWB for shipment %s: %s", s.id, exc)
-                s.assignment_pending_reason = f"Carrier dispatch error: {str(exc)}"
+                from app.services.exception_service import create_carrier_exception_ticket
+                create_carrier_exception_ticket(
+                    db, shipment=s, carrier_code=assigned_code,
+                    reason=f"Carrier dispatch error: {str(exc)}",
+                    actor=current_user,
+                )
 
         # Move status forward to dispatched if not already past dispatched
         if s.status not in _TERMINAL_STATUSES and s.status not in ("in_transit", "customs_cleared", "out_for_delivery"):

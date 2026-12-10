@@ -336,7 +336,7 @@ def get_public_features(
     stored = {row.feature_key: bool(row.is_enabled) for row in feature_rows}
     # Every flag the platform knows about (modules and their sub-features), already resolved so a
     # sub-feature is off whenever its module is off. Tenant apps just read the keys they need.
-    return effective_flags(stored)
+    return effective_flags(stored, tenant_id=tenant_id)
 
 
 # ── Subscription & Quota Overview (Tenant Admin) ──────────────────────────────
@@ -803,7 +803,7 @@ def test_tenant_razorpay_config(
     }
 
 
-# ── Modular Software Plugins & Add-Ons (Zero-AI) ──────────────────────────
+# ── ICMS AUTOPILOT Modular Plugins, AI Agents & Automations ───────────────
 
 @router.get("/plugins", response_model=List[PluginItemOut])
 def list_modular_plugins(
@@ -811,7 +811,7 @@ def list_modular_plugins(
     tenant_id: int = Depends(get_tenant_id),
     current_user: User = Depends(require_role("admin", "superadmin")),
 ):
-    """List all 7 canonical pure-software plugins with enablement state, pricing, and active configuration."""
+    """List all canonical ICMS AUTOPILOT modules, AI agents, automations, and software add-ons."""
     from app.core.plugins import get_plugin_status_for_tenant
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
@@ -850,9 +850,16 @@ def toggle_modular_plugin(
     tenant_id: int = Depends(get_tenant_id),
     current_user: User = Depends(require_role("admin", "superadmin")),
 ):
-    """Activate or deactivate a modular pure-software plugin for the tenant organization."""
+    """Activate or deactivate a modular plugin, AI agent, or automation workflow for the tenant organization."""
     import json
+    from app.core.feature_flags import (
+        PARENTS,
+        is_ai_feature,
+        is_global_ai_enabled,
+        is_tenant_allowed_for_pilot,
+    )
     from app.core.plugins import PLUGINS_BY_KEY
+    from app.core.tenant import has_tenant_feature
     from app.models.tenant import TenantFeature
     from app.models.audit_log import AuditLog
 
@@ -860,6 +867,24 @@ def toggle_modular_plugin(
         raise HTTPException(status_code=404, detail=f"Plugin '{plugin_key}' not recognized in canonical registry")
 
     plugin = PLUGINS_BY_KEY[plugin_key]
+    if payload.enabled:
+        if is_ai_feature(plugin_key):
+            if not is_global_ai_enabled():
+                raise HTTPException(
+                    status_code=403,
+                    detail="AI_DISABLED_GLOBAL: Cannot enable AI module while platform global AI kill-switch is OFF.",
+                )
+            if not is_tenant_allowed_for_pilot(tenant_id):
+                raise HTTPException(
+                    status_code=403,
+                    detail="AI_PILOT_RESTRICTED: Tenant is not included in the approved AI pilot allowlist.",
+                )
+        parent_key = PARENTS.get(plugin_key)
+        if parent_key and not has_tenant_feature(db, tenant_id, parent_key):
+            raise HTTPException(
+                status_code=403,
+                detail=f"PARENT_DISABLED: Enable parent module '{parent_key}' before activating '{plugin_key}'.",
+            )
     feat = db.query(TenantFeature).filter(
         TenantFeature.tenant_id == tenant_id,
         TenantFeature.feature_key == plugin_key,

@@ -34,6 +34,7 @@ from app.ai.llm_client import llm_client
 from app.ai.prompts import PICKUP_EXTRACTION_PROMPT
 from app.ai.tools.registry import tool_registry
 from app.ai.governance.guardrails import guardrail_engine
+from app.core.redis_state import SharedSessionStore, sync_agent_session
 from app.schemas.ai import PickupExtraction
 
 logger = logging.getLogger("icms.ai.agents.pickup_conversation_agent")
@@ -80,12 +81,10 @@ def _parse_extraction(raw_text: str) -> Optional[PickupExtraction]:
 
 class PickupConversationAgent:
     def __init__(self):
-        self._sessions: Dict[str, PickupSession] = {}
+        self._sessions = SharedSessionStore("pickup_agent", PickupSession)
 
     def get_or_create_session(self, session_id: str) -> PickupSession:
-        if session_id not in self._sessions:
-            self._sessions[session_id] = PickupSession(session_id)
-        return self._sessions[session_id]
+        return self._sessions.get_or_create(session_id)
 
     def hydrate_session(self, session_id: str, history: List[Dict[str, str]], state: Dict[str, Any]) -> PickupSession:
         session = PickupSession(session_id)
@@ -94,7 +93,7 @@ class PickupConversationAgent:
         session.pending_intent = state.get("pending_intent")
         session.confirmed_snapshot = state.get("confirmed_snapshot")
         session.pending_confirmation = bool(state.get("pending_confirmation"))
-        self._sessions[session_id] = session
+        self._sessions.save(session_id, session)
         return session
 
     def get_session_history(self, session_id: str) -> List[Dict[str, str]]:
@@ -130,6 +129,7 @@ class PickupConversationAgent:
             "Shall I go ahead?"
         )
 
+    @sync_agent_session
     async def handle_message(
         self, message: str, session_id: str, tenant_id: int, actor_user_id: int,
     ) -> Dict[str, Any]:
@@ -223,11 +223,19 @@ class PickupConversationAgent:
                 session.add_message("assistant", reply)
                 return {"status": "invalid_input", "reply": reply, "missing_fields": []}
 
+            hist_res = await tool_registry.execute_tool(
+                "get_pickup_failure_history", {"reference": session.collected["reference"], "tenant_id": tenant_id},
+            )
+            hist_data = hist_res.get("result") or {}
+            failures = hist_data.get("total_attempts") or 0
+
             reply = (
                 f"{data['booking_number']}: status '{data['status']}', pickup "
                 f"{data.get('pickup_date') or 'not yet scheduled'} ({data.get('pickup_slot') or 'no slot set'}), "
                 f"executive: {data.get('assigned_rider') or 'unassigned'}"
-                + (f" ({data['assignment_pending_reason']})" if data.get("assignment_pending_reason") else "") + "."
+                + (f" ({data['assignment_pending_reason']})" if data.get("assignment_pending_reason") else "")
+                + (f", prior pickup failure/reschedule events: {failures}" if failures else "")
+                + "."
             )
             session.add_message("assistant", reply)
             return {"status": "ok", "reply": reply, "shipment_id": data.get("shipment_id"), "missing_fields": []}
@@ -264,6 +272,19 @@ class PickupConversationAgent:
             missing = self._missing_for(intent, session.collected)
             if missing:
                 reply = extraction.follow_up_question or f"Could you share the {missing[0].replace('_', ' ')}?"
+                if intent == "reschedule_pickup" and "new_slot" in missing and session.collected.get("reference"):
+                    pickup_info = await tool_registry.execute_tool(
+                        "get_pickup_details", {"reference": session.collected["reference"], "tenant_id": tenant_id},
+                    )
+                    pincode = ((pickup_info.get("result") or {}).get("sender_pincode") or "").strip()
+                    if pincode:
+                        slots_res = await tool_registry.execute_tool(
+                            "get_available_pickup_slots",
+                            {"pincode": pincode, "target_date": session.collected.get("new_date")},
+                        )
+                        slots = (slots_res.get("result") or {}).get("available_slots") or []
+                        if slots:
+                            reply += f" Available slots for {pincode}: {', '.join(slots)}."
                 session.add_message("assistant", reply)
                 return {"status": "needs_more_info", "reply": reply, "missing_fields": missing}
 

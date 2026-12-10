@@ -19,6 +19,7 @@ from app.ai.llm_client import llm_client
 from app.ai.prompts import LEAD_EXTRACTION_PROMPT
 from app.ai.tools.registry import tool_registry
 from app.ai.governance.guardrails import guardrail_engine
+from app.core.redis_state import SharedSessionStore, sync_agent_session
 from app.schemas.ai import LeadExtraction
 
 logger = logging.getLogger("icms.ai.agents.lead_agent")
@@ -70,12 +71,10 @@ def _parse_extraction(raw_text: str) -> Optional[LeadExtraction]:
 
 class LeadQualificationAgent:
     def __init__(self):
-        self._sessions: Dict[str, LeadQualificationSession] = {}
+        self._sessions = SharedSessionStore("lead_agent", LeadQualificationSession)
 
     def get_or_create_session(self, session_id: str) -> LeadQualificationSession:
-        if session_id not in self._sessions:
-            self._sessions[session_id] = LeadQualificationSession(session_id)
-        return self._sessions[session_id]
+        return self._sessions.get_or_create(session_id)
 
     def hydrate_session(
         self, session_id: str, history: List[Dict[str, str]], collected: Dict[str, Any], lead_id: Optional[int],
@@ -86,7 +85,7 @@ class LeadQualificationAgent:
         session.history = list(history)
         session.collected = dict(collected)
         session.lead_id = lead_id
-        self._sessions[session_id] = session
+        self._sessions.save(session_id, session)
         return session
 
     def get_session_history(self, session_id: str) -> List[Dict[str, str]]:
@@ -102,6 +101,7 @@ class LeadQualificationAgent:
     def _missing_required_fields(self, collected: Dict[str, Any]) -> List[str]:
         return [f for f in REQUIRED_FIELDS if not collected.get(f)]
 
+    @sync_agent_session
     async def qualify(
         self,
         message: str,

@@ -44,6 +44,7 @@ from app.ai_admin.task_orchestrator import (
 )
 from app.core.config import settings
 from app.core.deps import get_db, get_tenant_id, require_role
+from app.core.tenant import require_tenant_feature
 from app.middleware import limiter
 from app.models.ai_conversation import AIConversation, AIMessage
 from app.models.audit_log import AuditLog
@@ -75,7 +76,11 @@ from app.schemas.admin_ai import (
     WorkSessionSummaryOut,
 )
 
-router = APIRouter(prefix="/admin-ai", tags=["Admin AI Command Center"])
+router = APIRouter(
+    prefix="/admin-ai",
+    tags=["Admin AI Command Center"],
+    dependencies=[Depends(require_tenant_feature("ai_command_center"))],
+)
 _require_admin_ai = require_role(*ADMIN_AI_ROLES)
 
 

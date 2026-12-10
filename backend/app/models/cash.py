@@ -96,7 +96,15 @@ class Exception_(Base):
     resolved_at = Column(DateTime, nullable=True)
     resolution_note = Column(Text, nullable=True)
 
+    assigned_to_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    assigned_at = Column(DateTime, nullable=True)
+    escalated_to_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    escalated_at = Column(DateTime, nullable=True)
+    escalation_reason = Column(Text, nullable=True)
+
     created_at = Column(DateTime, default=datetime.datetime.utcnow, index=True)
 
     shipment = relationship("Shipment", back_populates="exceptions")
     resolved_by = relationship("User", foreign_keys=[resolved_by_id])
+    assigned_to = relationship("User", foreign_keys=[assigned_to_id])
+    escalated_to = relationship("User", foreign_keys=[escalated_to_id])

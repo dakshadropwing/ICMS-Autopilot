@@ -29,6 +29,7 @@ from app.ai.llm_client import llm_client
 from app.ai.prompts import ACCOUNTS_EXTRACTION_PROMPT
 from app.ai.tools.registry import tool_registry
 from app.ai.governance.guardrails import guardrail_engine
+from app.core.redis_state import SharedSessionStore, sync_agent_session
 from app.schemas.ai import AccountsExtraction
 
 logger = logging.getLogger("icms.ai.agents.accounts_conversation_agent")
@@ -77,18 +78,16 @@ def _parse_extraction(raw_text: str) -> Optional[AccountsExtraction]:
 
 class AccountsConversationAgent:
     def __init__(self):
-        self._sessions: Dict[str, AccountsSession] = {}
+        self._sessions = SharedSessionStore("accounts_agent", AccountsSession)
 
     def get_or_create_session(self, session_id: str) -> AccountsSession:
-        if session_id not in self._sessions:
-            self._sessions[session_id] = AccountsSession(session_id)
-        return self._sessions[session_id]
+        return self._sessions.get_or_create(session_id)
 
     def hydrate_session(self, session_id: str, history: List[Dict[str, str]], state: Dict[str, Any]) -> AccountsSession:
         session = AccountsSession(session_id)
         session.history = list(history)
         session.collected = dict(state.get("collected") or {})
-        self._sessions[session_id] = session
+        self._sessions.save(session_id, session)
         return session
 
     def get_session_history(self, session_id: str) -> List[Dict[str, str]]:
@@ -101,6 +100,7 @@ class AccountsConversationAgent:
             return {"collected": {}}
         return {"collected": dict(session.collected)}
 
+    @sync_agent_session
     async def handle_message(self, message: str, session_id: str, tenant_id: int) -> Dict[str, Any]:
         session = self.get_or_create_session(session_id)
         clean_input, _ = guardrail_engine.sanitize_input(message)

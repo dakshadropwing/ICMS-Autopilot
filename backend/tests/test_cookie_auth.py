@@ -293,7 +293,7 @@ def test_websocket_cookie_auth_needs_trusted_origin_and_app(monkeypatch):
     assert auth_cookies.websocket_token(_WS({"app": "portal"}, None, cookies)) is None
     assert auth_cookies.websocket_token(_WS({}, ORIGIN, cookies)) is None
     assert auth_cookies.websocket_token(_WS({"app": "admin"}, ADMIN_ORIGIN, cookies)) is None  # other app's cookie
-    assert auth_cookies.websocket_token(_WS({}, None, {}), "legacy") == "legacy"
+    assert auth_cookies.websocket_token(_WS({}, None, {}), "legacy") is None
     monkeypatch.setattr(settings, "AUTH_LEGACY_TOKEN_BODY", False)
     assert auth_cookies.websocket_token(_WS({}, None, {}), "legacy") is None
 

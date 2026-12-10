@@ -1,11 +1,15 @@
 import datetime
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Float, Text, ForeignKey
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Float, Text, ForeignKey, Index
 from sqlalchemy.orm import relationship
 from app.base_class import Base
 
 
 class CRMLead(Base):
     __tablename__ = "crm_leads"
+    __table_args__ = (
+        Index("uq_crm_leads_tenant_phone", "tenant_id", "phone", unique=True),
+        Index("uq_crm_leads_tenant_email", "tenant_id", "email", unique=True),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
@@ -18,7 +22,11 @@ class CRMLead(Base):
     address = Column(Text, nullable=True)
     city = Column(String, nullable=True)
     state = Column(String, nullable=True)
-    country = Column(String, default="India")
+    country = Column(String, nullable=True)
+    origin_country = Column(String, nullable=True)
+    origin_country_code = Column(String(4), nullable=True)
+    destination_country = Column(String, nullable=True)
+    destination_country_code = Column(String(4), nullable=True)
 
     # Business info
     company_name = Column(String, nullable=True, index=True)

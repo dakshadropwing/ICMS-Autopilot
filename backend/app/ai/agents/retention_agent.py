@@ -9,6 +9,7 @@ from app.ai.tools.communication_tools import verify_communication_consent
 
 
 class RetentionAnalysisInput(BaseModel):
+    tenant_id: Optional[int] = None
     customer_id: int
     customer_name: str
     customer_phone: str

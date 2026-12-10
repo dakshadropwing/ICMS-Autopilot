@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.deps import get_db, get_tenant_id, require_role
+from app.core.tenant import require_tenant_feature
 from app.middleware import limiter
 from app.models.user import User
 from app.schemas.ai import AccountsAgentRequestIn, AccountsAgentResponse
@@ -19,7 +20,11 @@ from app.services import ai_accounts_service
 # Mirrors app/api/admin_invoices.py::ALLOWED_INVOICE_ROLES exactly.
 ALLOWED_INVOICE_ROLES = ("admin", "superadmin", "operations", "finance", "hub_manager")
 
-router = APIRouter(prefix="/ai/accounts", tags=["ai-accounts"])
+router = APIRouter(
+    prefix="/ai/accounts",
+    tags=["ai-accounts"],
+    dependencies=[Depends(require_tenant_feature("ai_finance_copilot"))],
+)
 
 
 @router.post("/message", response_model=AccountsAgentResponse)

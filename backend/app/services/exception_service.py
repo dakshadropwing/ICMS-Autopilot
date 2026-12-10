@@ -268,3 +268,57 @@ def resolve_exception(
             release_gate = evaluate_release_gate(db, shipment)
 
     return {"exception": exc, "already_resolved": False, "release_gate": release_gate}
+
+
+def create_carrier_exception_ticket(
+    db: Session,
+    *,
+    shipment: Shipment,
+    carrier_code: str,
+    reason: str,
+    actor: Optional[User] = None,
+) -> Exception_:
+    """Create (or reuse open) high-severity carrier_failure exception ticket instead of
+    fabricating fake AWB/tracking numbers when a carrier is non-live or fails.
+    """
+    existing = (
+        db.query(Exception_)
+        .filter(
+            Exception_.shipment_id == shipment.id,
+            Exception_.exception_type == "carrier_failure",
+            Exception_.status == "open",
+        )
+        .first()
+    )
+    clean_reason = (reason or "Carrier integration unavailable").strip()
+    shipment.assignment_pending_reason = clean_reason[:500]
+    if existing is not None:
+        existing.detail = clean_reason
+        db.flush()
+        evaluate_release_gate(db, shipment, commit=False)
+        return existing
+
+    code_label = (carrier_code or "unknown").upper()
+    exc = Exception_(
+        exception_type="carrier_failure",
+        severity="high",
+        status="open",
+        shipment_id=shipment.id,
+        title=f"Carrier booking failed ({code_label}) for {shipment.booking_number}",
+        detail=clean_reason,
+    )
+    db.add(exc)
+    db.flush()
+    if actor is not None:
+        audit_service.record(
+            db,
+            action="exception.carrier_failure",
+            actor=actor,
+            entity_type="exception",
+            entity_id=exc.id,
+            new_value={"shipment_id": shipment.id, "carrier_code": code_label, "reason": clean_reason},
+            reason=clean_reason,
+            tenant_id=shipment.tenant_id,
+        )
+    evaluate_release_gate(db, shipment, commit=False)
+    return exc

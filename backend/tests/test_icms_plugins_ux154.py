@@ -116,21 +116,39 @@ def setup_plugin_env(db):
 
 
 def test_list_canonical_plugins(db, setup_plugin_env):
-    """Verify that all 7 canonical software plugins are returned with metadata and pricing."""
+    """Verify all 15 ICMS AUTOPILOT modules (7 software + 7 AI + 1 automation) are returned with metadata and pricing."""
     env = setup_plugin_env
     res = list_modular_plugins(db=db, tenant_id=env["tenant"].id, current_user=env["admin"])
     
-    assert len(res) == 7
+    assert len(res) == 15
     codes = {p["code"] for p in res}
-    expected_codes = {"MOD-HUB", "MOD-CRM", "MOD-NOTIF", "MOD-LABEL", "MOD-PRINT", "MOD-FIN", "MOD-API"}
+    expected_codes = {
+        "MOD-HUB", "MOD-CRM", "MOD-NOTIF", "MOD-LABEL", "MOD-PRINT", "MOD-FIN", "MOD-API",
+        "AI-CORE", "AI-ADMIN", "AI-CONCIERGE", "AI-OPS", "AI-FIN", "AI-GROWTH", "AI-DOC-RAG",
+        "AUTO-FLOW",
+    }
     assert codes == expected_codes
 
-    # Check MOD-PRINT specifics
+    # Check MOD-PRINT specifics (preserved deterministic contract)
     mod_print = next(p for p in res if p["code"] == "MOD-PRINT")
     assert mod_print["key"] == "direct_thermal"
     assert mod_print["price_monthly"] == 999.0
     assert mod_print["category"] == "operations"
     assert "Native Zebra Programming Language (ZPL II) code generation" in mod_print["features"]
+
+    # Check AI-CORE & child AI plugin metadata
+    ai_core = next(p for p in res if p["code"] == "AI-CORE")
+    assert ai_core["key"] == "ai_agent"
+    assert ai_core["category"] == "ai"
+    assert ai_core["plugin_type"] == "ai"
+    assert ai_core["is_enabled"] is False
+    ai_admin = next(p for p in res if p["code"] == "AI-ADMIN")
+    assert ai_admin["parent_key"] == "ai_agent"
+    assert ai_admin["is_enabled"] is False
+    assert ai_admin["blocked_reason"] == "PARENT_DISABLED:ai_agent"
+    auto_flow = next(p for p in res if p["code"] == "AUTO-FLOW")
+    assert auto_flow["key"] == "automation_workflows"
+    assert auto_flow["plugin_type"] == "automation"
 
 
 def test_plugin_toggle_and_config(db, setup_plugin_env):

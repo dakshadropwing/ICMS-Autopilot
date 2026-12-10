@@ -1043,7 +1043,7 @@ def dispatch_hub_shipments(
     )
 
 
-# ── MOD-HUB: Advanced Hub Sortation & Bagging Engine (Zero-AI) ───────────
+# ── MOD-HUB: Advanced Hub Sortation & Bagging Engine (ICMS AUTOPILOT) ─────
 
 from pydantic import BaseModel
 

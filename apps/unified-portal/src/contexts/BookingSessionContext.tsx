@@ -9,6 +9,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  AutocorrectionOut,
   bookingAssistantApi,
   BookingCategoryItem,
   BookingConfirmResponse,
@@ -17,8 +18,10 @@ import {
   BookingSessionConfirmIn,
   BookingSessionPatchIn,
   CustomerBookingSessionOut,
+  RejectedFieldOut,
 } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
+import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
 
 const BOOKING_SESSION_KEY = 'uniex_booking_session_id_v1';
 const BOOKING_IDENTITY_KEY = 'uniex_booking_identity_v1';
@@ -35,6 +38,8 @@ interface BookingSessionContextValue {
   syncing: boolean;
   lastUpdatedFrom: 'ai' | 'form' | 'init' | null;
   syncError: string | null;
+  lastAutocorrections: AutocorrectionOut[];
+  rejectedFields: RejectedFieldOut[];
   ensureSession: () => Promise<CustomerBookingSessionOut | null>;
   refreshSession: () => Promise<CustomerBookingSessionOut | null>;
   startNewSession: () => Promise<CustomerBookingSessionOut | null>;
@@ -54,6 +59,9 @@ const BookingSessionContext = createContext<BookingSessionContextValue | undefin
 
 export function BookingSessionProvider({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading } = useAuth();
+  const { flags, loading: flagsLoading, hasFeature } = useFeatureFlags();
+  const conciergeEnabled = !('ai_customer_concierge' in flags) || flags.ai_customer_concierge === true;
+  const aiEnabled = !flagsLoading && hasFeature('ai_agent') && conciergeEnabled;
   const [session, setSession] = useState<CustomerBookingSessionOut | null>(null);
   const [countries, setCountries] = useState<BookingCountryItem[]>([]);
   const [categories, setCategories] = useState<BookingCategoryItem[]>([]);
@@ -61,6 +69,8 @@ export function BookingSessionProvider({ children }: { children: React.ReactNode
   const [syncing, setSyncing] = useState<boolean>(false);
   const [lastUpdatedFrom, setLastUpdatedFrom] = useState<'ai' | 'form' | 'init' | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [lastAutocorrections, setLastAutocorrections] = useState<AutocorrectionOut[]>([]);
+  const [rejectedFields, setRejectedFields] = useState<RejectedFieldOut[]>([]);
   const sessionRef = useRef<CustomerBookingSessionOut | null>(null);
   const initPromiseRef = useRef<Promise<CustomerBookingSessionOut | null> | null>(null);
 
@@ -76,8 +86,9 @@ export function BookingSessionProvider({ children }: { children: React.ReactNode
     [],
   );
 
-  // Load authoritative countries & categories once
+  // Load authoritative countries & categories once when ai_agent is enabled
   useEffect(() => {
+    if (!aiEnabled) return;
     bookingAssistantApi
       .getCountries()
       .then((res) => {
@@ -96,7 +107,7 @@ export function BookingSessionProvider({ children }: { children: React.ReactNode
       .catch(() => {
         // Silent fallback handled cleanly by consumer UI
       });
-  }, []);
+  }, [aiEnabled]);
 
   const ensureSession = useCallback(async (): Promise<CustomerBookingSessionOut | null> => {
     if (sessionRef.current) return sessionRef.current;
@@ -129,7 +140,10 @@ export function BookingSessionProvider({ children }: { children: React.ReactNode
 
   // Synchronize / promote session cleanly when auth identity settles or changes
   useEffect(() => {
-    if (authLoading) return;
+    if (authLoading || !aiEnabled) {
+      if (!flagsLoading && !aiEnabled) setLoading(false);
+      return;
+    }
 
     const curId = identityKey(user?.id);
     const prevId =
@@ -165,7 +179,7 @@ export function BookingSessionProvider({ children }: { children: React.ReactNode
         setLoading(false);
       }
     })();
-  }, [authLoading, user?.id, setSessionSync]);
+  }, [authLoading, flagsLoading, aiEnabled, user?.id, setSessionSync]);
 
   const refreshSession = useCallback(async (): Promise<CustomerBookingSessionOut | null> => {
     const sid =
@@ -186,6 +200,8 @@ export function BookingSessionProvider({ children }: { children: React.ReactNode
     setSyncError(null);
     try {
       const created = await bookingAssistantApi.createOrResumeSession({ force_new: true });
+      setLastAutocorrections([]);
+      setRejectedFields([]);
       setSessionSync(created, 'init');
       return created;
     } catch (err: unknown) {
@@ -260,6 +276,8 @@ export function BookingSessionProvider({ children }: { children: React.ReactNode
         if (turn?.session) {
           setSessionSync(turn.session, 'ai');
         }
+        setLastAutocorrections(Array.isArray(turn?.autocorrections) ? turn.autocorrections : []);
+        setRejectedFields(Array.isArray(turn?.rejected_fields) ? turn.rejected_fields : []);
         return turn;
       } finally {
         setSyncing(false);
@@ -306,6 +324,8 @@ export function BookingSessionProvider({ children }: { children: React.ReactNode
         syncing,
         lastUpdatedFrom,
         syncError,
+        lastAutocorrections,
+        rejectedFields,
         ensureSession,
         refreshSession,
         startNewSession,
@@ -325,4 +345,8 @@ export function useBookingSession() {
     throw new Error('useBookingSession must be used within a BookingSessionProvider');
   }
   return ctx;
+}
+
+export function useOptionalBookingSession() {
+  return useContext(BookingSessionContext);
 }

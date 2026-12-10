@@ -104,6 +104,9 @@ export interface PluginItem {
     is_addon: boolean;
     requires_setup: boolean;
     setup_route?: string | null;
+    plugin_type?: string;
+    parent_key?: string | null;
+    blocked_reason?: string | null;
 }
 export declare const tenantApi: {
     getSubscription: () => Promise<TenantSubscriptionOverview>;

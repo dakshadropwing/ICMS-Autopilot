@@ -225,29 +225,32 @@ def create_ticket(
     # Create/sync CRM Lead for inbound inquiries
     try:
         if sender_email or sender_phone:
-            lead_query = db.query(CRMLead).filter(CRMLead.tenant_id == tenant_id)
-            if sender_email and sender_phone:
-                existing_lead = lead_query.filter((CRMLead.email == sender_email) | (CRMLead.phone == sender_phone)).first()
-            elif sender_email:
-                existing_lead = lead_query.filter(CRMLead.email == sender_email).first()
-            else:
-                existing_lead = lead_query.filter(CRMLead.phone == sender_phone).first()
+            with db.begin_nested():
+                lead_query = db.query(CRMLead).filter(CRMLead.tenant_id == tenant_id)
+                if sender_email and sender_phone:
+                    existing_lead = lead_query.filter((CRMLead.email == sender_email) | (CRMLead.phone == sender_phone)).first()
+                elif sender_email:
+                    existing_lead = lead_query.filter(CRMLead.email == sender_email).first()
+                else:
+                    existing_lead = lead_query.filter(CRMLead.phone == sender_phone).first()
 
-            if existing_lead:
-                if req.message and req.message not in (existing_lead.notes or ""):
-                    existing_lead.notes = f"{existing_lead.notes or ''}\n\n[{datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M')}] Inbound Message ({ticket.ticket_number}): {req.message}".strip()
-            else:
-                new_lead = CRMLead(
-                    tenant_id=tenant_id,
-                    full_name=sender_name,
-                    email=sender_email or None,
-                    phone=sender_phone or "N/A",
-                    source="Website Contact" if "contact" in (req.source or "").lower() else "Help Centre" if "help" in (req.source or "").lower() else "Support Ticket",
-                    pipeline_stage="New",
-                    status="open",
-                    notes=f"[{datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M')}] Inbound inquiry ({ticket.ticket_number}):\nSubject: {subject_text}\n{req.message}",
-                )
-                db.add(new_lead)
+                if existing_lead:
+                    if req.message and req.message not in (existing_lead.notes or ""):
+                        existing_lead.notes = f"{existing_lead.notes or ''}\n\n[{datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M')}] Inbound Message ({ticket.ticket_number}): {req.message}".strip()
+                else:
+                    new_lead = CRMLead(
+                        tenant_id=tenant_id,
+                        full_name=sender_name,
+                        email=sender_email or None,
+                        phone=sender_phone or "N/A",
+                        country="India",
+                        source="Website Contact" if "contact" in (req.source or "").lower() else "Help Centre" if "help" in (req.source or "").lower() else "Support Ticket",
+                        pipeline_stage="New",
+                        status="open",
+                        notes=f"[{datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M')}] Inbound inquiry ({ticket.ticket_number}):\nSubject: {subject_text}\n{req.message}",
+                    )
+                    db.add(new_lead)
+                    db.flush()
     except Exception as lead_err:
         print(f"CRM lead capture notice: {lead_err}")
 

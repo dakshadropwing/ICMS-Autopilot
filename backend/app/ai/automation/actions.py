@@ -56,6 +56,7 @@ def execute_action(
                 template_params=params.get("template_params"),
                 is_promotional=is_promo,
                 db=db,
+                tenant_id=context.get("tenant_id"),
             )
             return ActionResult(
                 action_type=action_type,

@@ -23,12 +23,20 @@ class DocumentValidator:
 
         errors: List[str] = []
         warnings: List[str] = []
+        missing_fields: List[str] = []
         ctx = shipment_context or {}
 
         # 1. Document-specific sanity checks
         if doc_type == DocumentType.COMMERCIAL_INVOICE:
-            val = float(extracted_data.get("total_invoice_value", 0.0))
+            for req_field in ("invoice_number", "invoice_date", "exporter_name", "importer_name", "importer_country"):
+                if not str(extracted_data.get(req_field) or "").strip():
+                    missing_fields.append(req_field)
+            if missing_fields:
+                warnings.append(f"Missing extracted field(s): {', '.join(missing_fields)} — needs human review.")
+
+            val = float(extracted_data.get("total_invoice_value", 0.0) or 0.0)
             if val <= 0:
+                missing_fields.append("total_invoice_value")
                 errors.append("Total invoice value is zero or missing.")
 
             # Cross-reference with shipment context if available
@@ -44,22 +52,29 @@ class DocumentValidator:
                     errors.append(f"Destination country mismatch: Document '{doc_country}' vs Shipment '{exp_country}'.")
 
         elif doc_type in (DocumentType.KYC_AADHAAR, DocumentType.KYC_PASSPORT, DocumentType.KYC_GSTIN):
-            id_num = extracted_data.get("identification_number", "")
-            if not id_num or id_num == "ID-0000":
+            id_num = str(extracted_data.get("identification_number") or "").strip()
+            holder_name = str(extracted_data.get("holder_name") or "").strip()
+            if not id_num:
+                missing_fields.append("identification_number")
                 errors.append("Could not extract valid government identification number.")
+            if not holder_name:
+                missing_fields.append("holder_name")
+                warnings.append("Missing holder name — needs human review.")
 
         elif doc_type == DocumentType.UNKNOWN:
             errors.append("Unrecognized document category. Manual classification required.")
 
-        # Compute final decision
+        # Compute final decision: never clear review when fields are missing or errors exist.
         is_valid = (len(errors) == 0)
-        requires_review = (not is_valid) or (raw_conf < threshold) or (len(warnings) > 0)
+        requires_review = (not is_valid) or (raw_conf < threshold) or (len(warnings) > 0) or (len(missing_fields) > 0)
 
         return DocumentValidationResult(
             document_type=doc_type,
             is_valid=is_valid,
             confidence_score=raw_conf,
             requires_human_review=requires_review,
+            needs_review=requires_review,
+            missing_fields=missing_fields,
             errors=errors,
             warnings=warnings,
             extracted_data=extracted_data,

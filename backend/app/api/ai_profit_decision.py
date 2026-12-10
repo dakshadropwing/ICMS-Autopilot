@@ -11,13 +11,18 @@ from sqlalchemy.orm import Session
 from app.ai.agents.profit_decision_agent import profit_decision_agent
 from app.core.config import settings
 from app.core.deps import get_db, get_tenant_id, require_role
+from app.core.tenant import require_tenant_feature
 from app.middleware import limiter
 from app.models.user import User
 from app.schemas.profit_decision import ProfitDecisionMessageIn, ProfitDecisionMessageOut
 
 FINANCE_ROLES = ("superadmin", "admin", "finance")
 
-router = APIRouter(prefix="/ai/profit-decision", tags=["ai-profit-decision"])
+router = APIRouter(
+    prefix="/ai/profit-decision",
+    tags=["ai-profit-decision"],
+    dependencies=[Depends(require_tenant_feature("ai_command_center"))],
+)
 
 
 @router.post("/message", response_model=ProfitDecisionMessageOut)

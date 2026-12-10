@@ -28,7 +28,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.ai.agents.booking_agent import booking_agent
-from app.ai.llm_client import LLMProviderError
+from app.ai.llm_client import LLMProviderError, reset_ai_tenant_context, set_ai_tenant_context
 from app.models.ai_conversation import AIConversation, AIMessage
 from app.models.user import User
 from app.schemas.ai import BookingAgentResponse
@@ -99,6 +99,7 @@ async def handle_booking_request(
     tenant_id: int,
     user: User,
     ip_address: Optional[str] = None,
+    approval_token: Optional[str] = None,
 ) -> BookingAgentResponse:
     # Mirrors book_shipment's own guard (app/api/shipments.py) exactly — a
     # contact number must be on file before any booking, conversational or
@@ -115,9 +116,11 @@ async def handle_booking_request(
     history_before = _load_history(db, conversation)
     booking_agent.hydrate_session(session_id, history_before, conversation.agent_state or {})
 
+    tenant_ctx_tok = set_ai_tenant_context(tenant_id)
     try:
         result = await booking_agent.request_booking(
             message=message, session_id=session_id, customer_id=user.id, tenant_id=tenant_id,
+            approval_token=approval_token,
         )
     except LLMProviderError as e:
         _persist_new_turns(db, conversation, history_before, session_id)
@@ -134,6 +137,8 @@ async def handle_booking_request(
             status="unavailable",
             reply="I'm temporarily unable to process bookings — please try again shortly, or use the booking form directly.",
         )
+    finally:
+        reset_ai_tenant_context(tenant_ctx_tok)
 
     state = booking_agent.get_session_state(session_id)
     conversation.agent_state = state
@@ -163,6 +168,7 @@ async def handle_booking_request(
         status=result["status"],
         reply=result["reply"],
         summary=result.get("summary"),
+        approval_token=result.get("approval_token"),
         shipment_id=result.get("shipment_id"),
         booking_number=result.get("booking_number"),
         awb_number=result.get("awb_number"),

@@ -77,13 +77,15 @@ class DailyCEOReportGenerator:
         """
 
         # WhatsApp short summary (< 400 chars)
+        from app.core.config import settings
+        admin_url = (settings.ADMIN_URL or "http://localhost:3001").rstrip("/")
         wa_summary = (
             f"📊 *UniEx Daily Brief ({kpis.snapshot_date})*\n"
             f"• Revenue: ₹{kpis.revenue_inr_24h:,.0f} ({kpis.total_bookings_24h} bookings)\n"
             f"• Delivery SLA: {kpis.on_time_delivery_rate}%\n"
             f"• Pickup Rate: {kpis.pickup_success_rate}%\n"
             f"• P1 Incidents: {kpis.active_p1_incidents}\n"
-            f"View Full Dashboard: https://uniex.santhoshv.xyz/admin"
+            f"View Full Dashboard: {admin_url}"
         )
 
         return DailyBriefReport(

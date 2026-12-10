@@ -31,23 +31,27 @@ export default function AIWelcomeScreen({
   const firstName = displayName?.split(' ')[0] || 'Admin';
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-4 py-10">
-      <div className="w-full max-w-2xl text-center">
-        <div className="mx-auto mb-5 flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+    <div className="relative flex flex-1 min-h-0 flex-col items-center justify-center overflow-y-auto px-4 py-10 sm:px-8">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 h-72 w-[38rem] rounded-full bg-emerald-500/[0.06] blur-3xl"
+      />
+      <div className="relative w-full max-w-3xl text-center">
+        <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 shadow-lg shadow-emerald-950/30">
           <Sparkles className="h-5 w-5" />
         </div>
 
-        <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+        <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
           {getGreeting()}, {firstName}.
         </h1>
-        <p className="mt-1.5 text-lg font-medium text-slate-300">
-          Your UniEx operations assistant is ready.
+        <p className="mt-2 text-lg font-medium text-slate-300">
+          Your ICMS-AUTOPILOT operations assistant is ready.
         </p>
-        <p className="mx-auto mt-2.5 max-w-xl text-sm text-slate-400">
-          Ask about operations, business performance, pending work, customers, finance and everything happening across UniEx.
+        <p className="mx-auto mt-2.5 max-w-2xl text-sm text-slate-400">
+          Ask about operations, business performance, pending work, customers, finance and everything happening across ICMS-AUTOPILOT.
         </p>
 
-        <div className="mt-7">
+        <div className="mt-8">
           <AIComposer
             value={composerValue}
             sending={sending}

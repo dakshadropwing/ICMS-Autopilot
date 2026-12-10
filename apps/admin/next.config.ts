@@ -59,7 +59,7 @@ const nextConfig: NextConfig = {
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "font-src 'self' https://fonts.gstatic.com data:",
               "img-src 'self' data: blob: https:",
-              "connect-src 'self' https: wss: https://cloudflareinsights.com",
+              `connect-src 'self' https: wss: https://cloudflareinsights.com${process.env.NODE_ENV !== "production" ? " http://localhost:* ws:" : ""}`,
               "frame-src 'self'",
               "frame-ancestors 'none'",
               "base-uri 'self'",

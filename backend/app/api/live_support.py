@@ -527,14 +527,14 @@ def _persist_message(
 # WebSocket
 # ---------------------------------------------------------------------------
 @router.websocket("/ws/{conversation_id}")
-async def support_ws(websocket: WebSocket, conversation_id: int, token: Optional[str] = Query(default=None)):
-    """Real-time chat socket. Browser apps authenticate with their session cookie (?app=<portal|admin>, trusted
-    Origin required); the legacy ?token=<JWT> form works only while AUTH_LEGACY_TOKEN_BODY is on.
-
-    Inbound frames: {"type": "message", "body": "...", "attachment_url"?: "..."}
-    Outbound frames: {"type": "message", "message": {...}} / {"type": "status", ...}
+async def support_ws(websocket: WebSocket, conversation_id: int):
+    """Real-time chat socket. Authenticates with session cookie (?app=<portal|admin>,
+    trusted Origin required) or Authorization Bearer header; query-string tokens are refused.
     """
-    token = auth_cookies.websocket_token(websocket, token)
+    if websocket.query_params.get("token") or websocket.query_params.get("access_token"):
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+    token = auth_cookies.websocket_token(websocket)
     if not token:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return

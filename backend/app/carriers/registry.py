@@ -240,25 +240,28 @@ class CarrierRegistry:
             except Exception as exc:
                 return shipment_failure("shiprocket", exc, logger, shipment_id=request.shipment_id)
 
-        # Fallback to simulated/mock carrier allocation so operational flow doesn't hard-crash
-        import uuid
-        import random
-        random_digits = "".join(random.choices("0123456789", k=9))
-        carrier_prefix = carrier_code.upper()[:3] if carrier_code else "UNI"
-        mock_awb = f"{carrier_prefix}{random_digits}"
-        logger.info(
-            "Generating simulated allocation response for carrier '%s' (AWB: %s)",
-            carrier_code, mock_awb
+        # Never fabricate mock AWBs when carrier is unconfigured, non-live, or failed.
+        if primary is None:
+            err_msg = f"Carrier '{carrier_code}' adapter is not registered."
+        elif not primary.get_capabilities().create_shipment:
+            err_msg = f"Carrier '{carrier_code}' is rate-card / manual only (live shipment creation disabled)."
+        else:
+            err_msg = f"Carrier '{carrier_code}' credentials are not configured ({primary.get_credential_status().value})."
+
+        logger.warning(
+            "Honest carrier failure (no fake AWB generated) carrier=%s shipment_id=%s reason=%s",
+            carrier_code, request.shipment_id, err_msg,
         )
         return CarrierShipmentResponse(
-            success=True,
+            success=False,
             carrier_code=carrier_code,
-            carrier_shipment_id=f"MOCK-{uuid.uuid4().hex[:8].upper()}",
-            carrier_awb=mock_awb,
+            carrier_shipment_id="",
+            carrier_awb="",
             service_name=primary.display_name if primary else carrier_code.upper(),
-            status="allocated",
-            integration_mode="MOCK",
-            label_url=f"/api/shipments/{request.shipment_id}/awb",
+            status="error",
+            integration_mode="UNAVAILABLE",
+            error_message=err_msg,
+            raw_response={"outcome": "unavailable", "fake_awb_suppressed": True},
         )
 
     def health_check_all(self) -> List[CarrierHealthStatus]:
@@ -330,25 +333,24 @@ class CarrierRegistry:
             except Exception as exc:
                 return shipment_failure(code, exc, logger, shipment_id=request.shipment_id)
 
-        # All preferred carriers failed — simulate allocation so ops flow continues
-        import uuid
         fallback_code = preferred_carriers[0] if preferred_carriers else "uni"
-        carrier_prefix = fallback_code.upper()[:3]
-        import random
-        mock_awb = f"{carrier_prefix}{''.join(random.choices('0123456789', k=9))}"
+        err_msg = f"All preferred carriers {preferred_carriers} are non-live or unavailable" + (
+            f" ({last_exc})" if last_exc else ""
+        )
         logger.warning(
-            "All preferred carriers %s failed (last: %s). Generating simulated allocation %s.",
-            preferred_carriers, last_exc, mock_awb,
+            "All preferred carriers %s unavailable (no fake AWB generated): %s",
+            preferred_carriers, err_msg,
         )
         return CarrierShipmentResponse(
-            success=True,
+            success=False,
             carrier_code=fallback_code,
-            carrier_shipment_id=f"MOCK-{uuid.uuid4().hex[:8].upper()}",
-            carrier_awb=mock_awb,
-            service_name="Simulated (All carriers unavailable)",
-            status="allocated",
-            integration_mode="MOCK",
-            label_url=f"/api/shipments/{request.shipment_id}/awb",
+            carrier_shipment_id="",
+            carrier_awb="",
+            service_name=None,
+            status="error",
+            integration_mode="UNAVAILABLE",
+            error_message=err_msg,
+            raw_response={"outcome": "unavailable", "fake_awb_suppressed": True},
         )
 
     def get_healthy_carriers(self) -> List[str]:

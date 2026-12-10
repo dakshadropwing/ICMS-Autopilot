@@ -16,5 +16,6 @@ export declare function resolveTenant(): {
 export declare function getTenantConfig(serverHost?: string): Promise<TenantConfig | null>;
 export declare function cacheTenantConfig(tenant: TenantConfig): void;
 export declare function getCachedTenantConfig(domainOrId: string | number): TenantConfig | null;
+export declare function sanitizeThemeCss(css: string | null | undefined): string;
 export declare function applyBrandingToDocument(branding: TenantBranding): void;
 //# sourceMappingURL=utils.d.ts.map

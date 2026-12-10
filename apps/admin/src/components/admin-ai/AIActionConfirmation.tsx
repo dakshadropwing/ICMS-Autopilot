@@ -15,14 +15,28 @@ export default function AIActionConfirmation({
   onCancel: (actionId: string) => void;
 }) {
   if (action.status !== 'pending') return null;
+  const isSimulated = Boolean(action.payload?.dry_run || action.payload?.simulated || action.result?.simulated);
 
   return (
-    <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-100">
+    <div className="mt-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-100">
       <div className="flex items-start gap-2.5">
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold text-amber-200">Action Confirmation Required</p>
-          <p className="mt-1 leading-relaxed text-slate-300">{action.summary}</p>
+        <div className="min-w-0 flex-1 break-words">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p className="font-semibold text-amber-200">Action Confirmation Required</p>
+            <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-100">
+              {action.action_type}
+            </span>
+            {isSimulated && (
+              <span className="rounded bg-amber-400/20 border border-amber-400/40 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-200">
+                Simulated / Dry-Run
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 text-[11px] text-amber-200/80">
+            No changes applied yet — confirm only after reviewing details.
+          </p>
+          <p className="mt-1.5 leading-relaxed text-slate-200">{action.summary}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"

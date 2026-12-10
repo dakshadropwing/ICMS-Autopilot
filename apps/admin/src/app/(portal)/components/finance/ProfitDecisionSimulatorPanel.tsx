@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
 import {
   financeApi,
   ProfitDecisionOut,
@@ -39,6 +40,8 @@ function formatInr(value: number | null | undefined, digits = 2): string {
 export default function ProfitDecisionSimulatorPanel({
   embedded = false,
 }: ProfitDecisionSimulatorPanelProps) {
+  const { hasFeature } = useFeatureFlags();
+  const aiAgentEnabled = hasFeature('ai_agent');
   const [originCountry, setOriginCountry] = useState<string>('India');
   const [originPostalCode, setOriginPostalCode] = useState<string>('');
   const [country, setCountry] = useState<string>('United Kingdom');
@@ -319,30 +322,40 @@ export default function ProfitDecisionSimulatorPanel({
           </div>
         </div>
 
-        <form onSubmit={handleAskDecisionAgent} className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-default)]">
-          <Sparkles size={14} className="text-[var(--brand-primary)] shrink-0" />
-          <input
-            type="text"
-            value={nlQuery}
-            onChange={(e) => setNlQuery(e.target.value)}
-            placeholder="Ask the Decision Agent (e.g., 'Best vendor for 12 kg United States parcel and what discount cap protects margin?')"
-            className="flex-1 min-w-[240px] h-9 px-3 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
-          />
-          <Button
-            type="submit"
-            variant="primary"
-            className="btn-compact h-9 px-3.5 gap-1.5 text-xs font-bold"
-            disabled={askingAi || !nlQuery.trim() || Boolean(validationError)}
-          >
-            <Send size={12} />
-            <span>{askingAi ? 'Analyzing...' : 'Run Decision Brief'}</span>
-          </Button>
-        </form>
+        {aiAgentEnabled && (
+          <form onSubmit={handleAskDecisionAgent} className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-default)]">
+            <Sparkles size={14} className="text-[var(--brand-primary)] shrink-0" />
+            <input
+              type="text"
+              value={nlQuery}
+              onChange={(e) => setNlQuery(e.target.value)}
+              placeholder="Ask the Decision Agent (e.g., 'Best vendor for 12 kg United States parcel and what discount cap protects margin?')"
+              className="flex-1 min-w-[240px] h-9 px-3 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              className="btn-compact h-9 px-3.5 gap-1.5 text-xs font-bold"
+              disabled={askingAi || !nlQuery.trim() || Boolean(validationError)}
+            >
+              <Send size={12} />
+              <span>{askingAi ? 'Analyzing...' : 'Run Decision Brief'}</span>
+            </Button>
+          </form>
+        )}
       </div>
 
       {aiReply && (
-        <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-4 text-xs text-[var(--text-primary)] whitespace-pre-wrap leading-relaxed">
-          {aiReply}
+        <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-4 text-xs text-[var(--text-primary)] space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-500/20 pb-2">
+            <span className="inline-flex items-center gap-1.5 font-bold text-indigo-700 dark:text-indigo-300">
+              <Sparkles size={13} /> Decision Agent Brief
+            </span>
+            <span className="rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+              Simulated / Advisory Projection — Not Saved to Live Tariffs
+            </span>
+          </div>
+          <div className="whitespace-pre-wrap leading-relaxed break-words">{aiReply}</div>
         </div>
       )}
 

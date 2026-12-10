@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import PortalModal from './PortalModal';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
 import { 
   AdminShipment, 
   getApiBaseUrl, 
@@ -502,6 +503,8 @@ function ShipmentPrintMenu({ shipment }: { shipment: AdminShipment }) {
 
 export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: string }) {
   const router = useRouter();
+  const { hasFeature } = useFeatureFlags();
+  const directThermalEnabled = hasFeature('direct_thermal');
 
   // Primary Data State
   const [shipments, setShipments] = useState<AdminShipment[]>([]);
@@ -1326,15 +1329,17 @@ export default function ShipmentsSection({ userRole = 'admin' }: { userRole?: st
               {bulkDispatching ? 'Dispatching...' : 'Bulk Dispatch'}
             </Button>
 
-            <Button
-              variant="outline"
-              onClick={handleBatchLabelsRoll}
-              disabled={batchPrintingLabels}
-              className="text-xs py-1.5 gap-1.5 border-emerald-600/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
-            >
-              {batchPrintingLabels ? <RefreshCw size={12} className="animate-spin" /> : <Printer size={12} />}
-              {batchPrintingLabels ? 'Generating Roll…' : `Print 4x6 Labels (${selectedIds.length})`}
-            </Button>
+            {directThermalEnabled && (
+              <Button
+                variant="outline"
+                onClick={handleBatchLabelsRoll}
+                disabled={batchPrintingLabels}
+                className="text-xs py-1.5 gap-1.5 border-emerald-600/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+              >
+                {batchPrintingLabels ? <RefreshCw size={12} className="animate-spin" /> : <Printer size={12} />}
+                {batchPrintingLabels ? 'Generating Roll…' : `Print 4x6 Labels (${selectedIds.length})`}
+              </Button>
+            )}
 
             <Button
               variant="outline"

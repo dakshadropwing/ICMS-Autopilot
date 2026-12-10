@@ -83,13 +83,13 @@ export async function getTenantConfig(serverHost) {
             headers['x-tenant-slug'] = slug;
         }
         const queryDomain = host ? `?domain=${encodeURIComponent(host)}` : '';
-        const response = await fetch(`${API_BASE_URL}/api/tenant/public/config${queryDomain}`, {
+        const response = await fetch(`${API_BASE_URL}/api/public/tenant/config${queryDomain}`, {
             method: 'GET',
             headers,
         });
         if (!response.ok) {
-            // Fallback try /api/public/tenant/config
-            const altResponse = await fetch(`${API_BASE_URL}/api/public/tenant/config${queryDomain}`, {
+            // Fallback try legacy /api/tenant/public/config alias
+            const altResponse = await fetch(`${API_BASE_URL}/api/tenant/public/config${queryDomain}`, {
                 method: 'GET',
                 headers,
             });
@@ -114,7 +114,7 @@ function processConfigResponse(data, host, requestedSlug) {
     setStoredTenantId(tenantId);
     const config = {
         id: tenantId,
-        name: data.company_name || 'UniEx Express',
+        name: data.company_name || 'ICMS-AUTOPILOT',
         slug: tenantSlug,
         domain: host || '',
         status: 'active',
@@ -163,6 +163,22 @@ export function getCachedTenantConfig(domainOrId) {
         return null;
     }
 }
+const SAFE_THEME_FORBIDDEN = [/</, />/, /url\s*\(/i, /expression\s*\(/i, /@import/i, /javascript:/i, /behaviou?r/i, /-moz-binding/i, /\\/];
+const SAFE_THEME_DECLARATION = /^\s*(--(?:brand|color)-[a-z0-9-]+)\s*:\s*([^;{}<>"'\\]+?)\s*$/i;
+export function sanitizeThemeCss(css) {
+    if (!css)
+        return '';
+    const cleaned = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    if (SAFE_THEME_FORBIDDEN.some((re) => re.test(cleaned)))
+        return '';
+    const unwrapped = cleaned.replace(/:root\s*\{|\}/g, '');
+    const decls = unwrapped
+        .split(';')
+        .map((decl) => SAFE_THEME_DECLARATION.exec(decl))
+        .filter((m) => m !== null && !SAFE_THEME_FORBIDDEN.some((re) => re.test(m[2])))
+        .map((m) => `${m[1]}: ${m[2]};`);
+    return decls.length ? `:root { ${decls.join(' ')} }` : '';
+}
 export function applyBrandingToDocument(branding) {
     if (typeof document === 'undefined')
         return;
@@ -185,13 +201,16 @@ export function applyBrandingToDocument(branding) {
         }
     }
     if (branding.theme_css) {
-        let style = document.getElementById('tenant-dynamic-theme-css');
-        if (!style) {
-            style = document.createElement('style');
-            style.id = 'tenant-dynamic-theme-css';
-            document.head.appendChild(style);
+        const safeCss = sanitizeThemeCss(branding.theme_css);
+        if (safeCss) {
+            let style = document.getElementById('tenant-dynamic-theme-css');
+            if (!style) {
+                style = document.createElement('style');
+                style.id = 'tenant-dynamic-theme-css';
+                document.head.appendChild(style);
+            }
+            style.textContent = safeCss;
         }
-        style.innerHTML = branding.theme_css;
     }
     if (branding.favicon_url) {
         let link = document.querySelector("link[rel~='icon']");

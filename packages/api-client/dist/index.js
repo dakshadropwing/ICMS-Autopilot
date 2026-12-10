@@ -26,6 +26,18 @@ export { pricingAdminApi } from './pricing-admin';
 export { crmApi } from './crm';
 export { superadminApi, systemAnnouncementsApi, marketingLeadsApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl, logsApi, logStreamWsUrl, usageApi, publicApi } from './superadmin';
 export { tenantLiveSupportApi, tenantSupportWsUrl } from './live-support';
+// AI Agents & Command Center
+export { aiAssistantApi, aiLeadApi, aiQuotationApi, aiPricingApi, aiSupportApi, aiOperationsApi, aiPickupApi, aiPaymentApi, aiAccountsApi, aiVendorApi, aiExceptionApi, aiMarketingApi, aiRetentionApi, aiBookingApi, aiConciergeApi, aiOpsConciergeApi, aiReportingApi, } from './ai';
+export { adminAiApi } from './admin-ai';
+export { aiConversationsAdminApi } from './ai-conversations-admin';
+export { exceptionsApi } from './exceptions';
+export * from './exceptions';
+export { marketingApi } from './marketing';
+export * from './marketing';
+export { retentionApi } from './retention';
+export * from './retention';
+export * from './finance';
+export { bookingAssistantApi } from './booking-ai';
 export { carrierApi } from './carriers';
 export { walletApi } from './wallet';
 export { incentivesApi } from './incentives';

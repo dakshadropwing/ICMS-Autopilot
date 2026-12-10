@@ -137,15 +137,15 @@ def validate_kyc_document(doc: KYCDocument, db: Session) -> Dict[str, Any]:
             reasons.append("Account email is pending verification.")
 
     final_score = max(0, min(100, score))
-    if final_score >= 90 and risk == "LOW":
-        rec = "AUTO_APPROVE"
-    elif final_score >= 55 and risk != "HIGH":
-        rec = "MANUAL_INSPECTION_REQUIRED"
-        if risk == "LOW":
-            risk = "MEDIUM"
-    else:
-        rec = "MANUAL_INSPECTION_REQUIRED" if risk != "HIGH" else "REJECT"
+    if risk == "HIGH" or final_score < 55:
+        rec = "REJECT" if risk == "HIGH" else "MANUAL_INSPECTION_REQUIRED"
         risk = "HIGH"
+    else:
+        rec = "MANUAL_INSPECTION_REQUIRED"
+        if final_score >= 90 and risk == "LOW":
+            reasons.append("Automatic KYC approval is disabled — manual compliance officer approval required.")
+        elif risk == "LOW":
+            risk = "MEDIUM"
 
     return {
         "doc_id": doc.id,
@@ -155,5 +155,5 @@ def validate_kyc_document(doc: KYCDocument, db: Session) -> Dict[str, Any]:
         "risk_level": risk,
         "recommendation": rec,
         "reasons": reasons,
-        "is_auto_approvable": (rec == "AUTO_APPROVE"),
+        "is_auto_approvable": False,
     }

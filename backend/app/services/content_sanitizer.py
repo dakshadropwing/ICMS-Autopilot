@@ -8,7 +8,7 @@ and HTML-entity/whitespace obfuscated URI schemes).
 import html
 import re
 from html.parser import HTMLParser
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 _ALLOWED_TAGS = frozenset({
     "p", "br", "strong", "b", "em", "i", "u", "s",

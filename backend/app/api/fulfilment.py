@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.deps import get_db, get_current_user, require_role, get_tenant_id
+from app.core.tenant import require_tenant_feature
 
 from app.core.storage import get_storage
 from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
@@ -1060,7 +1061,7 @@ def get_my_cash_transactions(
     )
 
 
-@cash_router.get("/transactions", response_model=List[CashTxnOut])
+@cash_router.get("/transactions", response_model=List[CashTxnOut], dependencies=[Depends(require_tenant_feature("branch_cod_reconciliation"))])
 def list_cash_transactions(
     collected_on: Optional[datetime.date] = None,
     reconciled: Optional[bool] = None,
@@ -1131,7 +1132,7 @@ def handover_cash(
     return res
 
 
-@cash_router.get("/transactions", response_model=List[CashTxnOut])
+@cash_router.get("/transactions", response_model=List[CashTxnOut], dependencies=[Depends(require_tenant_feature("branch_cod_reconciliation"))])
 def list_cash(
     reconciled: Optional[bool] = None,
     db: Session = Depends(get_db),
@@ -1151,7 +1152,7 @@ def list_cash(
     return query.order_by(CashTransaction.collected_at.desc()).limit(500).all()
 
 
-@cash_router.get("/summary")
+@cash_router.get("/summary", dependencies=[Depends(require_tenant_feature("branch_cod_reconciliation"))])
 def cash_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*CASH_LEDGER_ROLES)),
@@ -1161,7 +1162,7 @@ def cash_summary(
     return cash_service.cod_cash_summary(db, tenant_id)
 
 
-@cash_router.post("/backfill")
+@cash_router.post("/backfill", dependencies=[Depends(require_tenant_feature("branch_cod_reconciliation"))])
 def backfill_cash_ledger(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*FINANCE_ROLES)),
@@ -1176,7 +1177,7 @@ def backfill_cash_ledger(
     return {"created": created}
 
 
-@cash_router.post("/reconcile")
+@cash_router.post("/reconcile", dependencies=[Depends(require_tenant_feature("branch_cod_reconciliation"))])
 def reconcile_cash(
     body: ReconcileIn,
     db: Session = Depends(get_db),
@@ -1194,7 +1195,7 @@ def reconcile_cash(
     return {"reconciled": count}
 
 
-@cash_router.post("/sweep-unreconciled")
+@cash_router.post("/sweep-unreconciled", dependencies=[Depends(require_tenant_feature("branch_cod_reconciliation"))])
 def sweep_unreconciled(
     older_than_hours: int = 24,
     db: Session = Depends(get_db),

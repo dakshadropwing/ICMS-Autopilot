@@ -64,7 +64,14 @@ _ROWS = [
     ("direct_thermal", "Direct Thermal 4x6 AWB", "Industrial ZPL/EPL vector printing for thermal label printers.", "addons", None, False, "Add-on"),
     ("branch_cod_reconciliation", "Branch COD Reconciliation", "Multi-branch cash registers and bank deposit reconciliation.", "addons", None, False, "Add-on"),
     ("bulk_export", "Bulk Export", "Export data in bulk as CSV.", "addons", None, False, "Add-on"),
-    ("ai_agent", "AI Agent (Deprecated)", "AI assistant (Disabled in ICMS Standard).", "addons", None, False, "Add-on"),
+    ("ai_agent", "ICMS Autopilot AI Suite", "AI assistant, conversational agents & workflow automation (Disabled by default until pilot enablement).", "addons", None, False, "Add-on"),
+    ("ai_command_center", "Admin AI Command Center", "Daily BI reports, pending work queue, guided tasks & profit agent.", "addons", "ai_agent", True, "AI Module"),
+    ("ai_customer_concierge", "Customer AI Concierge & Booking", "Website concierge, synchronized AI booking & live takeover queue.", "addons", "ai_agent", True, "AI Module"),
+    ("ai_ops_copilot", "Operations, Pickup & Vendor AI", "Ops concierge covering pricing, pickups, hubs, vendors, QA & KYC.", "addons", "ai_agent", True, "AI Module"),
+    ("ai_finance_copilot", "Finance & Ledger AI Agent", "Payment links, invoice lookups & accounts aging dunning copilot.", "addons", "ai_agent", True, "AI Module"),
+    ("ai_growth_crm", "CRM, Marketing & Retention AI", "Lead scoring, campaign dispatch, churn retention & quote follow-ups.", "addons", "ai_agent", True, "AI Module"),
+    ("ai_document_rag", "Document AI (OCR) & RAG KB", "Commercial invoice/KYC OCR extraction & tenant knowledge base.", "addons", "ai_agent", True, "AI Module"),
+    ("automation_workflows", "Event Automation Engine (16 Workflows)", "Deterministic + scheduled event workflows across bookings, tracking & NDR.", "addons", None, False, "Automation"),
 ]
 
 FEATURES: List[dict] = [

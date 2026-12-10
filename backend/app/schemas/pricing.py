@@ -1,7 +1,103 @@
+import re
 from pydantic import BaseModel, Field, field_validator
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from app.schemas.common import reject_domestic_destination
+
+
+_NEG_MEASURE_RE = re.compile(
+    r"(?:^|[\s(,x×*])(-\d+(?:\.\d+)?)\s*(kg|kilos?|kilograms?|lbs?|pounds?|g|gm|grams?|cm|centimet(?:er|re)s?|mm|millimet(?:er|re)s?|in(?:ch|ches)?|\")(?:\b|(?=\s|$|[),]))",
+    re.IGNORECASE,
+)
+
+
+def _is_positive_float(val: Any) -> bool:
+    try:
+        return float(val) > 0
+    except (TypeError, ValueError):
+        return False
+
+
+def detect_negative_measurement_in_text(text: str) -> Optional[str]:
+    """Detect explicit negative weights or dimensions directly in user prose before LLM extraction."""
+    if not text:
+        return None
+    for match in _NEG_MEASURE_RE.finditer(text):
+        unit = match.group(2).lower()
+        if unit.startswith(("kg", "kilo", "lb", "pound", "g")):
+            return "Package weight must be greater than 0 kg. Please share a valid positive weight."
+        return "Package dimensions (length, width, height) must all be greater than 0. Please share valid positive dimensions."
+    return None
+
+
+def validate_shipment_measurements(fields: Dict[str, Any], *, allow_zero_if_dims: bool = False) -> Optional[str]:
+    """Validate weight, dimension, declared_value, and multi-box inputs deterministically."""
+    if not fields:
+        return None
+    has_all_dims = all(
+        fields.get(dim) is not None and float(fields[dim]) > 0
+        for dim in ("length", "width", "height")
+        if _is_positive_float(fields.get(dim))
+    ) and all(fields.get(dim) is not None for dim in ("length", "width", "height"))
+
+    if fields.get("actual_weight") is not None:
+        try:
+            w = float(fields["actual_weight"])
+        except (TypeError, ValueError):
+            return "Weight must be a valid positive number (in kg)."
+        if w < 0 or (w == 0 and not (allow_zero_if_dims and has_all_dims)):
+            return "Package weight must be greater than 0 kg. Please share a valid positive weight."
+
+    for dim in ("length", "width", "height"):
+        if fields.get(dim) is not None:
+            try:
+                d = float(fields[dim])
+            except (TypeError, ValueError):
+                return f"Package {dim} must be a valid positive number."
+            if d <= 0:
+                return f"Package {dim} must be greater than 0. Please share valid positive dimensions."
+
+    if fields.get("declared_value") is not None:
+        try:
+            dv = float(fields["declared_value"])
+        except (TypeError, ValueError):
+            return "Declared value must be a valid non-negative number."
+        if dv < 0:
+            return "Declared value cannot be negative."
+
+    boxes = fields.get("boxes")
+    if isinstance(boxes, list):
+        for idx, box in enumerate(boxes, start=1):
+            if not isinstance(box, dict):
+                return f"Box {idx} must be an object with positive weight or dimensions."
+            err = validate_shipment_measurements(box, allow_zero_if_dims=True)
+            if err:
+                return f"Box {idx}: {err}"
+            qty = box.get("quantity")
+            if qty is not None and (not isinstance(qty, int) or qty < 1 or qty > 100):
+                return f"Box {idx}: quantity must be between 1 and 100."
+    return None
+
+
+def normalize_extracted_boxes(raw_boxes: Any) -> Optional[List[Dict[str, Any]]]:
+    """Expand extracted box entries (supporting optional `quantity`) into flat BoxDim dicts."""
+    if not isinstance(raw_boxes, list) or not raw_boxes:
+        return None
+    expanded: List[Dict[str, Any]] = []
+    for item in raw_boxes:
+        if not isinstance(item, dict):
+            continue
+        qty = int(item.get("quantity") or 1)
+        qty = max(1, min(qty, 100))
+        entry = {
+            "actual_weight": float(item.get("actual_weight") or 0.0),
+            "length": item.get("length"),
+            "width": item.get("width"),
+            "height": item.get("height"),
+        }
+        for _ in range(qty):
+            expanded.append(dict(entry))
+    return expanded or None
 
 
 class BoxDim(BaseModel):
@@ -13,6 +109,9 @@ class BoxDim(BaseModel):
 
 
 class PricingRequest(BaseModel):
+    origin_country: Optional[str] = None
+    origin_country_code: Optional[str] = None
+    origin_postal_code: Optional[str] = None
     destination_country: str
     destination_postal_code: Optional[str] = None
     customer_id: Optional[int] = None

@@ -28,6 +28,35 @@ from app.api import address_validation
 from app.api import admin_invoices
 from app.api import claims
 from app.api import developer
+from app.api import exceptions
+from app.api import marketing
+from app.api import retention
+from app.api import ai_assistant
+from app.api import ai_control
+from app.api import ai_leads
+from app.api import ai_quotations
+from app.api import ai_support
+from app.api import ai_operations
+from app.api import ai_pricing
+from app.api import ai_booking
+from app.api import ai_pickup
+from app.api import ai_payment
+from app.api import ai_accounts
+from app.api import ai_vendor
+from app.api import ai_exception
+from app.api import ai_marketing
+from app.api import ai_retention
+from app.api import ai_conversations_admin
+from app.api import ai_concierge
+from app.api import ai_ops_concierge
+from app.api import ai_profit_decision
+from app.api import customer_booking_ai
+from app.api import ai as ai_admin
+from app.api import admin_ai
+from app.api import ai_tools
+from app.api import automations
+from app.api import quotations
+from app.api import webhooks
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -105,4 +134,35 @@ api_router.include_router(announcements.router)
 # SaaS Recurring Billing & Invoices
 from app.api import billing
 api_router.include_router(billing.router)
+
+# AI & Operations Extensions (Exceptions, Marketing, Retention, Concierges, Agents & Tools)
+api_router.include_router(exceptions.router)
+api_router.include_router(marketing.router)
+api_router.include_router(retention.router)
+api_router.include_router(ai_assistant.router)
+api_router.include_router(ai_leads.router)
+api_router.include_router(ai_quotations.router)
+api_router.include_router(ai_support.router)
+api_router.include_router(ai_operations.router)
+api_router.include_router(ai_pricing.router)
+api_router.include_router(ai_booking.router)
+api_router.include_router(ai_pickup.router)
+api_router.include_router(ai_payment.router)
+api_router.include_router(ai_accounts.router)
+api_router.include_router(ai_vendor.router)
+api_router.include_router(ai_exception.router)
+api_router.include_router(ai_marketing.router)
+api_router.include_router(ai_retention.router)
+api_router.include_router(ai_conversations_admin.router)
+api_router.include_router(ai_concierge.router)
+api_router.include_router(ai_ops_concierge.router)
+api_router.include_router(ai_profit_decision.router)
+api_router.include_router(customer_booking_ai.router)
+api_router.include_router(ai_admin.router)
+api_router.include_router(admin_ai.router)
+api_router.include_router(ai_tools.router)
+api_router.include_router(ai_control.router)
+api_router.include_router(automations.router)
+api_router.include_router(quotations.router)
+api_router.include_router(webhooks.router)
 

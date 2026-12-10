@@ -174,6 +174,49 @@ def evaluate_http(target: dict, status, body, error) -> Tuple[Optional[bool], st
     return False, "unexpected response"
 
 
+def text_probe(url: str, timeout: float = 5.0, opener: Optional[Callable] = None) -> Tuple[Optional[int], str, Optional[str]]:
+    """GET plain-text URL (e.g. Prometheus /api/metrics). Returns (status, text_body, error_kind)."""
+    opener = opener or (lambda req, t: urllib.request.urlopen(req, timeout=t))  # noqa: S310
+    req = urllib.request.Request(url, headers={"User-Agent": "uniex-monitor/1"})
+    try:
+        with opener(req, timeout) as resp:
+            return resp.status, resp.read(65536).decode("utf-8", errors="replace"), None
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read(8192).decode("utf-8", errors="replace"), None
+    except (socket.timeout, TimeoutError):
+        return None, "", "timeout"
+    except ssl.SSLError:
+        return None, "", "tls"
+    except urllib.error.URLError:
+        return None, "", "connection"
+    except OSError:
+        return None, "", "connection"
+
+
+def parse_prometheus_metrics(text: str) -> Dict[str, float]:
+    """Extract unlabelled or summed numeric metric gauges/counters from Prometheus text output."""
+    parsed: Dict[str, float] = {}
+    for raw_line in (text or "").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+        metric_token, val_token = parts[0], parts[1]
+        base_name = metric_token.split("{", 1)[0]
+        try:
+            num = float(val_token)
+        except ValueError:
+            continue
+        if "{" not in metric_token:
+            parsed[base_name] = num
+        else:
+            parsed.setdefault(base_name, 0.0)
+            parsed[base_name] += num
+    return parsed
+
+
 # ── request-log analysis (error rate, affected tenants) ─────────────────────
 
 _JSON_TAIL = re.compile(r"(\{.*\})\s*$")

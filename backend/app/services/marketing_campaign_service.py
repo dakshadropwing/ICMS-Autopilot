@@ -284,14 +284,22 @@ def _render(template: str, display_name: Optional[str], discount_code: Optional[
     return rendered
 
 
-def _dispatch(channel: str, identifier: str, *, subject: Optional[str], body: str) -> Dict[str, Any]:
+def _dispatch(
+    channel: str,
+    identifier: str,
+    *,
+    subject: Optional[str],
+    body: str,
+    tenant_id: Optional[int] = None,
+    db: Optional[Session] = None,
+) -> Dict[str, Any]:
     """Thin alias — the real logic now lives in
     `app.services.communication_dispatch_service.dispatch_real_message`,
     shared with the Quotation Agent's scheduled follow-up sends (see that
     module's docstring). Kept as a local name so this file's own callers
     (and this file's tests) don't need to change."""
     from app.services.communication_dispatch_service import dispatch_real_message
-    return dispatch_real_message(channel, identifier, subject=subject, body=body)
+    return dispatch_real_message(channel, identifier, subject=subject, body=body, tenant_id=tenant_id, db=db)
 
 
 def send_campaign_batch(db: Session, *, tenant_id: int, campaign_id: int, batch_size: int = 20) -> Dict[str, Any]:
@@ -333,7 +341,14 @@ def send_campaign_batch(db: Session, *, tenant_id: int, campaign_id: int, batch_
 
         body = _render(campaign.body_template, r.display_name, campaign.discount_code)
         try:
-            result = _dispatch(campaign.channel, r.identifier, subject=campaign.subject, body=body)
+            result = _dispatch(
+                campaign.channel,
+                r.identifier,
+                subject=campaign.subject,
+                body=body,
+                tenant_id=tenant_id,
+                db=db,
+            )
         except Exception as exc:
             logger.exception("Marketing send exception campaign=%s recipient=%s: %s", campaign.id, r.id, exc)
             result = {"ok": False, "reason": str(exc)}

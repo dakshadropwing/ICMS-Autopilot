@@ -1,5 +1,6 @@
 from app.models.cash import CashTransaction
 from app.models.shipment import Shipment
+from app.models.tenant import Tenant, TenantFeature
 from app.models.user import User
 
 
@@ -19,9 +20,20 @@ def _shipment(client, headers):
 
 
 def _users(make_user, db, tag, tenant_id=1):
+    if not db.query(Tenant).filter(Tenant.id == tenant_id).first():
+        db.add(Tenant(id=tenant_id, company_name=f"Cash Tenant {tenant_id}", slug=f"cash-t-{tenant_id}", is_active=True, status="active"))
+        db.commit()
     cust = make_user(role="customer", email=f"cl_{tag}_c@tenant{tenant_id}.com")
     fin = make_user(role="finance", email=f"cl_{tag}_f@tenant{tenant_id}.com")
     db.query(User).filter(User.id.in_([cust["user_id"], fin["user_id"]])).update({"tenant_id": tenant_id}, synchronize_session=False)
+    feat = db.query(TenantFeature).filter(
+        TenantFeature.tenant_id == tenant_id,
+        TenantFeature.feature_key == "branch_cod_reconciliation",
+    ).first()
+    if feat is None:
+        db.add(TenantFeature(tenant_id=tenant_id, feature_key="branch_cod_reconciliation", is_enabled=True))
+    else:
+        feat.is_enabled = True
     db.commit()
     return cust, fin
 

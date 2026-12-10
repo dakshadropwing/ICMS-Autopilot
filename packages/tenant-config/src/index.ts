@@ -20,6 +20,7 @@ export {
   extractTenantSubdomain,
   cacheTenantConfig,
   getCachedTenantConfig,
+  sanitizeThemeCss,
   applyBrandingToDocument,
 } from './utils';
 

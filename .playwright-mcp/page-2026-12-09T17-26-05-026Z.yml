@@ -1,0 +1,1034 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e4]:
+      - generic [ref=e6]:
+        - generic [ref=e10]: Daily Flights Ex-Chennai & Bengaluru ·
+        - text: 100% Doorstep Pickup & Customs Support
+      - generic [ref=e11]:
+        - link "+91 98765 00002" [ref=e12] [cursor=pointer]:
+          - /url: tel:+919876500002
+        - link "admin@uniex.in" [ref=e16] [cursor=pointer]:
+          - /url: mailto:admin@uniex.in
+    - navigation [ref=e21]:
+      - generic [ref=e23]:
+        - link "ICMS-AUTOPILOT Home" [ref=e24] [cursor=pointer]:
+          - /url: /
+          - generic "UniEx — International Express & Cargo" [ref=e25]:
+            - generic [ref=e32]:
+              - generic [ref=e33]: UniEx
+              - generic [ref=e35]: International Express
+        - generic [ref=e36]:
+          - link "Home" [ref=e37] [cursor=pointer]:
+            - /url: /
+          - link "About" [ref=e38] [cursor=pointer]:
+            - /url: /about/
+          - link "Services" [ref=e39] [cursor=pointer]:
+            - /url: /services/
+          - link "Track Shipment" [ref=e40] [cursor=pointer]:
+            - /url: /track/
+          - link "FAQ" [ref=e45] [cursor=pointer]:
+            - /url: /faq/
+          - link "Contact" [ref=e46] [cursor=pointer]:
+            - /url: /contact/
+        - generic [ref=e47]:
+          - link "Book Now" [ref=e48] [cursor=pointer]:
+            - /url: /book/
+          - generic [ref=e56]:
+            - link "Login" [ref=e57] [cursor=pointer]:
+              - /url: /login/
+            - link "Register" [ref=e58] [cursor=pointer]:
+              - /url: /register/
+  - generic [ref=e60]:
+    - link "Chat on WhatsApp" [ref=e61] [cursor=pointer]:
+      - /url: https://wa.me/919600879666?text=Hi%20UniEx!%20I'd%20like%20to%20enquire%20about%20shipping.
+    - generic [ref=e65]:
+      - generic [ref=e66]:
+        - generic [ref=e67]:
+          - generic [ref=e71]: "GLOBAL LAUNCH OFFER: GET FLAT ₹500 OFF ON YOUR FIRST INTERNATIONAL SHIPMENT"
+          - link "Apply WELCOME500 →" [ref=e72] [cursor=pointer]:
+            - /url: /book/?promo=WELCOME500
+          - generic [aria-hidden] [ref=e73]: •
+        - generic [ref=e74]:
+          - generic [ref=e77]: "USA & UK EXPRESS NETWORK: GUARANTEED 3-5 DAY AIR CARGO TRANSIT VIA DHL & FEDEX"
+          - generic [aria-hidden] [ref=e78]: •
+        - generic [ref=e79]:
+          - generic [ref=e83]: "STUDENT SPECIAL: 30% OFF ON UNIVERSITY TRANSCRIPTS & ADMISSION DOSSIERS"
+          - link "Apply STUDENT30 →" [ref=e84] [cursor=pointer]:
+            - /url: /book/?category=Document%20%26%20Parcels&promo=STUDENT30
+          - generic [aria-hidden] [ref=e85]: •
+        - generic [ref=e86]:
+          - generic [ref=e91]: COMPLIMENTARY VACUUM SEALING & MULTI-LAYER CORRUGATED PACKAGING INCLUDED
+          - generic [aria-hidden] [ref=e92]: •
+        - generic [ref=e93]:
+          - generic [ref=e97]: ZERO HASSLE CSB-V CUSTOMS CLEARANCE WITH 100% EXPORT COMPLIANCE GUARANTEE
+          - generic [aria-hidden] [ref=e98]: •
+        - generic [ref=e99]:
+          - generic [ref=e102]: INSTANT LIVE TRACKING UPDATES & AWB DISPATCH ALERTS DIRECTLY TO YOUR WHATSAPP
+          - generic [aria-hidden] [ref=e103]: •
+      - generic [aria-hidden] [ref=e104]:
+        - generic [ref=e105]:
+          - generic [ref=e109]: "GLOBAL LAUNCH OFFER: GET FLAT ₹500 OFF ON YOUR FIRST INTERNATIONAL SHIPMENT"
+          - link [ref=e110] [cursor=pointer]:
+            - /url: /book/?promo=WELCOME500
+            - text: Apply WELCOME500 →
+          - generic [aria-hidden] [ref=e111]: •
+        - generic [ref=e112]:
+          - generic [ref=e115]: "USA & UK EXPRESS NETWORK: GUARANTEED 3-5 DAY AIR CARGO TRANSIT VIA DHL & FEDEX"
+          - generic [aria-hidden] [ref=e116]: •
+        - generic [ref=e117]:
+          - generic [ref=e121]: "STUDENT SPECIAL: 30% OFF ON UNIVERSITY TRANSCRIPTS & ADMISSION DOSSIERS"
+          - link [ref=e122] [cursor=pointer]:
+            - /url: /book/?category=Document%20%26%20Parcels&promo=STUDENT30
+            - text: Apply STUDENT30 →
+          - generic [aria-hidden] [ref=e123]: •
+        - generic [ref=e124]:
+          - generic [ref=e129]: COMPLIMENTARY VACUUM SEALING & MULTI-LAYER CORRUGATED PACKAGING INCLUDED
+          - generic [aria-hidden] [ref=e130]: •
+        - generic [ref=e131]:
+          - generic [ref=e135]: ZERO HASSLE CSB-V CUSTOMS CLEARANCE WITH 100% EXPORT COMPLIANCE GUARANTEE
+          - generic [aria-hidden] [ref=e136]: •
+        - generic [ref=e137]:
+          - generic [ref=e140]: INSTANT LIVE TRACKING UPDATES & AWB DISPATCH ALERTS DIRECTLY TO YOUR WHATSAPP
+          - generic [aria-hidden] [ref=e141]: •
+    - generic [ref=e142]:
+      - generic:
+        - img "Global Air Cargo Logistics Hub"
+      - generic [ref=e144]:
+        - generic [ref=e145]:
+          - heading "Ship Internationally. Direct Verified Rates." [level=1] [ref=e146]:
+            - text: Ship Internationally.
+            - generic [ref=e147]: Direct Verified Rates.
+          - paragraph [ref=e148]: Compare live rates from DHL Express, FedEx South WH, UPS Saver, Aramex, and Atlantic Economy.
+          - generic [ref=e149]:
+            - generic [ref=e150]: Tracking or AWB number
+            - generic [ref=e151]:
+              - textbox "Tracking or AWB number" [ref=e155]:
+                - /placeholder: "AWB or Tracking #"
+              - button "Track Shipment" [ref=e156] [cursor=pointer]
+          - generic [ref=e161]:
+            - generic [ref=e162]:
+              - paragraph [ref=e163]: 18+ Yrs
+              - paragraph [ref=e164]: Chennai Hub since 2006
+            - generic [ref=e165]:
+              - paragraph [ref=e166]: 50,000+
+              - paragraph [ref=e167]: Delivered Globally
+            - generic [ref=e168]:
+              - paragraph [ref=e169]: 220+
+              - paragraph [ref=e170]: Active Air Routes
+        - generic [ref=e172]:
+          - generic [ref=e173]:
+            - generic [ref=e178]:
+              - heading "Live Rate Calculator" [level=2] [ref=e179]
+              - paragraph [ref=e180]: Instant quotes derived from official tariffs
+            - generic [ref=e181]: December 2026 Tariffs
+          - generic [ref=e182]:
+            - generic [ref=e183]:
+              - generic [ref=e184]: Origin Country *
+              - combobox [ref=e186]:
+                - option "India" [selected]
+                - option "Afghanistan"
+                - option "Åland Islands"
+                - option "Albania"
+                - option "Algeria"
+                - option "American Samoa"
+                - option "Andorra"
+                - option "Angola"
+                - option "Anguilla"
+                - option "Antarctica"
+                - option "Antigua & Barbuda"
+                - option "Argentina"
+                - option "Armenia"
+                - option "Aruba"
+                - option "Ascension Island"
+                - option "Australia"
+                - option "Austria"
+                - option "Azerbaijan"
+                - option "Bahamas"
+                - option "Bahrain"
+                - option "Bangladesh"
+                - option "Barbados"
+                - option "Belarus"
+                - option "Belgium"
+                - option "Belize"
+                - option "Benin"
+                - option "Bermuda"
+                - option "Bhutan"
+                - option "Bolivia"
+                - option "Bosnia & Herzegovina"
+                - option "Botswana"
+                - option "Bouvet Island"
+                - option "Brazil"
+                - option "British Indian Ocean Territory"
+                - option "British Virgin Islands"
+                - option "Brunei"
+                - option "Bulgaria"
+                - option "Burkina Faso"
+                - option "Burundi"
+                - option "Cambodia"
+                - option "Cameroon"
+                - option "Canada"
+                - option "Canary Islands"
+                - option "Cape Verde"
+                - option "Caribbean Netherlands"
+                - option "Cayman Islands"
+                - option "Central African Republic"
+                - option "Ceuta & Melilla"
+                - option "Chad"
+                - option "Chile"
+                - option "China"
+                - option "Christmas Island"
+                - option "Clipperton Island"
+                - option "Cocos (Keeling) Islands"
+                - option "Colombia"
+                - option "Comoros"
+                - option "Congo - Brazzaville"
+                - option "Congo - Kinshasa"
+                - option "Cook Islands"
+                - option "Costa Rica"
+                - option "Côte d’Ivoire"
+                - option "Croatia"
+                - option "Cuba"
+                - option "Curaçao"
+                - option "Cyprus"
+                - option "Czechia"
+                - option "Denmark"
+                - option "Diego Garcia"
+                - option "Djibouti"
+                - option "Dominica"
+                - option "Dominican Republic"
+                - option "Ecuador"
+                - option "Egypt"
+                - option "El Salvador"
+                - option "Equatorial Guinea"
+                - option "Eritrea"
+                - option "Estonia"
+                - option "Eswatini"
+                - option "Ethiopia"
+                - option "Falkland Islands"
+                - option "Faroe Islands"
+                - option "Fiji"
+                - option "Finland"
+                - option "France"
+                - option "French Guiana"
+                - option "French Polynesia"
+                - option "French Southern Territories"
+                - option "Gabon"
+                - option "Gambia"
+                - option "Georgia"
+                - option "Germany"
+                - option "Ghana"
+                - option "Gibraltar"
+                - option "Greece"
+                - option "Greenland"
+                - option "Grenada"
+                - option "Guadeloupe"
+                - option "Guam"
+                - option "Guatemala"
+                - option "Guernsey"
+                - option "Guinea"
+                - option "Guinea-Bissau"
+                - option "Guyana"
+                - option "Haiti"
+                - option "Heard & McDonald Islands"
+                - option "Honduras"
+                - option "Hong Kong"
+                - option "Hong Kong SAR China"
+                - option "Hungary"
+                - option "Iceland"
+                - option "Indonesia"
+                - option "Iran"
+                - option "Iraq"
+                - option "Ireland"
+                - option "Isle of Man"
+                - option "Israel"
+                - option "Italy"
+                - option "Jamaica"
+                - option "Japan"
+                - option "Jersey"
+                - option "Jordan"
+                - option "Kazakhstan"
+                - option "Kenya"
+                - option "Kiribati"
+                - option "Kosovo"
+                - option "Kuwait"
+                - option "Kyrgyzstan"
+                - option "Laos"
+                - option "Latvia"
+                - option "Lebanon"
+                - option "Lesotho"
+                - option "Liberia"
+                - option "Libya"
+                - option "Liechtenstein"
+                - option "Lithuania"
+                - option "Luxembourg"
+                - option "Macao SAR China"
+                - option "Madagascar"
+                - option "Malawi"
+                - option "Malaysia"
+                - option "Maldives"
+                - option "Mali"
+                - option "Malta"
+                - option "Marshall Islands"
+                - option "Martinique"
+                - option "Mauritania"
+                - option "Mauritius"
+                - option "Mayotte"
+                - option "Mexico"
+                - option "Micronesia"
+                - option "Moldova"
+                - option "Monaco"
+                - option "Mongolia"
+                - option "Montenegro"
+                - option "Montserrat"
+                - option "Morocco"
+                - option "Mozambique"
+                - option "Myanmar (Burma)"
+                - option "Namibia"
+                - option "Nauru"
+                - option "Nepal"
+                - option "Netherlands"
+                - option "New Caledonia"
+                - option "New Zealand"
+                - option "Nicaragua"
+                - option "Niger"
+                - option "Nigeria"
+                - option "Niue"
+                - option "Norfolk Island"
+                - option "North Korea"
+                - option "North Macedonia"
+                - option "Northern Mariana Islands"
+                - option "Norway"
+                - option "Oman"
+                - option "Pakistan"
+                - option "Palau"
+                - option "Palestinian Territories"
+                - option "Panama"
+                - option "Papua New Guinea"
+                - option "Paraguay"
+                - option "Peru"
+                - option "Philippines"
+                - option "Pitcairn Islands"
+                - option "Poland"
+                - option "Portugal"
+                - option "Puerto Rico"
+                - option "Qatar"
+                - option "Réunion"
+                - option "Romania"
+                - option "Russia"
+                - option "Rwanda"
+                - option "Samoa"
+                - option "San Marino"
+                - option "São Tomé & Príncipe"
+                - option "Sark"
+                - option "Saudi Arabia"
+                - option "Senegal"
+                - option "Serbia"
+                - option "Seychelles"
+                - option "Sierra Leone"
+                - option "Singapore"
+                - option "Sint Maarten"
+                - option "Slovakia"
+                - option "Slovenia"
+                - option "Solomon Islands"
+                - option "Somalia"
+                - option "South Africa"
+                - option "South Georgia & South Sandwich Islands"
+                - option "South Korea"
+                - option "South Sudan"
+                - option "Spain"
+                - option "Sri Lanka"
+                - option "St. Barthélemy"
+                - option "St. Helena"
+                - option "St. Kitts & Nevis"
+                - option "St. Lucia"
+                - option "St. Martin"
+                - option "St. Pierre & Miquelon"
+                - option "St. Vincent & Grenadines"
+                - option "Sudan"
+                - option "Suriname"
+                - option "Svalbard & Jan Mayen"
+                - option "Sweden"
+                - option "Switzerland"
+                - option "Syria"
+                - option "Taiwan"
+                - option "Tajikistan"
+                - option "Tanzania"
+                - option "Thailand"
+                - option "Timor-Leste"
+                - option "Togo"
+                - option "Tokelau"
+                - option "Tonga"
+                - option "Trinidad & Tobago"
+                - option "Tristan da Cunha"
+                - option "Tunisia"
+                - option "Türkiye"
+                - option "Turkmenistan"
+                - option "Turks & Caicos Islands"
+                - option "Tuvalu"
+                - option "U.S. Outlying Islands"
+                - option "U.S. Virgin Islands"
+                - option "Uganda"
+                - option "Ukraine"
+                - option "United Arab Emirates"
+                - option "United Kingdom"
+                - option "United States"
+                - option "Uruguay"
+                - option "Uzbekistan"
+                - option "Vanuatu"
+                - option "Vatican City"
+                - option "Venezuela"
+                - option "Vietnam"
+                - option "Wallis & Futuna"
+                - option "Western Sahara"
+                - option "Yemen"
+                - option "Zambia"
+                - option "Zimbabwe"
+            - generic [ref=e187]:
+              - generic [ref=e188]: Destination Country *
+              - combobox [ref=e190]:
+                - option "Australia"
+                - option "Canada"
+                - option "Germany"
+                - option "Singapore"
+                - option "United Arab Emirates"
+                - option "United Kingdom"
+                - option "United States" [selected]
+                - option "Afghanistan"
+                - option "Åland Islands"
+                - option "Albania"
+                - option "Algeria"
+                - option "American Samoa"
+                - option "Andorra"
+                - option "Angola"
+                - option "Anguilla"
+                - option "Antarctica"
+                - option "Antigua & Barbuda"
+                - option "Argentina"
+                - option "Armenia"
+                - option "Aruba"
+                - option "Ascension Island"
+                - option "Austria"
+                - option "Azerbaijan"
+                - option "Bahamas"
+                - option "Bahrain"
+                - option "Bangladesh"
+                - option "Barbados"
+                - option "Belarus"
+                - option "Belgium"
+                - option "Belize"
+                - option "Benin"
+                - option "Bermuda"
+                - option "Bhutan"
+                - option "Bolivia"
+                - option "Bosnia & Herzegovina"
+                - option "Botswana"
+                - option "Bouvet Island"
+                - option "Brazil"
+                - option "British Indian Ocean Territory"
+                - option "British Virgin Islands"
+                - option "Brunei"
+                - option "Bulgaria"
+                - option "Burkina Faso"
+                - option "Burundi"
+                - option "Cambodia"
+                - option "Cameroon"
+                - option "Canary Islands"
+                - option "Cape Verde"
+                - option "Caribbean Netherlands"
+                - option "Cayman Islands"
+                - option "Central African Republic"
+                - option "Ceuta & Melilla"
+                - option "Chad"
+                - option "Chile"
+                - option "China"
+                - option "Christmas Island"
+                - option "Clipperton Island"
+                - option "Cocos (Keeling) Islands"
+                - option "Colombia"
+                - option "Comoros"
+                - option "Congo - Brazzaville"
+                - option "Congo - Kinshasa"
+                - option "Cook Islands"
+                - option "Costa Rica"
+                - option "Côte d’Ivoire"
+                - option "Croatia"
+                - option "Cuba"
+                - option "Curaçao"
+                - option "Cyprus"
+                - option "Czechia"
+                - option "Denmark"
+                - option "Diego Garcia"
+                - option "Djibouti"
+                - option "Dominica"
+                - option "Dominican Republic"
+                - option "Ecuador"
+                - option "Egypt"
+                - option "El Salvador"
+                - option "Equatorial Guinea"
+                - option "Eritrea"
+                - option "Estonia"
+                - option "Eswatini"
+                - option "Ethiopia"
+                - option "Falkland Islands"
+                - option "Faroe Islands"
+                - option "Fiji"
+                - option "Finland"
+                - option "France"
+                - option "French Guiana"
+                - option "French Polynesia"
+                - option "French Southern Territories"
+                - option "Gabon"
+                - option "Gambia"
+                - option "Georgia"
+                - option "Ghana"
+                - option "Gibraltar"
+                - option "Greece"
+                - option "Greenland"
+                - option "Grenada"
+                - option "Guadeloupe"
+                - option "Guam"
+                - option "Guatemala"
+                - option "Guernsey"
+                - option "Guinea"
+                - option "Guinea-Bissau"
+                - option "Guyana"
+                - option "Haiti"
+                - option "Heard & McDonald Islands"
+                - option "Honduras"
+                - option "Hong Kong"
+                - option "Hong Kong SAR China"
+                - option "Hungary"
+                - option "Iceland"
+                - option "India"
+                - option "Indonesia"
+                - option "Iran"
+                - option "Iraq"
+                - option "Ireland"
+                - option "Isle of Man"
+                - option "Israel"
+                - option "Italy"
+                - option "Jamaica"
+                - option "Japan"
+                - option "Jersey"
+                - option "Jordan"
+                - option "Kazakhstan"
+                - option "Kenya"
+                - option "Kiribati"
+                - option "Kosovo"
+                - option "Kuwait"
+                - option "Kyrgyzstan"
+                - option "Laos"
+                - option "Latvia"
+                - option "Lebanon"
+                - option "Lesotho"
+                - option "Liberia"
+                - option "Libya"
+                - option "Liechtenstein"
+                - option "Lithuania"
+                - option "Luxembourg"
+                - option "Macao SAR China"
+                - option "Madagascar"
+                - option "Malawi"
+                - option "Malaysia"
+                - option "Maldives"
+                - option "Mali"
+                - option "Malta"
+                - option "Marshall Islands"
+                - option "Martinique"
+                - option "Mauritania"
+                - option "Mauritius"
+                - option "Mayotte"
+                - option "Mexico"
+                - option "Micronesia"
+                - option "Moldova"
+                - option "Monaco"
+                - option "Mongolia"
+                - option "Montenegro"
+                - option "Montserrat"
+                - option "Morocco"
+                - option "Mozambique"
+                - option "Myanmar (Burma)"
+                - option "Namibia"
+                - option "Nauru"
+                - option "Nepal"
+                - option "Netherlands"
+                - option "New Caledonia"
+                - option "New Zealand"
+                - option "Nicaragua"
+                - option "Niger"
+                - option "Nigeria"
+                - option "Niue"
+                - option "Norfolk Island"
+                - option "North Korea"
+                - option "North Macedonia"
+                - option "Northern Mariana Islands"
+                - option "Norway"
+                - option "Oman"
+                - option "Pakistan"
+                - option "Palau"
+                - option "Palestinian Territories"
+                - option "Panama"
+                - option "Papua New Guinea"
+                - option "Paraguay"
+                - option "Peru"
+                - option "Philippines"
+                - option "Pitcairn Islands"
+                - option "Poland"
+                - option "Portugal"
+                - option "Puerto Rico"
+                - option "Qatar"
+                - option "Réunion"
+                - option "Romania"
+                - option "Russia"
+                - option "Rwanda"
+                - option "Samoa"
+                - option "San Marino"
+                - option "São Tomé & Príncipe"
+                - option "Sark"
+                - option "Saudi Arabia"
+                - option "Senegal"
+                - option "Serbia"
+                - option "Seychelles"
+                - option "Sierra Leone"
+                - option "Sint Maarten"
+                - option "Slovakia"
+                - option "Slovenia"
+                - option "Solomon Islands"
+                - option "Somalia"
+                - option "South Africa"
+                - option "South Georgia & South Sandwich Islands"
+                - option "South Korea"
+                - option "South Sudan"
+                - option "Spain"
+                - option "Sri Lanka"
+                - option "St. Barthélemy"
+                - option "St. Helena"
+                - option "St. Kitts & Nevis"
+                - option "St. Lucia"
+                - option "St. Martin"
+                - option "St. Pierre & Miquelon"
+                - option "St. Vincent & Grenadines"
+                - option "Sudan"
+                - option "Suriname"
+                - option "Svalbard & Jan Mayen"
+                - option "Sweden"
+                - option "Switzerland"
+                - option "Syria"
+                - option "Taiwan"
+                - option "Tajikistan"
+                - option "Tanzania"
+                - option "Thailand"
+                - option "Timor-Leste"
+                - option "Togo"
+                - option "Tokelau"
+                - option "Tonga"
+                - option "Trinidad & Tobago"
+                - option "Tristan da Cunha"
+                - option "Tunisia"
+                - option "Türkiye"
+                - option "Turkmenistan"
+                - option "Turks & Caicos Islands"
+                - option "Tuvalu"
+                - option "U.S. Outlying Islands"
+                - option "U.S. Virgin Islands"
+                - option "Uganda"
+                - option "Ukraine"
+                - option "Uruguay"
+                - option "Uzbekistan"
+                - option "Vanuatu"
+                - option "Vatican City"
+                - option "Venezuela"
+                - option "Vietnam"
+                - option "Wallis & Futuna"
+                - option "Western Sahara"
+                - option "Yemen"
+                - option "Zambia"
+                - option "Zimbabwe"
+              - generic [ref=e191]:
+                - button "Australia" [ref=e192] [cursor=pointer]
+                - button "Canada" [ref=e193] [cursor=pointer]
+                - button "Germany" [ref=e194] [cursor=pointer]
+                - button "Singapore" [ref=e195] [cursor=pointer]
+                - button "United Arab Emirates" [ref=e196] [cursor=pointer]
+                - button "United Kingdom" [ref=e197] [cursor=pointer]
+                - button "United States" [ref=e198] [cursor=pointer]
+            - generic [ref=e199]:
+              - generic [ref=e200]: Destination Postal Code / Pincode (optional)
+              - textbox "Destination Postal Code / Pincode (optional)" [ref=e201]:
+                - /placeholder: e.g. 20001 (optional)
+              - paragraph [ref=e202]: Optional for instant quote. Enter it to verify remote area surcharge for a final verified rate.
+            - generic [ref=e203]:
+              - generic [ref=e204]:
+                - generic [ref=e205]: Weight (kg) *
+                - generic [ref=e206]:
+                  - button "Decrease weight by 0.5 kg" [ref=e207] [cursor=pointer]: −
+                  - spinbutton [ref=e208]: "2.5"
+                  - button "Increase weight by 0.5 kg" [ref=e209] [cursor=pointer]: +
+              - generic [ref=e210]:
+                - generic [ref=e211]: Shipment Type
+                - combobox [ref=e213]:
+                  - option "Document & Parcels" [selected]
+                  - option "University Express"
+                  - option "Clothing & Household"
+                  - option "Food Products Express"
+                  - option "Medicines & Prescriptions"
+                  - option "Electronics & Gadgets"
+                  - option "Excess Baggage"
+                  - option "Commercial Samples"
+            - generic [ref=e214]:
+              - paragraph [ref=e215]: Dimensions (cm) (optional, for volumetric check)
+              - generic [ref=e216]:
+                - spinbutton "L in centimetres" [ref=e217]
+                - spinbutton "W in centimetres" [ref=e218]
+                - spinbutton "H in centimetres" [ref=e219]
+            - button "Calculate Live Rates" [ref=e220] [cursor=pointer]
+    - generic [ref=e224]:
+      - generic [ref=e225]:
+        - heading "Real-World Operations Gallery" [level=2] [ref=e226]
+        - paragraph [ref=e227]: See how your parcel is processed from doorstep pickup to final airport customs dispatch.
+      - generic [ref=e229]:
+        - generic [ref=e230]:
+          - img "Executive Doorstep Pickup with Portable Scales" [ref=e232]
+          - generic [ref=e233]: Free Nationwide Pickup
+        - generic [ref=e234]:
+          - generic [ref=e235]:
+            - paragraph [ref=e236]: 01 / Doorstep Pickup
+            - heading "Executive Doorstep Pickup with Portable Scales" [level=3] [ref=e237]
+            - paragraph [ref=e238]: Our certified executive arrives at your address, weighs the package in front of you, and issues an immediate digital receipt.
+          - generic [ref=e239]:
+            - generic [ref=e240]:
+              - button "Go to slide 1" [ref=e241]
+              - button "Go to slide 2" [ref=e243]
+              - button "Go to slide 3" [ref=e245]
+              - button "Go to slide 4" [ref=e247]
+              - button "Go to slide 5" [ref=e249]
+            - generic [ref=e251]:
+              - button [ref=e252]
+              - button [ref=e255]
+    - generic [ref=e259]:
+      - generic [ref=e260]:
+        - heading "Tailored for Students, Families & Exporters" [level=2] [ref=e261]
+        - paragraph [ref=e262]: Whether sending university transcripts to the US or homemade snacks to the Gulf, we deliver with speed and care.
+      - generic [ref=e263]:
+        - generic [ref=e264]:
+          - generic [ref=e265]:
+            - generic [ref=e266]:
+              - img "University & Student Express" [ref=e267]
+              - generic [ref=e269]: 30% Student Discount
+            - generic [ref=e270]:
+              - heading "University & Student Express" [level=3] [ref=e271]
+              - paragraph [ref=e272]: Express dispatch for University Transcripts, I-20 Forms, and Admissions Packets with 30% off using promo code STUDENT30.
+              - list [ref=e273]:
+                - listitem [ref=e274]:
+                  - generic [ref=e277]: Promo STUDENT30 (30% Off)
+                - listitem [ref=e278]:
+                  - generic [ref=e281]: Live AWB WhatsApp Alerts
+                - listitem [ref=e282]:
+                  - generic [ref=e285]: 100% On-Time Guarantee
+          - link "Learn details & rates" [ref=e287] [cursor=pointer]:
+            - /url: /book/?category=Document%20%26%20Parcels&promo=STUDENT30
+        - generic [ref=e291]:
+          - generic [ref=e292]:
+            - generic [ref=e293]:
+              - img "Customs & Documentation Shield" [ref=e294]
+              - generic [ref=e296]: 100% Duty Transparency
+            - generic [ref=e297]:
+              - heading "Customs & Documentation Shield" [level=3] [ref=e298]
+              - paragraph [ref=e299]: Hassle-free customs clearance, performa invoice generation, and FSSAI food / CSB-V export filing.
+              - list [ref=e300]:
+                - listitem [ref=e301]:
+                  - generic [ref=e304]: CSB-V E-Commerce Export Filing
+                - listitem [ref=e305]:
+                  - generic [ref=e308]: Free Performa Invoice Template
+                - listitem [ref=e309]:
+                  - generic [ref=e312]: Duty-Prepaid (DDP) Option
+          - link "Learn details & rates" [ref=e314] [cursor=pointer]:
+            - /url: /services/#customs
+        - generic [ref=e318]:
+          - generic [ref=e319]:
+            - generic [ref=e320]:
+              - img "Worldwide Express Air Cargo" [ref=e321]
+              - generic [ref=e323]: Direct Courier Hubs
+            - generic [ref=e324]:
+              - heading "Worldwide Express Air Cargo" [level=3] [ref=e325]
+              - paragraph [ref=e326]: Fastest door-to-door courier via DHL Express, FedEx Priority, and UPS Saver at discounted wholesale rates.
+              - list [ref=e327]:
+                - listitem [ref=e328]:
+                  - generic [ref=e331]: 22% Wholesale Tariff Savings
+                - listitem [ref=e332]:
+                  - generic [ref=e335]: Daily Flights from MAA/BOM/DEL
+                - listitem [ref=e336]:
+                  - generic [ref=e339]: Full Transit Insurance
+          - link "Learn details & rates" [ref=e341] [cursor=pointer]:
+            - /url: /services/#express
+        - generic [ref=e345]:
+          - generic [ref=e346]:
+            - generic [ref=e347]:
+              - img "Doorstep Pickup & Vacuum Box" [ref=e348]
+              - generic [ref=e350]: Zero Pickup Charges
+            - generic [ref=e351]:
+              - heading "Doorstep Pickup & Vacuum Box" [level=3] [ref=e352]
+              - paragraph [ref=e353]: Free doorstep pickup across Chennai, Bangalore, Mumbai, Delhi and 150+ Indian cities with complimentary packing.
+              - list [ref=e354]:
+                - listitem [ref=e355]:
+                  - generic [ref=e358]: Free Double-Wall Corrugated Boxes
+                - listitem [ref=e359]:
+                  - generic [ref=e362]: Vacuum Compression for Clothes
+                - listitem [ref=e363]:
+                  - generic [ref=e366]: Digital Weight Verification
+          - link "Learn details & rates" [ref=e368] [cursor=pointer]:
+            - /url: /services/#pickup
+    - generic [ref=e373]:
+      - generic [ref=e374]:
+        - heading "Popular Shipping Routes & Customs Rules" [level=2] [ref=e375]
+        - paragraph [ref=e376]: Explore country-specific permitted items, strict prohibitions, de minimis duty exemptions, and official customs requirements.
+      - generic [ref=e377]:
+        - generic [ref=e378]:
+          - 'button "United States Flag United States Transit: 2–4 Days From ₹1,672 US" [ref=e379]':
+            - generic [ref=e380]:
+              - generic "United States Flag" [ref=e381]
+              - generic [ref=e407]:
+                - paragraph [ref=e408]: United States
+                - paragraph [ref=e409]: "Transit: 2–4 Days"
+            - generic [ref=e410]:
+              - generic [ref=e411]: From ₹1,672
+              - generic [ref=e412]: US
+          - 'button "United Kingdom Flag United Kingdom Transit: 2–4 Days From ₹1,750 GB" [ref=e413]':
+            - generic [ref=e414]:
+              - generic "United Kingdom Flag" [ref=e415]
+              - generic [ref=e422]:
+                - paragraph [ref=e423]: United Kingdom
+                - paragraph [ref=e424]: "Transit: 2–4 Days"
+            - generic [ref=e425]:
+              - generic [ref=e426]: From ₹1,750
+              - generic [ref=e427]: GB
+          - 'button "United Arab Emirates Flag United Arab Emirates Transit: 1–2 Days From ₹1,450 AE" [ref=e428]':
+            - generic [ref=e429]:
+              - generic "United Arab Emirates Flag" [ref=e430]
+              - generic [ref=e436]:
+                - paragraph [ref=e437]: United Arab Emirates
+                - paragraph [ref=e438]: "Transit: 1–2 Days"
+            - generic [ref=e439]:
+              - generic [ref=e440]: From ₹1,450
+              - generic [ref=e441]: AE
+          - 'button "Canada Flag Canada Transit: 3–5 Days From ₹1,950 CA" [ref=e442]':
+            - generic [ref=e443]:
+              - generic "Canada Flag" [ref=e444]
+              - generic [ref=e450]:
+                - paragraph [ref=e451]: Canada
+                - paragraph [ref=e452]: "Transit: 3–5 Days"
+            - generic [ref=e453]:
+              - generic [ref=e454]: From ₹1,950
+              - generic [ref=e455]: CA
+          - 'button "Australia Flag Australia Transit: 3–5 Days From ₹1,850 AU" [ref=e456]':
+            - generic [ref=e457]:
+              - generic "Australia Flag" [ref=e458]
+              - generic [ref=e474]:
+                - paragraph [ref=e475]: Australia
+                - paragraph [ref=e476]: "Transit: 3–5 Days"
+            - generic [ref=e477]:
+              - generic [ref=e478]: From ₹1,850
+              - generic [ref=e479]: AU
+          - 'button "Germany Flag Germany Transit: 2–4 Days From ₹1,800 DE" [ref=e480]':
+            - generic [ref=e481]:
+              - generic "Germany Flag" [ref=e482]
+              - generic [ref=e487]:
+                - paragraph [ref=e488]: Germany
+                - paragraph [ref=e489]: "Transit: 2–4 Days"
+            - generic [ref=e490]:
+              - generic [ref=e491]: From ₹1,800
+              - generic [ref=e492]: DE
+          - 'button "Singapore Flag Singapore Transit: 1–3 Days From ₹1,550 SG" [ref=e493]':
+            - generic [ref=e494]:
+              - generic "Singapore Flag" [ref=e495]
+              - generic [ref=e507]:
+                - paragraph [ref=e508]: Singapore
+                - paragraph [ref=e509]: "Transit: 1–3 Days"
+            - generic [ref=e510]:
+              - generic [ref=e511]: From ₹1,550
+              - generic [ref=e512]: SG
+        - generic [ref=e514]:
+          - generic [ref=e515]:
+            - generic [ref=e516]:
+              - generic "United States Flag" [ref=e517]
+              - generic [ref=e543]:
+                - generic [ref=e544]:
+                  - heading "United States Express Route" [level=3] [ref=e545]
+                  - generic [ref=e546]: 2–4 Days
+                - paragraph [ref=e547]:
+                  - text: "Direct Express Carriers:"
+                  - strong [ref=e548]: FedEx / DHL / UPS
+            - generic [ref=e549]:
+              - generic [ref=e550]:
+                - generic [ref=e551]: Starting Tariff
+                - paragraph [ref=e552]: ₹1,672
+              - generic [ref=e553]: Duty-Free under $800
+          - generic [ref=e554]:
+            - generic [ref=e555]:
+              - generic [ref=e556]:
+                - heading "Permitted Courier Items" [level=4] [ref=e557]
+                - generic [ref=e561]:
+                  - generic [ref=e562]:
+                    - generic [ref=e563]: • Dry Foods & Sweets
+                    - generic [ref=e564]: Commercially packed, shelf-stable sweets (Kaju Katli, Laddus, Halwa), vacuum-packed namkeen, roasted snacks, sealed spices & tea with English ingredient labels.
+                  - generic [ref=e565]:
+                    - generic [ref=e566]: • Academic & Documents
+                    - generic [ref=e567]: University transcripts (WES / admissions), student credentials, legal affidavits, business agreements, visa documents.
+                  - generic [ref=e568]:
+                    - generic [ref=e569]: • Apparel & Handlooms
+                    - generic [ref=e570]: Stitched garments, cotton textiles, bridal wear, silk sarees, artificial jewelry, brass & wooden handicrafts.
+                  - generic [ref=e571]:
+                    - generic [ref=e572]: • Industrial & Tech
+                    - generic [ref=e573]: Machinery prototypes, PCB assemblies, electronic components (without loose lithium cells), commercial trade samples.
+                  - generic [ref=e574]:
+                    - generic [ref=e575]: • Prescription Medicines
+                    - generic [ref=e576]: Personal medications (up to 90-day supply) with valid Indian doctor Rx, chemist tax invoice & FDA personal use declaration.
+              - generic [ref=e577]: Free vacuum packing & packaging assistance included
+            - generic [ref=e582]:
+              - generic [ref=e583]:
+                - heading "Customs & Tax Guidelines" [level=4] [ref=e584]
+                - generic [ref=e587]:
+                  - generic [ref=e588]:
+                    - generic [ref=e589]: "Duty & Tax Threshold:"
+                    - paragraph [ref=e590]: Under Section 321, shipments valued up to $800 USD enter 100% duty-free and tax-free for personal/retail consignments. Commercial imports > $2,500 USD require formal entry with US Consignee EIN/SSN.
+                  - generic [ref=e591]:
+                    - generic [ref=e592]: "Regulatory Compliance:"
+                    - list [ref=e593]:
+                      - listitem [ref=e594]:
+                        - generic [ref=e599]: Mandatory US FDA Prior Notice (PN) filed automatically by UniEx for all food & edible items
+                      - listitem [ref=e600]:
+                        - generic [ref=e605]: Performa Invoice with 6-digit Harmonized Tariff System (HTS) codes and exact declared value
+                      - listitem [ref=e606]:
+                        - generic [ref=e611]: Automated CSB-V E-Commerce Export Filing included for complete Indian Customs & RBI compliance
+              - generic [ref=e612]: Complimentary Performa Invoice, US FDA Prior Notice Filing & CSB-V Export Declaration included.
+          - generic [ref=e620]:
+            - generic [ref=e621]: "Customs Restrictions Notice (United States):"
+            - paragraph [ref=e622]: "STRICTLY PROHIBITED: Fresh fruits/vegetables, raw seeds/soil, meat/poultry products, dairy/unpasteurized items, beef/pork extracts, loose lithium power banks, counterfeit goods."
+          - generic [ref=e623]:
+            - generic [ref=e624]:
+              - text: Ready to send a parcel to
+              - strong [ref=e625]: United States
+              - text: "?"
+            - button "Calculate United States Rate" [ref=e626]
+    - generic [ref=e630]:
+      - heading "Trusted by 50,000+ Shippers" [level=2] [ref=e632]
+      - generic [ref=e633]:
+        - generic [ref=e634]:
+          - paragraph [ref=e647]: “Sent university transcripts and homemade snacks to my son at UT Dallas. Rates were 40% cheaper than local couriers, delivered in just 3 days!”
+          - generic [ref=e648]:
+            - generic [ref=e649]:
+              - paragraph [ref=e650]: Dr. Ananya Raman
+              - paragraph [ref=e651]: Chennai → Dallas, USA
+            - generic [ref=e652]: Aug 2026
+        - generic [ref=e653]:
+          - paragraph [ref=e666]: “Superb service! The executive came to my apartment, weighed the box, vacuum packed my garments for free, and sent the AWB link on WhatsApp.”
+          - generic [ref=e667]:
+            - generic [ref=e668]:
+              - paragraph [ref=e669]: Karthik Subramanian
+              - paragraph [ref=e670]: Bangalore → London, UK
+            - generic [ref=e671]: Aug 2026
+        - generic [ref=e672]:
+          - paragraph [ref=e685]: “Shipped 28 kg of student baggage. Atlantic Economy saved us almost ₹12,000 compared to airline excess baggage fees. Highly recommended!”
+          - generic [ref=e686]:
+            - generic [ref=e687]:
+              - paragraph [ref=e688]: Meera & Rajesh Patel
+              - paragraph [ref=e689]: Mumbai → Toronto, Canada
+            - generic [ref=e690]: Jul 2026
+    - generic [ref=e692]:
+      - generic [ref=e693]:
+        - heading "Frequently Asked Questions" [level=2] [ref=e694]
+        - paragraph [ref=e695]: Everything you need to know about tariffs, pickup, and customs.
+      - generic [ref=e696]:
+        - generic [ref=e697]:
+          - button "Are these rates sourced directly from official courier rate cards?" [ref=e698]
+          - generic [ref=e702]: Yes! All prices shown are derived directly from the official July 2026 master tariffs of DHL Express, FedEx South WH, UPS Express, Aramex, and Atlantic Economy. What you see is what you pay.
+        - button "Is doorstep pickup really 100% free?" [ref=e704]
+        - button "What is volumetric weight and how is it calculated?" [ref=e709]
+        - button "Can I send homemade sweets, snacks, and prescription medicines?" [ref=e714]
+    - contentinfo [ref=e718]:
+      - generic [ref=e719]:
+        - generic [ref=e720]:
+          - generic [ref=e721]:
+            - generic "ICMS-AUTOPILOT — International Express & Cargo" [ref=e723]:
+              - generic [ref=e730]:
+                - generic [ref=e731]:
+                  - generic [ref=e732]: ICMS
+                  - generic [ref=e733]: AUTOPILOT
+                - generic [ref=e734]: International Express
+            - paragraph [ref=e735]: International Courier & Freight Services. Trusted since 2006 for reliable international shipping from India.
+          - generic [ref=e736]:
+            - heading "Services" [level=4] [ref=e737]
+            - list [ref=e738]:
+              - listitem [ref=e739]:
+                - link "International Courier" [ref=e740] [cursor=pointer]:
+                  - /url: /services/#express
+              - listitem [ref=e741]:
+                - link "University Express" [ref=e742] [cursor=pointer]:
+                  - /url: /services/#student
+              - listitem [ref=e743]:
+                - link "E-commerce Shipping" [ref=e744] [cursor=pointer]:
+                  - /url: /services/#customs
+              - listitem [ref=e745]:
+                - link "Heavy Cargo" [ref=e746] [cursor=pointer]:
+                  - /url: /services/#pickup
+          - generic [ref=e747]:
+            - heading "Company" [level=4] [ref=e748]
+            - list [ref=e749]:
+              - listitem [ref=e750]:
+                - link "Home" [ref=e751] [cursor=pointer]:
+                  - /url: /
+              - listitem [ref=e752]:
+                - link "About Us" [ref=e753] [cursor=pointer]:
+                  - /url: /about/
+              - listitem [ref=e754]:
+                - link "Services" [ref=e755] [cursor=pointer]:
+                  - /url: /services/
+              - listitem [ref=e756]:
+                - link "Blog & Guides" [ref=e757] [cursor=pointer]:
+                  - /url: /blog/
+              - listitem [ref=e758]:
+                - link "FAQ" [ref=e759] [cursor=pointer]:
+                  - /url: /faq/
+              - listitem [ref=e760]:
+                - link "Terms & Conditions" [ref=e761] [cursor=pointer]:
+                  - /url: /terms/
+              - listitem [ref=e762]:
+                - link "Privacy Policy" [ref=e763] [cursor=pointer]:
+                  - /url: /privacy/
+              - listitem [ref=e764]:
+                - link "Contact" [ref=e765] [cursor=pointer]:
+                  - /url: /contact/
+          - generic [ref=e766]:
+            - heading "Support" [level=4] [ref=e767]
+            - list [ref=e768]:
+              - listitem [ref=e769]:
+                - link "Help & FAQ" [ref=e770] [cursor=pointer]:
+                  - /url: /faq/
+              - listitem [ref=e771]:
+                - link "Live Support" [ref=e772] [cursor=pointer]:
+                  - /url: /dashboard/support/
+              - listitem [ref=e773]:
+                - link "Track Shipment" [ref=e774] [cursor=pointer]:
+                  - /url: /track/
+              - listitem [ref=e775]:
+                - link "Get a Quote" [ref=e776] [cursor=pointer]:
+                  - /url: /#rate-calculator
+              - listitem [ref=e777]:
+                - link "Book Shipment" [ref=e778] [cursor=pointer]:
+                  - /url: /book/
+              - listitem [ref=e779]:
+                - link "Login" [ref=e780] [cursor=pointer]:
+                  - /url: /login/
+        - generic [ref=e781]:
+          - paragraph [ref=e782]: © 2026 International Courier & Freight Services. All rights reserved.
+          - generic [ref=e783]:
+            - link "Terms & Conditions" [ref=e784] [cursor=pointer]:
+              - /url: /terms/
+            - link "Privacy Policy" [ref=e785] [cursor=pointer]:
+              - /url: /privacy/
+            - link "Contact" [ref=e786] [cursor=pointer]:
+              - /url: /contact/
+        - paragraph [ref=e788]: Powered by Fenixa Solutions
+  - button "Open Next.js Dev Tools" [ref=e794] [cursor=pointer]
+  - alert [ref=e798]
+  - button "Open assistant" [ref=e799]

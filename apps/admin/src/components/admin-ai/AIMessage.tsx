@@ -20,7 +20,7 @@ export interface AdminConversationTurn {
 
 function renderInlineMarkdown(text: string): ReactNode[] {
   const parts: ReactNode[] = [];
-  const tokenRegex = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g;
+  const tokenRegex = /(\[[^\]]+\]\((?:https?:\/\/|\/)[^)\s]+\)|`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   let k = 0;
@@ -29,7 +29,26 @@ function renderInlineMarkdown(text: string): ReactNode[] {
       parts.push(text.slice(lastIndex, match.index));
     }
     const tok = match[0];
-    if (tok.startsWith('`') && tok.endsWith('`')) {
+    if (tok.startsWith('[')) {
+      const m = /^\[([^\]]+)\]\(((?:https?:\/\/|\/)[^)\s]+)\)$/.exec(tok);
+      if (m) {
+        const label = m[1] ?? '';
+        const href = m[2] ?? '#';
+        parts.push(
+          href.startsWith('/') ? (
+            <Link key={k++} href={href} className="text-emerald-300 underline hover:text-emerald-200">
+              {label}
+            </Link>
+          ) : (
+            <a key={k++} href={href} target="_blank" rel="noopener noreferrer" className="text-emerald-300 underline hover:text-emerald-200">
+              {label}
+            </a>
+          ),
+        );
+      } else {
+        parts.push(tok);
+      }
+    } else if (tok.startsWith('`') && tok.endsWith('`')) {
       parts.push(
         <code key={k++} className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[12px] text-emerald-300">
           {tok.slice(1, -1)}
@@ -222,7 +241,7 @@ export default function AIMessage({
         <Bot className="h-4 w-4" />
       </div>
 
-      <div className="min-w-0 flex-1 space-y-2 text-sm">
+      <div className="min-w-0 flex-1 space-y-2 text-sm break-words">
         {(turn.status === 'forbidden' || turn.status === 'unavailable' || turn.status === 'error') && (
           <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
             <AlertTriangle className="h-3 w-3" />
@@ -230,7 +249,7 @@ export default function AIMessage({
           </div>
         )}
 
-        <div className="prose-invert max-w-none">{renderMarkdownBlocks(turn.content)}</div>
+        <div className="prose-invert max-w-full min-w-0 break-words">{renderMarkdownBlocks(turn.content)}</div>
 
         {res?.report && (
           <AIDailyReportCard

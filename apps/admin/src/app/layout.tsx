@@ -8,13 +8,13 @@ import ScrollToTop from "@/components/ScrollToTop";
 import MaintenanceGate from "@/components/MaintenanceGate";
 
 export const metadata: Metadata = {
-  title: "Admin Panel — UniEx",
-  description: "UniEx Operations Admin",
+  title: "Operations Console — ICMS-AUTOPILOT",
+  description: "ICMS-AUTOPILOT Operations & Dispatch Console",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${plusJakarta.variable} ${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" className={`${plusJakarta.variable} ${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

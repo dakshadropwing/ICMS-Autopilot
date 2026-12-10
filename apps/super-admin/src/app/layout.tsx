@@ -1,28 +1,25 @@
 import type { Metadata } from "next";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { MaintenanceNotice } from "@uniex/shared-ui";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-plus-jakarta",
-  display: "swap",
-  weight: ["400", "500", "600", "700", "800"],
-});
-
 export const metadata: Metadata = {
-  title: "ICMS Super Admin — ShippySoft Technologies",
-  description: "ICMS (International Courier Management System) Super Admin Console by ShippySoft Technologies Pvt Ltd",
+  title: "ICMS-AUTOPILOT Super Admin — ShippySoft Technologies",
+  description: "ICMS-AUTOPILOT (International Courier Management System) Super Admin Console by ShippySoft Technologies Pvt Ltd",
 };
 
 const THEME_BOOT = `try{var t=localStorage.getItem('sa_theme');if(t==='light'||t==='dark'||t==='glass')document.documentElement.setAttribute('data-theme',t)}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${plusJakarta.variable}`} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+          rel="stylesheet"
+        />
         {/* Apply the stored theme (light | dark | glass) before first paint, on every page incl. /login */}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>

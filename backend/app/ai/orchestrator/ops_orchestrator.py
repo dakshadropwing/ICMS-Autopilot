@@ -31,6 +31,7 @@ from typing import Any, Dict, Optional
 from sqlalchemy.orm import Session
 
 from app.ai.governance.guardrails import guardrail_engine
+from app.ai.llm_client import reset_ai_tenant_context, set_ai_tenant_context
 
 from app.ai.orchestrator.ops_router import classify_ops_intent
 from app.models.ai_conversation import AIConversation
@@ -151,6 +152,38 @@ def _is_sticky(last_intent: Optional[str], last_status: Optional[str]) -> bool:
     return bool(last_intent) and last_status in STICKY_STATUSES
 
 
+FEATURE_REQUIREMENTS = {
+    "pricing": "ai_ops_copilot",
+    "pickup": "ai_ops_copilot",
+    "hub": "ai_ops_copilot",
+    "vendor": "ai_ops_copilot",
+    "qa_exception": "ai_ops_copilot",
+    "kyc_review": "ai_ops_copilot",
+    "payment": "ai_finance_copilot",
+    "accounts": "ai_finance_copilot",
+    "cash": "ai_finance_copilot",
+    "marketing": "ai_growth_crm",
+    "retention": "ai_growth_crm",
+    "crm": "ai_growth_crm",
+    "coupon": "ai_growth_crm",
+    "cms": "ai_growth_crm",
+}
+
+
+def _has_feature(db: Session, tenant_id: int, intent: str) -> Optional[str]:
+    """Return missing plugin key when an intent's AI/domain module is disabled, else None."""
+    from app.core.tenant import has_tenant_feature
+
+    req_flag = FEATURE_REQUIREMENTS.get(intent)
+    if req_flag and not has_tenant_feature(db, tenant_id, req_flag):
+        return req_flag
+    if intent == "crm" and not has_tenant_feature(db, tenant_id, "crm"):
+        return "crm"
+    if intent == "cash" and not has_tenant_feature(db, tenant_id, "branch_cod_reconciliation"):
+        return "branch_cod_reconciliation"
+    return None
+
+
 def _has_role(user: User, intent: str) -> bool:
     """Deny-by-default RBAC check. Missing/unknown intent or unknown role is denied."""
     required = ROLE_REQUIREMENTS.get(intent)
@@ -243,71 +276,89 @@ async def route_and_dispatch(
     (app/services/ai_ops_concierge_service.py) persists it back onto the
     concierge's own AIConversation.agent_state after this returns.
     """
-    if _is_sticky(last_intent, last_status):
-        if last_status == "needs_more_info" and _EXPLICIT_CANCEL_RE.match(message or ""):
+    tenant_ctx_tok = set_ai_tenant_context(tenant_id)
+    try:
+        if _is_sticky(last_intent, last_status):
+            if last_status == "needs_more_info" and _EXPLICIT_CANCEL_RE.match(message or ""):
+                return {
+                    "intent": "general",
+                    "status": "cancelled",
+                    "reply": "Pending action cancelled — let me know what you'd like to do next.",
+                    "options": [],
+                    "staff_breakdown": [],
+                    "missing_fields": [],
+                }
+            if last_status == "needs_confirmation" and _CONFIRM_OR_CANCEL_RE.match(message or ""):
+                intent = last_intent
+            else:
+                fresh_intent = await classify_ops_intent(message)
+                if fresh_intent not in ("unclear", "general", last_intent):
+                    intent = fresh_intent
+                else:
+                    intent = last_intent
+        else:
+            intent = await classify_ops_intent(message)
+
+        if intent in ("general", "unclear"):
             return {
-                "intent": "general",
-                "status": "cancelled",
-                "reply": "Pending action cancelled — let me know what you'd like to do next.",
+                "intent": intent,
+                "status": "ok",
+                "reply": _role_help_reply(user),
                 "options": [],
                 "staff_breakdown": [],
                 "missing_fields": [],
             }
-        if last_status == "needs_confirmation" and _CONFIRM_OR_CANCEL_RE.match(message or ""):
-            intent = last_intent
-        else:
-            fresh_intent = await classify_ops_intent(message)
-            if fresh_intent not in ("unclear", "general", last_intent):
-                intent = fresh_intent
-            else:
-                intent = last_intent
-    else:
-        intent = await classify_ops_intent(message)
 
-    if intent in ("general", "unclear"):
-        return {
-            "intent": intent,
-            "status": "ok",
-            "reply": _role_help_reply(user),
-            "options": [],
-            "staff_breakdown": [],
-            "missing_fields": [],
-        }
+        if not _has_role(user, intent):
+            return {
+                "intent": intent,
+                "status": "forbidden",
+                "reply": FORBIDDEN_REPLY.get(
+                    intent,
+                    f"Your role (`{user.role}`) is not authorized to access `{intent}`.",
+                ),
+                "options": [],
+                "staff_breakdown": [],
+                "missing_fields": [],
+            }
 
-    if not _has_role(user, intent):
-        return {
-            "intent": intent,
-            "status": "forbidden",
-            "reply": FORBIDDEN_REPLY.get(
-                intent,
-                f"Your role (`{user.role}`) is not authorized to access `{intent}`.",
-            ),
-            "options": [],
-            "staff_breakdown": [],
-            "missing_fields": [],
-        }
+        missing_feature = _has_feature(db, tenant_id, intent)
+        if missing_feature:
+            return {
+                "intent": intent,
+                "status": "feature_disabled",
+                "reply": (
+                    f"Module `{missing_feature}` is disabled for your organization. "
+                    "An administrator can enable it under Plugins & Add-ons."
+                ),
+                "options": [],
+                "staff_breakdown": [],
+                "missing_fields": [],
+            }
 
-    handler = HANDLERS[intent]
-    result = await handler(
-        db,
-        message=message,
-        session_id=child_sessions.get(intent),
-        tenant_id=tenant_id,
-        user=user,
-        ip_address=ip_address,
-    )
-
-    child_sessions[intent] = result.session_id
-
-    normalized = _normalize_result(intent, result)
-    normalized["intent"] = intent
-    normalized.setdefault("options", [])
-    normalized.setdefault("staff_breakdown", [])
-    normalized.setdefault("missing_fields", [])
-    if normalized.get("reply"):
-        # Mask credentials/tokens/secrets unconditionally; mask contact PII for non-CRM/pickup replies
-        mask_contacts = intent not in ("crm", "pickup", "kyc_review")
-        normalized["reply"] = guardrail_engine.sanitize_output(
-            normalized["reply"], mask_contact_pii=mask_contacts, role=user.role,
+        handler = HANDLERS[intent]
+        result = await handler(
+            db,
+            message=message,
+            session_id=child_sessions.get(intent),
+            tenant_id=tenant_id,
+            user=user,
+            ip_address=ip_address,
         )
-    return normalized
+
+        child_sessions[intent] = result.session_id
+
+        normalized = _normalize_result(intent, result)
+        normalized["intent"] = intent
+        normalized.setdefault("options", [])
+        normalized.setdefault("staff_breakdown", [])
+        normalized.setdefault("missing_fields", [])
+        if normalized.get("reply"):
+            # Mask credentials/tokens/secrets unconditionally; mask contact PII for non-CRM/pickup replies
+            mask_contacts = intent not in ("crm", "pickup", "kyc_review")
+            normalized["reply"] = guardrail_engine.sanitize_output(
+                normalized["reply"], mask_contact_pii=mask_contacts, role=user.role,
+            )
+        return normalized
+    finally:
+        reset_ai_tenant_context(tenant_ctx_tok)

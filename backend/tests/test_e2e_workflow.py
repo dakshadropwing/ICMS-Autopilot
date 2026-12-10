@@ -93,6 +93,15 @@ def _advance(client, staff, shipment_id, *statuses):
         assert response.status_code == 200, (status, response.text)
 
 
+def _override_release_gate(client, staff, shipment_id):
+    res = client.post(
+        "/api/shipments/{0}/release-gate/override".format(shipment_id),
+        headers=staff["headers"],
+        json={"reason": "E2E release cleared"},
+    )
+    assert res.status_code == 200, res.text
+
+
 # ---------------------------------------------------------------------------
 # Stage 1 -- rate engine
 # ---------------------------------------------------------------------------
@@ -185,6 +194,7 @@ def test_run_sheet_buckets_by_leg_and_flips_contact(client, make_user, lane):
 
     pickup_job = _book(client, customer)
     delivery_job = _book(client, customer)
+    _override_release_gate(client, ops, delivery_job["id"])
     _advance(client, ops, delivery_job["id"],
              "picked_up", "received_hub", "in_transit", "out_for_delivery")
 
@@ -468,6 +478,7 @@ def test_full_lifecycle_booking_to_delivered(client, make_user, lane):
                         headers=ops["headers"], json={}).status_code == 200
 
     # The rider collects, hands over at the hub, and it moves to the carrier.
+    _override_release_gate(client, ops, sid)
     _advance(client, rider, sid, "picked_up")
     _advance(client, ops, sid, "received_hub", "weight_verified", "vendor_allocated",
              "dispatched", "in_transit", "customs_cleared", "out_for_delivery")
@@ -541,6 +552,7 @@ def test_strict_flow_control_invalid_transitions(client, make_user, lane):
     _advance(client, ops, sid, "received_hub")
     _advance(client, ops, sid, "weight_verified")
     _advance(client, ops, sid, "awb_generated")
+    _override_release_gate(client, ops, sid)
     _advance(client, ops, sid, "vendor_allocated")
     _advance(client, ops, sid, "dispatched")
     _advance(client, ops, sid, "in_transit")

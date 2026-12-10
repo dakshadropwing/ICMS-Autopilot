@@ -1,0 +1,32 @@
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - generic [ref=e3]:
+      - generic [ref=e4]:
+        - generic [ref=e5]: UniEx
+        - generic [ref=e10]: Operations Admin Portal
+        - heading "Manage shipments, carriers, and staff." [level=1] [ref=e11]: Manage shipments,carriers, and staff.
+        - paragraph [ref=e12]: Full access to shipment operations, carrier allocation, pricing tables, customer KYC, and financial reports.
+      - generic [ref=e13]:
+        - generic [ref=e14]: Shipment lifecycle management
+        - generic [ref=e17]: Multi-carrier allocation
+        - generic [ref=e20]: CRM & sales pipeline
+        - generic [ref=e23]: Financial reconciliation
+    - generic [ref=e28]:
+      - heading "Sign in to your account" [level=2] [ref=e29]
+      - paragraph [ref=e30]: Enter your admin credentials or mobile number to continue.
+      - generic [ref=e31]:
+        - button "Email" [ref=e32] [cursor=pointer]
+        - button "Mobile OTP" [ref=e33] [cursor=pointer]
+      - generic [ref=e34]:
+        - generic [ref=e35]:
+          - generic [ref=e36]: Email address
+          - textbox "admin@company.com" [active] [ref=e37]: admin@uniex.in
+        - generic [ref=e38]:
+          - generic [ref=e39]: Password
+          - generic [ref=e40]:
+            - textbox "Enter password" [ref=e41]: Admin@1234
+            - button [ref=e42] [cursor=pointer]
+        - button "Forgot password?" [ref=e47] [cursor=pointer]
+        - button "Sign in" [ref=e48] [cursor=pointer]
+  - button "Open Next.js Dev Tools" [ref=e54] [cursor=pointer]
+  - alert [ref=e58]

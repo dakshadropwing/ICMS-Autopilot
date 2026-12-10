@@ -1,0 +1,251 @@
+- generic [active] [ref=f6e10]:
+  - button "Open Next.js Dev Tools" [ref=f6e6] [cursor=pointer]
+  - alert [ref=f6e11]
+  - generic [ref=f6e12]:
+    - complementary [ref=f6e13]:
+      - button "Collapse sidebar" [ref=f6e14] [cursor=pointer]
+      - generic [ref=f6e19]:
+        - link "ICMS-AUTOPILOT Tenant Admin" [ref=f6e20] [cursor=pointer]:
+          - /url: /
+          - generic [ref=f6e24]:
+            - generic [ref=f6e25]: ICMS-AUTOPILOT
+            - generic [ref=f6e26]: Tenant Admin
+        - button "Switch to light mode" [ref=f6e28]
+      - navigation [ref=f6e36]:
+        - generic [ref=f6e37]:
+          - button "Operations & Logistics" [expanded] [ref=f6e38] [cursor=pointer]
+          - generic [ref=f6e46]:
+            - link "Overview" [ref=f6e47] [cursor=pointer]:
+              - /url: /
+            - link "Shipments" [ref=f6e55] [cursor=pointer]:
+              - /url: /shipments/
+            - link "New Booking" [ref=f6e62] [cursor=pointer]:
+              - /url: /booking/
+            - link "Manifest & Bags" [ref=f6e67] [cursor=pointer]:
+              - /url: /manifest/
+            - link "Fleet & Executives" [ref=f6e73] [cursor=pointer]:
+              - /url: /pickup-executives/
+            - link "Day-End Report" [ref=f6e81] [cursor=pointer]:
+              - /url: /reports/day-end/
+            - link "Claims & Disputes" [ref=f6e87] [cursor=pointer]:
+              - /url: /claims/
+        - generic [ref=f6e92]:
+          - button "Hub Operations" [expanded] [ref=f6e93] [cursor=pointer]
+          - generic [ref=f6e102]:
+            - link "Hub Workspaces" [ref=f6e103] [cursor=pointer]:
+              - /url: /hubs/
+            - link "Hub Reports" [ref=f6e110] [cursor=pointer]:
+              - /url: /hub-reports/
+        - generic [ref=f6e115]:
+          - button "Sales & CRM" [expanded] [ref=f6e116] [cursor=pointer]
+          - generic [ref=f6e125]:
+            - link "Leads & Pipeline" [ref=f6e126] [cursor=pointer]:
+              - /url: /crm/
+            - link "Leads List" [ref=f6e134] [cursor=pointer]:
+              - /url: /crm/leads/
+            - link "Quotations" [ref=f6e141] [cursor=pointer]:
+              - /url: /crm/quotes/
+            - link "Customers" [ref=f6e147] [cursor=pointer]:
+              - /url: /customers/
+            - link "Analytics" [ref=f6e155] [cursor=pointer]:
+              - /url: /analytics/
+        - generic [ref=f6e160]:
+          - button "Finance & Pricing" [expanded] [ref=f6e161] [cursor=pointer]
+          - generic [ref=f6e170]:
+            - link "Overview" [ref=f6e171] [cursor=pointer]:
+              - /url: /finance/
+            - link "Proforma Invoices" [ref=f6e179] [cursor=pointer]:
+              - /url: /invoices/
+            - link "Payments" [ref=f6e185] [cursor=pointer]:
+              - /url: /payments/
+            - link "Vendor Bills" [ref=f6e190] [cursor=pointer]:
+              - /url: /vendor-bills/
+            - link "Pricing Console" [ref=f6e195] [cursor=pointer]:
+              - /url: /pricing/
+            - link "Incentives" [ref=f6e202] [cursor=pointer]:
+              - /url: /incentives/
+            - link "Wallet Lookup" [ref=f6e208] [cursor=pointer]:
+              - /url: /wallet/
+        - generic [ref=f6e214]:
+          - button "AI & Automation" [expanded] [ref=f6e215] [cursor=pointer]
+          - generic [ref=f6e224]:
+            - link "AI Command Center" [ref=f6e225] [cursor=pointer]:
+              - /url: /ai-assistant/
+            - link "AI Conversation Queue" [ref=f6e231] [cursor=pointer]:
+              - /url: /ai-assistant-console/
+        - generic [ref=f6e236]:
+          - button "Administration & Tools" [expanded] [ref=f6e237] [cursor=pointer]
+          - generic [ref=f6e245]:
+            - link "Staff Management" [ref=f6e246] [cursor=pointer]:
+              - /url: /staff/
+            - link "KYC Verification" [ref=f6e253] [cursor=pointer]:
+              - /url: /kyc/
+            - link "Promo Coupons" [ref=f6e259] [cursor=pointer]:
+              - /url: /coupons/
+            - link "Support Helpdesk" [ref=f6e265] [cursor=pointer]:
+              - /url: /support/
+            - link "Settings" [ref=f6e275] [cursor=pointer]:
+              - /url: /settings/
+            - link "Plan & Billing" [ref=f6e281] [cursor=pointer]:
+              - /url: /subscription/
+            - link "Plugins & Add-ons" [ref=f6e286] [cursor=pointer]:
+              - /url: /plugins/
+      - generic [ref=f6e300] [cursor=pointer]:
+        - generic [ref=f6e301]: A
+        - generic [ref=f6e302]:
+          - generic [ref=f6e303]: Arun Prakash
+          - generic [ref=f6e304]: admin@uniex.in
+        - button "Sign out" [ref=f6e305]
+    - generic [ref=f6e309]:
+      - banner [ref=f6e310]:
+        - generic [ref=f6e311]:
+          - 'generic "Tenant: ICMS-AUTOPILOT" [ref=f6e312]':
+            - generic [ref=f6e317]: ICMS-AUTOPILOT
+            - generic [ref=f6e318]: T-1
+          - generic [ref=f6e320]:
+            - textbox "Search..." [ref=f6e321]
+            - button "⌘K" [ref=f6e322] [cursor=pointer]
+        - generic [ref=f6e323]:
+          - link "Open ICMS-AUTOPILOT Command Center" [ref=f6e324] [cursor=pointer]:
+            - /url: /ai-assistant/
+            - generic [ref=f6e328]: AI Copilot
+          - button "Notifications" [ref=f6e330] [cursor=pointer]
+          - button "User profile menu" [ref=f6e336] [cursor=pointer]:
+            - generic [ref=f6e337]: A
+            - generic [ref=f6e338]:
+              - generic [ref=f6e339]: Arun Prakash
+              - generic [ref=f6e340]: Tenant Admin
+      - generic [ref=f6e343]:
+        - generic [ref=f6e344]:
+          - generic [ref=f6e348]:
+            - generic [ref=f6e349]: KYC Compliance Verification Active
+            - generic [ref=f6e350]: All corporate parcel exports above INR 15,000 require verified Aadhaar/PAN or IEC.
+            - link "Review KYC Queue" [ref=f6e351] [cursor=pointer]:
+              - /url: /kyc/
+          - button "Dismiss notification" [ref=f6e356]
+        - generic [ref=f6e360]:
+          - generic [ref=f6e364]:
+            - generic [ref=f6e365]: Peak Season International Linehaul Cutoffs
+            - generic [ref=f6e366]: MAA, BOM, and DEL Gateway manifests dispatch at 20:30 IST daily through December.
+            - link "Open Manifests" [ref=f6e367] [cursor=pointer]:
+              - /url: /manifest/
+          - button "Dismiss notification" [ref=f6e372]
+      - status [ref=f6e377]:
+        - generic [ref=f6e381]: Verify your business to keep your account in good standing
+        - link "Start verification" [ref=f6e382] [cursor=pointer]:
+          - /url: /business-kyc/
+        - button "Dismiss verification reminder" [ref=f6e383]
+      - main [ref=f6e387]:
+        - generic [ref=f6e389]:
+          - generic [ref=f6e396]:
+            - heading "Subscription & SaaS Plan" [level=1] [ref=f6e398]
+            - paragraph [ref=f6e399]: Monitor your active software tier, quota consumption, and platform feature entitlements.
+          - generic [ref=f6e400]:
+            - generic [ref=f6e401]:
+              - generic [ref=f6e402]:
+                - generic [ref=f6e403]:
+                  - generic [ref=f6e404]: Active SaaS Plan
+                  - generic [ref=f6e405]: active
+                - generic [ref=f6e406]:
+                  - heading "Enterprise Autopilot" [level=2] [ref=f6e407]
+                  - paragraph [ref=f6e408]: B2B Logistics Cloud Platform
+                - generic [ref=f6e409]:
+                  - generic [ref=f6e410]: ₹34,999
+                  - generic [ref=f6e411]: / month
+                - generic [ref=f6e412]:
+                  - generic [ref=f6e413]:
+                    - generic [ref=f6e414]: "Billing Frequency:"
+                    - generic [ref=f6e415]: monthly
+                  - generic [ref=f6e416]:
+                    - generic [ref=f6e417]: "Renews On:"
+                    - generic [ref=f6e418]: Perpetual / Ongoing
+                  - generic [ref=f6e419]:
+                    - generic [ref=f6e420]: "Days Remaining:"
+                    - generic [ref=f6e421]: Unlimited
+              - button "Upgrade Tier" [ref=f6e423] [cursor=pointer]
+            - generic [ref=f6e427]:
+              - generic [ref=f6e428]:
+                - generic [ref=f6e429]:
+                  - heading "Monthly Resource Consumption" [level=3] [ref=f6e430]
+                  - paragraph [ref=f6e431]: Track usage against your provisioned plan limits for this calendar month.
+                - button "Refresh" [ref=f6e432] [cursor=pointer]
+              - generic [ref=f6e438]:
+                - generic [ref=f6e440]:
+                  - generic [ref=f6e447]:
+                    - generic [ref=f6e448]: Monthly Booked Shipments
+                    - text: Actual parcel bookings created this month
+                  - generic [ref=f6e449]:
+                    - text: "1"
+                    - generic [ref=f6e450]: / 25,000
+                    - generic [ref=f6e451]: 0% used
+                - generic [ref=f6e454]:
+                  - generic [ref=f6e461]:
+                    - generic [ref=f6e462]: Staff & Operator Accounts
+                    - text: Active dispatchers, managers, hub staff and admins
+                  - generic [ref=f6e463]:
+                    - text: "1"
+                    - generic [ref=f6e464]: / 250
+                    - generic [ref=f6e465]: 0% used
+                - generic [ref=f6e468]:
+                  - generic [ref=f6e476]:
+                    - generic [ref=f6e477]: Active Customer Accounts
+                    - text: Self-serve shippers and registered B2B clients
+                  - generic [ref=f6e478]:
+                    - text: "18"
+                    - generic [ref=f6e479]: / 50000
+                    - generic [ref=f6e480]: 0% used
+          - generic [ref=f6e482]:
+            - generic [ref=f6e483]:
+              - heading "Platform Feature Entitlements" [level=3] [ref=f6e484]
+              - paragraph [ref=f6e485]: Modules provisioned on your organization license. Upgrading unlocks enterprise integrations and automations.
+            - generic [ref=f6e486]:
+              - generic [ref=f6e487]:
+                - generic [ref=f6e488]:
+                  - generic [ref=f6e489]: Core Operations
+                  - generic [ref=f6e490]: Locked
+                - paragraph [ref=f6e494]: Parcel booking, hub intake, bag tagging & linehaul manifest
+              - generic [ref=f6e495]:
+                - generic [ref=f6e496]:
+                  - generic [ref=f6e497]: Milestone Tracking
+                  - generic [ref=f6e498]: Locked
+                - paragraph [ref=f6e502]: Real-time multi-carrier tracking timeline & public checkpoints
+              - generic [ref=f6e503]:
+                - generic [ref=f6e504]:
+                  - generic [ref=f6e505]: GST Invoicing
+                  - generic [ref=f6e506]: Locked
+                - paragraph [ref=f6e510]: Automated tax invoicing, PDF aero-bills & cash reconciliation
+              - generic [ref=f6e511]:
+                - generic [ref=f6e512]:
+                  - generic [ref=f6e513]: Analytics & Day-End
+                  - generic [ref=f6e514]: Locked
+                - paragraph [ref=f6e518]: Exportable operational analytics and hub performance metrics
+              - generic [ref=f6e519]:
+                - generic [ref=f6e520]:
+                  - generic [ref=f6e521]: Sales CRM & Quotations
+                  - generic [ref=f6e522]: Locked
+                - paragraph [ref=f6e526]: Lead pipeline, followups, rate quoting & customer price rules
+              - generic [ref=f6e527]:
+                - generic [ref=f6e528]:
+                  - generic [ref=f6e529]: WhatsApp Notifications
+                  - generic [ref=f6e530]: Locked
+                - paragraph [ref=f6e534]: Automated WhatsApp alerts to receivers on booking & dispatch
+              - generic [ref=f6e535]:
+                - generic [ref=f6e536]:
+                  - generic [ref=f6e537]: White-Label Branding
+                  - generic [ref=f6e538]: Locked
+                - paragraph [ref=f6e542]: Custom domain hostname, logo, colors & portal styling
+              - generic [ref=f6e543]:
+                - generic [ref=f6e544]:
+                  - generic [ref=f6e545]: Direct Thermal 4×6 AWB
+                  - generic [ref=f6e546]: Locked
+                - paragraph [ref=f6e550]: High-speed vector ZPL/EPL printing for industrial thermal printers
+              - generic [ref=f6e551]:
+                - generic [ref=f6e552]:
+                  - generic [ref=f6e553]: Advanced Hub Sortation
+                  - generic [ref=f6e554]: Locked
+                - paragraph [ref=f6e558]: Barcode-driven MAWB bagging, cage tracking & linehaul manifests
+              - generic [ref=f6e559]:
+                - generic [ref=f6e560]:
+                  - generic [ref=f6e561]: Developer Webhooks & API
+                  - generic [ref=f6e562]: Locked
+                - paragraph [ref=f6e566]: Real-time outbound event hooks and API key authentication

@@ -12,6 +12,7 @@ import { getApiBaseUrl, announcementsApi, SystemAnnouncement } from '@/lib/api';
 import { businessKycApi, clearSession, type BusinessKycStatus } from '@uniex/api-client';
 import { canSeeNavItem, canAccessRoute, landingPathFor } from '@/lib/navAccess';
 import MobileTables from '@/components/MobileTables';
+import StaffToolsWidget from '@/components/StaffToolsWidget';
 import CommandPalette from './components/CommandPalette';
 import PageTransition from './components/PageTransition';
 import { CATEGORY_STYLES, DEFAULT_CATEGORY_STYLE } from './components/navCategoryStyles';
@@ -23,7 +24,7 @@ import {
   Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck, Building2,
   Search, Menu, X, LogOut, ChevronRight, Sun, Moon, Award, Wallet, Banknote,
   BadgeCheck, PanelLeftClose, PanelLeftOpen, ChevronDown, AlertCircle, AlertTriangle, Info, ExternalLink, Megaphone,
-  Boxes,
+  Boxes, Sparkles,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -62,7 +63,7 @@ const railText = (collapsed: boolean) =>
   }`;
 
 /** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
-const DARK_READY_ROUTES = ['/', '/settings', '/subscription', '/plugins', '/claims', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/wallet', '/blog', '/coupons', '/pickup-executives', '/my-wallet', '/my-incentives'];
+const DARK_READY_ROUTES = ['/', '/settings', '/subscription', '/plugins', '/claims', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/wallet', '/blog', '/coupons', '/pickup-executives', '/my-wallet', '/my-incentives', '/ai-assistant', '/ai-assistant-console'];
 
 // Per-item RBAC gating for the sidebar:
 // - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)
@@ -111,11 +112,19 @@ const NAV_CATEGORIES = [
       { href: '/finance',             label: 'Overview',          icon: LayoutDashboard, roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
       { href: '/invoices',            label: 'Proforma Invoices', icon: Receipt,         feature: 'fin_proforma_invoices', roles: ['finance', 'admin', 'superadmin', 'operations', 'hub_manager'] },
       { href: '/payments',            label: 'Payments',          icon: CreditCard,      feature: 'fin_payments', roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
-      { href: '/cash-reconciliation', label: 'Cash Desk',         icon: Banknote,        feature: 'fin_cash_reconciliation', roles: ['operations', 'finance', 'hub_manager'] },
+      { href: '/cash-reconciliation', label: 'Cash Desk',         icon: Banknote,        feature: 'fin_cash_reconciliation', requiredPlugins: ['branch_cod_reconciliation'], roles: ['operations', 'finance', 'hub_manager'] },
       { href: '/vendor-bills',        label: 'Vendor Bills',      icon: Landmark,        feature: 'fin_vendor_bills', roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
       { href: '/pricing',             label: 'Pricing Console',   icon: Percent,         feature: 'pricing', roles: ['finance', 'hub_manager', 'admin', 'superadmin', 'operations'] },
       { href: '/incentives',          label: 'Incentives',        icon: Award,           feature: 'fin_incentives', roles: ['finance', 'hub_manager', 'admin', 'superadmin'] },
       { href: '/wallet',              label: 'Wallet Lookup',     icon: Wallet,          feature: 'fin_wallet_lookup', roles: ['finance', 'operations', 'hub_manager', 'admin', 'superadmin'] },
+    ],
+  },
+  {
+    name: 'AI & Automation',
+    feature: 'ai_agent' as const,
+    items: [
+      { href: '/ai-assistant',         label: 'AI Command Center',     icon: Sparkles,      feature: 'ai_command_center', roles: ['operations', 'finance', 'crm', 'marketing', 'hub_manager', 'admin', 'superadmin'] },
+      { href: '/ai-assistant-console', label: 'AI Conversation Queue', icon: MessageCircle, feature: 'ai_customer_concierge', roles: ['operations', 'finance', 'crm', 'marketing', 'hub_manager', 'admin', 'superadmin'] },
     ],
   },
   {
@@ -140,6 +149,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const [navOpen, setNavOpen] = useState(false);
   const [impersonatingTenant, setImpersonatingTenant] = useState<string | null>(null);
+  const [aiFullscreen, setAiFullscreen] = useState(true);
+  useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem('icms_ai_fullscreen');
+      if (saved === 'false') setAiFullscreen(false);
+    } catch { /* ignore */ }
+    const onToggle = (e: Event) => {
+      const detail = (e as CustomEvent<{ fullscreen?: boolean }>).detail;
+      if (typeof detail?.fullscreen === 'boolean') {
+        setAiFullscreen(detail.fullscreen);
+      }
+    };
+    const onOpenPortalNav = () => setNavOpen(true);
+    window.addEventListener('icms:ai-fullscreen', onToggle);
+    window.addEventListener('icms:open-portal-nav', onOpenPortalNav);
+    return () => {
+      window.removeEventListener('icms:ai-fullscreen', onToggle);
+      window.removeEventListener('icms:open-portal-nav', onOpenPortalNav);
+    };
+  }, []);
 
   // Sidebar-only light/dark theme, independent of the rest of the app.
   // Defaults to light on first paint (matches SSR output, avoids a
@@ -534,9 +563,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     hub_manager: 'Hub Manager',
   }[user?.role ?? ''] ?? 'Staff';
 
-  const tenantDisplayName = config?.branding?.white_label_portal_name || config?.company_name || 'Admin Panel';
+  const tenantDisplayName = config?.branding?.white_label_portal_name || config?.company_name || 'ICMS-AUTOPILOT';
   // Sub-feature gate: a key the backend does not know about (older API) counts as on.
-  const itemFeatureOn = (key?: string) => !key || flagsLoading || !flagsLoaded || !(key in flags) || flags[key] === true;
+  const itemFeatureOn = (key?: string, requiredPlugins?: string[]) => {
+    const mainOk = !key || flagsLoading || !flagsLoaded || !(key in flags) || flags[key] === true;
+    const reqOk = !requiredPlugins || requiredPlugins.every(rk => flagsLoading || !flagsLoaded || !(rk in flags) || flags[rk] === true);
+    return mainOk && reqOk;
+  };
   const seenNavHrefs = new Set<string>();
   const navCategories = NAV_CATEGORIES
     .filter(cat => !('feature' in cat) || hasFeature((cat as any).feature))
@@ -544,7 +577,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       ...cat,
       items: cat.items.filter(item => {
         if (!canSeeNavItem(item, user?.role)) return false;
-        if (!itemFeatureOn((item as { feature?: string }).feature)) return false;
+        const it = item as { feature?: string; requiredPlugins?: string[] };
+        if (!itemFeatureOn(it.feature, it.requiredPlugins)) return false;
         if (seenNavHrefs.has(item.href)) return false;
         seenNavHrefs.add(item.href);
         return true;
@@ -567,13 +601,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       .sort((a, b) => b.href.length - a.href.length);
     const hit = hits[0];
     if (!hit) return null;
-    const key = (hit as { feature?: string }).feature;
+    const it = hit as { feature?: string; requiredPlugins?: string[] };
+    const key = it.feature;
     if (key && key in flags && flags[key] !== true) return { name: hit.label };
+    if (it.requiredPlugins && it.requiredPlugins.some(rk => rk in flags && flags[rk] !== true)) return { name: hit.label };
+    if (hit.catFeature === 'ai_agent' && flags['ai_agent'] !== true) return { name: hit.label };
     if (hit.catFeature && hit.catFeature in flags && flags[hit.catFeature] !== true) return { name: hit.label };
     return null;
   })();
 
   const allNavHrefs = navCategories.flatMap(cat => cat.items.map(item => item.href));
+  const isAiWorkspace =
+    (pathname === '/ai-assistant' || (pathname ?? '').startsWith('/ai-assistant/')) && !blockedItem;
   const activeHref = allNavHrefs
     .filter(href => pathname === href || (href !== '/' && pathname.startsWith(href + '/')))
     .sort((a, b) => b.length - a.length)[0];
@@ -593,15 +632,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* Impersonation banner — a top bar of the content column (it used to be a child of the
           row-flex shell, which laid it out as a tall block beside the sidebar). */}
       {/* Mobile sidebar overlay backdrop */}
-      <div
-        onClick={() => setNavOpen(false)}
-        className={`fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs lg:hidden transition-opacity duration-300 ${
-          navOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
-        }`}
-        aria-hidden
-      />
+      {!(isAiWorkspace && aiFullscreen) && (
+        <div
+          onClick={() => setNavOpen(false)}
+          className={`fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs lg:hidden transition-opacity duration-300 ${
+            navOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+          }`}
+          aria-hidden
+        />
+      )}
 
       {/* Sidebar */}
+      {!(isAiWorkspace && aiFullscreen) && (
       <aside
         data-theme={sidebarTheme}
         className={`fixed inset-y-0 left-0 z-50 w-64 bg-[var(--bg-sidebar)] text-[var(--text-sidebar)] border-r border-[var(--border-sidebar)] flex flex-col transition-[transform,width] duration-[350ms] ease-[cubic-bezier(0.32,0.72,0,1)] lg:static lg:translate-x-0 h-dvh flex-shrink-0 shadow-[var(--shadow-elevated)] lg:shadow-none ${
@@ -804,19 +846,25 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
           {collapsed && (
             <button
-              onClick={logout}
-              aria-label="Sign out"
-              title="Sign out"
-              className="hidden lg:flex mt-2 w-full items-center justify-center p-2 text-[var(--text-muted)] hover:text-red-500 hover:bg-red-500/10 rounded-full transition-colors animate-[scale-in_300ms_ease-out_both]"
+              onClick={toggleCollapsed}
+              aria-label="Expand navigation"
+              title="Expand navigation"
+              className="hidden lg:flex mt-2 w-full items-center justify-center p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-black/5 rounded-full transition-colors"
             >
-              <LogOut size={16} strokeWidth={2.5} />
+              <PanelLeftOpen size={16} strokeWidth={2.3} />
             </button>
           )}
         </div>
       </aside>
+      )}
 
       {/* Main content wrapper */}
-      <div data-app-theme={appTheme} className="flex-1 flex flex-col h-dvh min-w-0 overflow-y-auto overflow-x-hidden custom-scrollbar bg-[var(--bg-page)] text-[var(--text-primary)]">
+      <div
+        data-app-theme={appTheme}
+        className={`flex-1 flex flex-col h-dvh min-w-0 overflow-x-hidden bg-[var(--bg-page)] text-[var(--text-primary)] ${
+          isAiWorkspace ? 'overflow-hidden' : 'overflow-y-auto custom-scrollbar'
+        }`}
+      >
         {impersonatingTenant && (
           <div role="status" className="bg-[var(--accent-primary)] text-white px-4 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs font-semibold sticky top-0 z-50 shadow-sm shrink-0">
             <div className="flex items-center gap-2 min-w-0">
@@ -834,7 +882,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         )}
 
 
-        {/* Sticky topbar */}
+        {/* Sticky topbar (hidden on dedicated AI workspace so only one unified header renders) */}
+        {!isAiWorkspace && (
         <header className="h-16 sticky top-0 z-30 bg-[var(--bg-page)]/80 backdrop-blur-2xl border-b border-[var(--border-default)]/60 px-6 sm:px-10 flex items-center justify-between gap-4 shrink-0 transition-all">
           {/* Left section: Mobile menu button & Search */}
           <div className="flex items-center gap-4 flex-1 min-w-0">
@@ -918,8 +967,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
           </div>
 
-          {/* Right section: Notifications & User Role badge */}
+          {/* Right section: AI Launcher, Notifications & User Role badge */}
           <div className="flex items-center gap-2.5 sm:gap-3 flex-shrink-0">
+            <StaffToolsWidget variant="header" />
             {/* Notification Bell */}
             <div ref={notifRef} className="relative">
               <button
@@ -1084,6 +1134,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
           </div>
         </header>
+        )}
 
         {/* Top Announcements Banner */}
         {visibleAnnouncements.length > 0 && (
@@ -1140,7 +1191,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         )}
 
         {/* Business verification reminder (admins) */}
-        {user?.role === 'admin' && bkycStatus && bkycStatus !== 'verified' && !bkycDismissed && !(pathname ?? '').startsWith('/business-kyc') && (
+        {!isAiWorkspace && user?.role === 'admin' && bkycStatus && bkycStatus !== 'verified' && !bkycDismissed && !(pathname ?? '').startsWith('/business-kyc') && (
           <div className="w-full px-4 sm:px-6 pt-4 max-w-[1600px] mx-auto">
             <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-800 dark:text-amber-200">
               <BadgeCheck size={16} className="shrink-0" aria-hidden />
@@ -1156,7 +1207,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         )}
 
         {/* Middle Main Content */}
-        <main className="flex-1 max-w-[1600px] w-full mx-auto p-6 sm:p-10 lg:p-14 animate-in min-w-0 flex flex-col">
+        <main
+          className={
+            isAiWorkspace
+              ? 'flex-1 w-full min-h-0 min-w-0 flex flex-col p-0 overflow-hidden'
+              : 'flex-1 max-w-[1600px] w-full mx-auto p-6 sm:p-10 lg:p-14 animate-in min-w-0 flex flex-col'
+          }
+        >
           <PageTransition>
             <AppThemeContext.Provider value={appTheme}>
               {blockedItem ? (

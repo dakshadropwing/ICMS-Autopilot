@@ -105,7 +105,7 @@ def compute_live_quote_and_recommendation(
     )
 
     try:
-        pricing_res = calculate_pricing_for_customer(req, db)
+        pricing_res = calculate_pricing_for_customer(req, db, tenant_id=tenant_id)
     except Exception as exc:
         logger.exception("Customer pricing engine failure: %s", exc)
         return {}, None, f"Unable to compute live shipping rates right now: {exc}"

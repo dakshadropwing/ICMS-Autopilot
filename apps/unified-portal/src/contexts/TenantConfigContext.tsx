@@ -70,7 +70,7 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
 
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
         const query = domain ? `?domain=${encodeURIComponent(domain)}` : '';
-        const res = await fetch(`${apiUrl}/api/tenant/public/config${query}`, { headers });
+        const res = await fetch(`${apiUrl}/api/public/tenant/config${query}`, { headers });
 
         if (res.ok) {
           const data = await res.json();
@@ -107,11 +107,15 @@ export const TenantConfigProvider = ({ children }: { children: React.ReactNode }
             console.log(`[TenantConfig] Applied branding: primary=${primary}, text=${luminance > 0.55 ? '#0F2B13' : '#ffffff'}`);
           }
           if (data.branding?.theme_css) {
-            const style = document.createElement('style');
             const safeCss = sanitiseThemeCss(data.branding.theme_css);
             if (safeCss) {
+              let style = document.getElementById('tenant-dynamic-theme-css') as HTMLStyleElement | null;
+              if (!style) {
+                style = document.createElement('style');
+                style.id = 'tenant-dynamic-theme-css';
+                document.head.appendChild(style);
+              }
               style.textContent = safeCss;
-              document.head.appendChild(style);
             }
           }
           if (data.branding?.favicon_url) {

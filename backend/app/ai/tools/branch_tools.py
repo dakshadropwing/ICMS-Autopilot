@@ -59,25 +59,88 @@ BRANCHES = [
 
 @tool_registry.register(
     name="find_nearest_branch",
-    description="Locate the nearest UniEx branch office, operating hours, hub address, and contact numbers.",
+    description="Locate active branch office(s), operating hours, hub address, and phone numbers scoped to the tenant.",
     parameters={
         "type": "object",
         "properties": {
             "city_or_pincode": {
                 "type": "string",
                 "description": "City name or 6-digit Indian pincode (e.g. 'Mumbai', 'Bengaluru', 'Delhi', '400069').",
-            }
+            },
+            "tenant_id": {
+                "type": "integer",
+                "description": "Tenant ID whose active hubs/branches should be searched.",
+            },
         },
         "required": ["city_or_pincode"],
     },
     category="website_assistant",
 )
-def find_nearest_branch(city_or_pincode: str) -> Dict[str, Any]:
-    query = city_or_pincode.strip().lower()
-    matched = [b for b in BRANCHES if b["city"].lower() in query or query in b["city"].lower()]
+def find_nearest_branch(city_or_pincode: str, tenant_id: int | None = None) -> Dict[str, Any]:
+    query = (city_or_pincode or "").strip().lower()
 
+    if tenant_id is not None:
+        from app.database import SessionLocal
+        from app.models.hub import Hub
+
+        db = SessionLocal()
+        try:
+            hubs = (
+                db.query(Hub)
+                .filter(Hub.tenant_id == int(tenant_id), Hub.is_active.is_(True))
+                .all()
+            )
+            matched_hubs = []
+            for h in hubs:
+                city_l = (h.city or "").lower()
+                name_l = (h.name or "").lower()
+                addr_l = (h.address or "").lower()
+                pin_s = (h.pincode or "").strip()
+                serv_s = (h.serviceable_pincodes or "")
+                if (
+                    not query
+                    or (city_l and (query in city_l or city_l in query))
+                    or (name_l and query in name_l)
+                    or (addr_l and query in addr_l)
+                    or (pin_s and query == pin_s)
+                    or (serv_s and query in serv_s)
+                ):
+                    matched_hubs.append({
+                        "hub_id": h.id,
+                        "tenant_id": h.tenant_id,
+                        "city": h.city or "",
+                        "hub_name": h.name,
+                        "address": h.address or "",
+                        "pincode": h.pincode or "",
+                        "phone": h.phone or "",
+                        "hours": h.operating_hours or "",
+                    })
+            if not matched_hubs and hubs:
+                matched_hubs = [
+                    {
+                        "hub_id": h.id,
+                        "tenant_id": h.tenant_id,
+                        "city": h.city or "",
+                        "hub_name": h.name,
+                        "address": h.address or "",
+                        "pincode": h.pincode or "",
+                        "phone": h.phone or "",
+                        "hours": h.operating_hours or "",
+                    }
+                    for h in hubs[:3]
+                ]
+            return {
+                "tenant_id": int(tenant_id),
+                "search_query": city_or_pincode,
+                "branches_found": matched_hubs,
+                "free_doorstep_pickup_available": bool(matched_hubs),
+            }
+        finally:
+            db.close()
+
+    matched = [b for b in BRANCHES if b["city"].lower() in query or query in b["city"].lower()]
     if not matched:
-        matched = BRANCHES[:2]  # Default to major hubs
+        matched = BRANCHES[:2]
 
     return {
         "search_query": city_or_pincode,

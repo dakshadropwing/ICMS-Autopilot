@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from app.ai.config import ai_settings
 from app.ai.llm_client import llm_client
 from app.ai.governance.approvals import ApprovalManager
+from app.core import redis_state
 from app.schemas.ai import GovernanceApprovalRequest, ApprovalStatus
 
 logger = logging.getLogger("icms.ai.governance.escalation")
@@ -28,6 +29,7 @@ ANGRY_KEYWORDS = [
 
 class EscalationTicket(BaseModel):
     ticket_id: str = Field(default_factory=lambda: f"ESC-{int(datetime.datetime.now().timestamp()) % 100000:05d}")
+    tenant_id: Optional[int] = None
     category: str = "GENERAL_COMPLAINT"
     severity: str = "MEDIUM"  # LOW, MEDIUM, HIGH, URGENT
     customer_sentiment: str = "NEUTRAL"
@@ -44,6 +46,8 @@ class EscalationTicket(BaseModel):
 
 
 class EscalationManager:
+    _REDIS_HASH = "ai:governance:escalations"
+
     def __init__(self):
         self._tickets: Dict[str, EscalationTicket] = {}
 
@@ -107,6 +111,7 @@ class EscalationManager:
         tracking_id: Optional[str] = None,
         category: Optional[str] = None,
         custom_reason: Optional[str] = None,
+        tenant_id: Optional[int] = None,
     ) -> EscalationTicket:
         """Generate and queue a structured escalation ticket for human support."""
         analysis = self.analyze_sentiment_and_triggers(messages)
@@ -124,6 +129,7 @@ class EscalationManager:
             severity = "URGENT"
 
         ticket = EscalationTicket(
+            tenant_id=tenant_id,
             category=category or ("DELIVERY_DELAY" if "delay" in str(analysis.get("reason")).lower() else "HUMAN_HANDOFF"),
             severity=severity,
             customer_sentiment=analysis["customer_sentiment"],
@@ -141,20 +147,46 @@ class EscalationManager:
         )
 
         self._tickets[ticket.ticket_id] = ticket
+        redis_state.hset_json(self._REDIS_HASH, ticket.ticket_id, ticket.model_dump(mode="json"))
         logger.info(f"Created escalation ticket {ticket.ticket_id} with severity {ticket.severity}")
         return ticket
 
-    def get_ticket(self, ticket_id: str) -> Optional[EscalationTicket]:
-        return self._tickets.get(ticket_id)
+    @staticmethod
+    def _matches_tenant(ticket: EscalationTicket, tenant_id: Optional[int]) -> bool:
+        if tenant_id is None:
+            return True
+        if ticket.tenant_id is None:
+            return True
+        return int(ticket.tenant_id) == int(tenant_id)
 
-    def list_tickets(self, status_filter: Optional[str] = None) -> List[EscalationTicket]:
+    def get_ticket(self, ticket_id: str, tenant_id: Optional[int] = None) -> Optional[EscalationTicket]:
+        raw = redis_state.hget_json(self._REDIS_HASH, ticket_id)
+        if isinstance(raw, dict):
+            t = EscalationTicket(**raw)
+            self._tickets[ticket_id] = t
+            return t if self._matches_tenant(t, tenant_id) else None
+        t = self._tickets.get(ticket_id)
+        if t is None:
+            return None
+        return t if self._matches_tenant(t, tenant_id) else None
+
+    def list_tickets(self, status_filter: Optional[str] = None, tenant_id: Optional[int] = None) -> List[EscalationTicket]:
+        raw_all = redis_state.hgetall_json(self._REDIS_HASH)
+        items = (
+            [EscalationTicket(**v) for v in raw_all.values() if isinstance(v, dict)]
+            if raw_all else list(self._tickets.values())
+        )
+        items = [t for t in items if self._matches_tenant(t, tenant_id)]
         if status_filter:
-            return [t for t in self._tickets.values() if t.status == status_filter]
-        return list(self._tickets.values())
+            return [t for t in items if t.status == status_filter]
+        return items
 
-    def update_ticket_status(self, ticket_id: str, status: str) -> bool:
-        if ticket_id in self._tickets:
-            self._tickets[ticket_id].status = status
+    def update_ticket_status(self, ticket_id: str, status: str, tenant_id: Optional[int] = None) -> bool:
+        ticket = self.get_ticket(ticket_id, tenant_id=tenant_id)
+        if ticket is not None:
+            ticket.status = status
+            self._tickets[ticket_id] = ticket
+            redis_state.hset_json(self._REDIS_HASH, ticket_id, ticket.model_dump(mode="json"))
             return True
         return False
 

@@ -32,6 +32,7 @@ from typing import Any, Dict, Optional
 
 from sqlalchemy.orm import Session
 
+from app.ai.llm_client import reset_ai_tenant_context, set_ai_tenant_context
 from app.ai.orchestrator.base import AgentExecutionContext, AgentExecutionResult
 from app.ai.orchestrator.router import classify_intent
 from app.models.ai_conversation import AIConversation
@@ -283,6 +284,7 @@ def _normalize_result(intent: str, result: Any) -> Dict[str, Any]:
         normalized["missing_fields"] = result.missing_fields
     elif intent == "booking":
         normalized["summary"] = result.summary
+        normalized["approval_token"] = getattr(result, "approval_token", None)
         normalized["booking_number"] = result.booking_number
         normalized["awb_number"] = result.awb_number
         normalized["courier_name"] = result.courier_name
@@ -315,77 +317,81 @@ async def route_and_dispatch(
     (app/services/ai_concierge_service.py) persists them back onto the
     concierge's own AIConversation.agent_state after this returns.
     """
-    if _is_sticky(last_intent, last_status) and not _should_break_sticky(message, last_intent, last_status):
-        intent = last_intent
-    elif (
-        last_intent == "booking"
-        and last_status == "unavailable"
-        and known_fields.get("destination_country")
-        and re.search(r"\b\d+(?:\.\d+)?\s*(?:kg|kilos?|kilograms?|lbs?|pounds?|g)\b", message or "", re.IGNORECASE)
-        and not re.search(r"\b(?:book|sender|receiver|pickup address)\b", message or "", re.IGNORECASE)
-    ):
-        intent = "pricing"
-    elif (
-        last_intent == "pricing"
-        and last_status == "quoted"
-        and re.search(r"(?:\d+\s*(?:x|\*|×|by)\s*\d+|\b\d+(?:\.\d+)?\s*(?:kg|cm|mm|in|lbs)\b)", message or "", re.IGNORECASE)
-        and not re.search(r"\b(?:quotation|formal quote|save that|email|phone|book)\b", message or "", re.IGNORECASE)
-    ):
-        intent = "pricing"
-    else:
-        if _is_sticky(last_intent, last_status) and _ABANDON_PATTERN.search(message or ""):
-            child_sessions.pop(last_intent, None)
-        intent = await classify_intent(message)
+    tenant_ctx_tok = set_ai_tenant_context(tenant_id)
+    try:
+        if _is_sticky(last_intent, last_status) and not _should_break_sticky(message, last_intent, last_status):
+            intent = last_intent
+        elif (
+            last_intent == "booking"
+            and last_status == "unavailable"
+            and known_fields.get("destination_country")
+            and re.search(r"\b\d+(?:\.\d+)?\s*(?:kg|kilos?|kilograms?|lbs?|pounds?|g)\b", message or "", re.IGNORECASE)
+            and not re.search(r"\b(?:book|sender|receiver|pickup address)\b", message or "", re.IGNORECASE)
+        ):
+            intent = "pricing"
+        elif (
+            last_intent == "pricing"
+            and last_status == "quoted"
+            and re.search(r"(?:\d+\s*(?:x|\*|×|by)\s*\d+|\b\d+(?:\.\d+)?\s*(?:kg|cm|mm|in|lbs)\b)", message or "", re.IGNORECASE)
+            and not re.search(r"\b(?:quotation|formal quote|save that|email|phone|book)\b", message or "", re.IGNORECASE)
+        ):
+            intent = "pricing"
+        else:
+            if _is_sticky(last_intent, last_status) and _ABANDON_PATTERN.search(message or ""):
+                child_sessions.pop(last_intent, None)
+            intent = await classify_intent(message)
 
-    if intent in ("payment", "booking") and (user is None or tenant_id is None):
-        if intent == "booking":
-            dest_hint = _extract_known_country_from_text(message)
-            if dest_hint:
-                known_fields["destination_country"] = dest_hint
-        return {
-            "intent": intent,
-            "status": "unavailable",
-            "reply": SIGNIN_REQUIRED_REPLY[intent],
-            "options": [],
-            "missing_fields": [],
-        }
+        if intent in ("payment", "booking") and (user is None or tenant_id is None):
+            if intent == "booking":
+                dest_hint = _extract_known_country_from_text(message)
+                if dest_hint:
+                    known_fields["destination_country"] = dest_hint
+            return {
+                "intent": intent,
+                "status": "unavailable",
+                "reply": SIGNIN_REQUIRED_REPLY[intent],
+                "options": [],
+                "missing_fields": [],
+            }
 
-    is_first_turn_with_agent = child_sessions.get(intent) is None
-    needs_pronoun_ref_handoff = (
-        not is_first_turn_with_agent
-        and intent in ("support", "payment")
-        and bool(known_fields.get("last_reference"))
-        and not re.search(r"\bBK-[A-Z0-9-]+\b|\b[A-Z]{2,5}\d{5,}\b", message or "", re.IGNORECASE)
-        and bool(re.search(r"\b(?:it|its|that|this|the shipment|my shipment|the parcel|the package|the booking|same)\b", message or "", re.IGNORECASE))
-    )
-    if is_first_turn_with_agent:
-        effective_message = _build_handoff_message(message, known_fields)
-    elif needs_pronoun_ref_handoff:
-        effective_message = (
-            f"(Already told us earlier in this chat — last shipment reference: {known_fields['last_reference']}.) "
-            + message
+        is_first_turn_with_agent = child_sessions.get(intent) is None
+        needs_pronoun_ref_handoff = (
+            not is_first_turn_with_agent
+            and intent in ("support", "payment")
+            and bool(known_fields.get("last_reference"))
+            and not re.search(r"\bBK-[A-Z0-9-]+\b|\b[A-Z]{2,5}\d{5,}\b", message or "", re.IGNORECASE)
+            and bool(re.search(r"\b(?:it|its|that|this|the shipment|my shipment|the parcel|the package|the booking|same)\b", message or "", re.IGNORECASE))
         )
-    else:
-        effective_message = message
+        if is_first_turn_with_agent:
+            effective_message = _build_handoff_message(message, known_fields)
+        elif needs_pronoun_ref_handoff:
+            effective_message = (
+                f"(Already told us earlier in this chat — last shipment reference: {known_fields['last_reference']}.) "
+                + message
+            )
+        else:
+            effective_message = message
 
-    handler = HANDLERS[intent]
-    result = await handler(
-        db,
-        message=effective_message,
-        session_id=child_sessions.get(intent),
-        tenant_id=tenant_id,
-        user=user,
-        ip_address=ip_address,
-    )
+        handler = HANDLERS[intent]
+        result = await handler(
+            db,
+            message=effective_message,
+            session_id=child_sessions.get(intent),
+            tenant_id=tenant_id,
+            user=user,
+            ip_address=ip_address,
+        )
 
-    child_sessions[intent] = result.session_id
-    _harvest_known_fields(db, intent, result.session_id, tenant_id, known_fields, result=result)
+        child_sessions[intent] = result.session_id
+        _harvest_known_fields(db, intent, result.session_id, tenant_id, known_fields, result=result)
 
-    normalized = _normalize_result(intent, result)
-    normalized["intent"] = intent
-    normalized.setdefault("options", [])
-    normalized.setdefault("missing_fields", [])
-    return normalized
+        normalized = _normalize_result(intent, result)
+        normalized["intent"] = intent
+        normalized.setdefault("options", [])
+        normalized.setdefault("missing_fields", [])
+        return normalized
+    finally:
+        reset_ai_tenant_context(tenant_ctx_tok)
 
 
 class CentralAIOrchestrator:
@@ -415,25 +421,29 @@ class CentralAIOrchestrator:
         user = db.query(User).filter(User.id == context.user_id).first() if context.user_id else None
         tenant_id = user.tenant_id if user else None
 
-        intent = await classify_intent(message)
+        tenant_ctx_tok = set_ai_tenant_context(tenant_id)
+        try:
+            intent = await classify_intent(message)
 
-        if intent in ("payment", "booking") and (user is None or tenant_id is None):
-            return AgentExecutionResult(
-                agent_name=intent,
-                response_text=SIGNIN_REQUIRED_REPLY[intent],
-                session_id=context.session_id,
-                latency_ms=(time.monotonic() - start) * 1000,
+            if intent in ("payment", "booking") and (user is None or tenant_id is None):
+                return AgentExecutionResult(
+                    agent_name=intent,
+                    response_text=SIGNIN_REQUIRED_REPLY[intent],
+                    session_id=context.session_id,
+                    latency_ms=(time.monotonic() - start) * 1000,
+                )
+
+            handler = HANDLERS[intent]
+            result = await handler(
+                db,
+                message=message,
+                session_id=None,
+                tenant_id=tenant_id,
+                user=user,
+                ip_address=None,
             )
-
-        handler = HANDLERS[intent]
-        result = await handler(
-            db,
-            message=message,
-            session_id=None,
-            tenant_id=tenant_id,
-            user=user,
-            ip_address=None,
-        )
+        finally:
+            reset_ai_tenant_context(tenant_ctx_tok)
         normalized = _normalize_result(intent, result)
 
         return AgentExecutionResult(

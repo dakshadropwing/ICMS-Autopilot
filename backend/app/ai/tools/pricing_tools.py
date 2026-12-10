@@ -44,7 +44,11 @@ from app.schemas.pricing import PricingRequest
                 "type": "string",
                 "description": "Shipment category: 'document', 'parcel', 'food', 'medicine', or 'electronics'.",
                 "default": "parcel",
-            }
+            },
+            "tenant_id": {
+                "type": "integer",
+                "description": "Optional server-resolved tenant id for tenant-specific rate cards.",
+            },
         },
         "required": ["destination_country", "weight_kg"],
     },
@@ -57,6 +61,7 @@ def calculate_shipping_rates(
     width_cm: Optional[float] = None,
     height_cm: Optional[float] = None,
     category: str = "parcel",
+    tenant_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Calculate comparative shipping rates for all available carriers."""
     try:
@@ -77,7 +82,7 @@ def calculate_shipping_rates(
         }
     db = SessionLocal()
     try:
-        res = calculate_pricing(req, db)
+        res = calculate_pricing(req, db, tenant_id=tenant_id)
     finally:
         db.close()
 
@@ -114,6 +119,7 @@ def calculate_shipping_quote(
     width_cm: Optional[float] = None,
     height_cm: Optional[float] = None,
     category: Optional[str] = "non-document",
+    tenant_id: Optional[int] = None,
 ) -> ToolCallResult:
     """
     Calculates rate options across DHL, FedEx, UPS, Aramex, and Atlantic.
@@ -136,7 +142,7 @@ def calculate_shipping_quote(
         )
         db = SessionLocal()
         try:
-            res = calculate_pricing(req, db)
+            res = calculate_pricing(req, db, tenant_id=tenant_id)
         finally:
             db.close()
         options = []
@@ -260,14 +266,14 @@ def get_pricing_quote(
             return {"success": False, "error": f"validation_failed: {e}"}
 
         if is_staff:
-            res = calculate_pricing(req, db)
-            staff_breakdown = build_admin_breakdown(res, db)
+            res = calculate_pricing(req, db, tenant_id=tenant_id)
+            staff_breakdown = build_admin_breakdown(res, db, tenant_id=tenant_id)
             requires_ceo_approval = any(bool(getattr(o, "requires_ceo_approval", False)) for o in res.options)
         else:
             # The only legitimate source of a public/customer-facing price —
             # see app/services/pricing_service.py::calculate_pricing_for_customer,
             # which already zeroes every internal cost/margin field in-place.
-            res = calculate_pricing_for_customer(req, db)
+            res = calculate_pricing_for_customer(req, db, tenant_id=tenant_id)
             staff_breakdown = []
             requires_ceo_approval = False
 

@@ -1,0 +1,257 @@
+- generic [active] [ref=f9e1]:
+  - button "Open Next.js Dev Tools" [ref=f9e7] [cursor=pointer]
+  - alert [ref=f9e11]
+  - generic [ref=f9e12]:
+    - complementary [ref=f9e13]:
+      - button "Collapse sidebar" [ref=f9e14] [cursor=pointer]
+      - generic [ref=f9e19]:
+        - link "ICMS-AUTOPILOT Tenant Admin" [ref=f9e20] [cursor=pointer]:
+          - /url: /
+          - generic [ref=f9e24]:
+            - generic [ref=f9e25]: ICMS-AUTOPILOT
+            - generic [ref=f9e26]: Tenant Admin
+        - button "Switch to light mode" [ref=f9e28]
+      - navigation [ref=f9e36]:
+        - generic [ref=f9e37]:
+          - button "Operations & Logistics" [expanded] [ref=f9e38] [cursor=pointer]
+          - generic [ref=f9e46]:
+            - link "Overview" [ref=f9e47] [cursor=pointer]:
+              - /url: /
+            - link "Shipments" [ref=f9e55] [cursor=pointer]:
+              - /url: /shipments/
+            - link "New Booking" [ref=f9e62] [cursor=pointer]:
+              - /url: /booking/
+            - link "Manifest & Bags" [ref=f9e67] [cursor=pointer]:
+              - /url: /manifest/
+            - link "Fleet & Executives" [ref=f9e73] [cursor=pointer]:
+              - /url: /pickup-executives/
+            - link "Day-End Report" [ref=f9e81] [cursor=pointer]:
+              - /url: /reports/day-end/
+            - link "Claims & Disputes" [ref=f9e87] [cursor=pointer]:
+              - /url: /claims/
+        - generic [ref=f9e92]:
+          - button "Hub Operations" [expanded] [ref=f9e93] [cursor=pointer]
+          - generic [ref=f9e102]:
+            - link "Hub Workspaces" [ref=f9e103] [cursor=pointer]:
+              - /url: /hubs/
+            - link "Hub Reports" [ref=f9e110] [cursor=pointer]:
+              - /url: /hub-reports/
+        - generic [ref=f9e115]:
+          - button "Sales & CRM" [expanded] [ref=f9e116] [cursor=pointer]
+          - generic [ref=f9e125]:
+            - link "Leads & Pipeline" [ref=f9e126] [cursor=pointer]:
+              - /url: /crm/
+            - link "Leads List" [ref=f9e134] [cursor=pointer]:
+              - /url: /crm/leads/
+            - link "Quotations" [ref=f9e141] [cursor=pointer]:
+              - /url: /crm/quotes/
+            - link "Customers" [ref=f9e147] [cursor=pointer]:
+              - /url: /customers/
+            - link "Analytics" [ref=f9e155] [cursor=pointer]:
+              - /url: /analytics/
+        - generic [ref=f9e160]:
+          - button "Finance & Pricing" [expanded] [ref=f9e161] [cursor=pointer]
+          - generic [ref=f9e170]:
+            - link "Overview" [ref=f9e171] [cursor=pointer]:
+              - /url: /finance/
+            - link "Proforma Invoices" [ref=f9e179] [cursor=pointer]:
+              - /url: /invoices/
+            - link "Payments" [ref=f9e185] [cursor=pointer]:
+              - /url: /payments/
+            - link "Vendor Bills" [ref=f9e190] [cursor=pointer]:
+              - /url: /vendor-bills/
+            - link "Pricing Console" [ref=f9e195] [cursor=pointer]:
+              - /url: /pricing/
+            - link "Incentives" [ref=f9e202] [cursor=pointer]:
+              - /url: /incentives/
+            - link "Wallet Lookup" [ref=f9e208] [cursor=pointer]:
+              - /url: /wallet/
+        - generic [ref=f9e214]:
+          - button "AI & Automation" [expanded] [ref=f9e215] [cursor=pointer]
+          - generic [ref=f9e224]:
+            - link "AI Command Center" [ref=f9e225] [cursor=pointer]:
+              - /url: /ai-assistant/
+            - link "AI Conversation Queue" [ref=f9e231] [cursor=pointer]:
+              - /url: /ai-assistant-console/
+        - generic [ref=f9e236]:
+          - button "Administration & Tools" [expanded] [ref=f9e237] [cursor=pointer]
+          - generic [ref=f9e245]:
+            - link "Staff Management" [ref=f9e246] [cursor=pointer]:
+              - /url: /staff/
+            - link "KYC Verification" [ref=f9e253] [cursor=pointer]:
+              - /url: /kyc/
+            - link "Promo Coupons" [ref=f9e259] [cursor=pointer]:
+              - /url: /coupons/
+            - link "Support Helpdesk" [ref=f9e265] [cursor=pointer]:
+              - /url: /support/
+            - link "Settings" [ref=f9e275] [cursor=pointer]:
+              - /url: /settings/
+            - link "Plan & Billing" [ref=f9e281] [cursor=pointer]:
+              - /url: /subscription/
+            - link "Plugins & Add-ons" [ref=f9e286] [cursor=pointer]:
+              - /url: /plugins/
+      - generic [ref=f9e300] [cursor=pointer]:
+        - generic [ref=f9e301]: A
+        - generic [ref=f9e302]:
+          - generic [ref=f9e303]: Arun Prakash
+          - generic [ref=f9e304]: admin@uniex.in
+        - button "Sign out" [ref=f9e305]
+    - generic [ref=f9e309]:
+      - banner [ref=f9e310]:
+        - generic [ref=f9e311]:
+          - 'generic "Tenant: ICMS-AUTOPILOT" [ref=f9e312]':
+            - generic [ref=f9e317]: ICMS-AUTOPILOT
+            - generic [ref=f9e318]: T-1
+          - generic [ref=f9e320]:
+            - textbox "Search..." [ref=f9e321]
+            - button "⌘K" [ref=f9e322] [cursor=pointer]
+        - generic [ref=f9e323]:
+          - link "Open ICMS-AUTOPILOT Command Center" [ref=f9e324] [cursor=pointer]:
+            - /url: /ai-assistant/
+            - generic [ref=f9e328]: AI Copilot
+          - button "Notifications" [ref=f9e330] [cursor=pointer]
+          - button "User profile menu" [ref=f9e336] [cursor=pointer]:
+            - generic [ref=f9e337]: A
+            - generic [ref=f9e338]:
+              - generic [ref=f9e339]: Arun Prakash
+              - generic [ref=f9e340]: Tenant Admin
+      - generic [ref=f9e343]:
+        - generic [ref=f9e344]:
+          - generic [ref=f9e348]:
+            - generic [ref=f9e349]: KYC Compliance Verification Active
+            - generic [ref=f9e350]: All corporate parcel exports above INR 15,000 require verified Aadhaar/PAN or IEC.
+            - link "Review KYC Queue" [ref=f9e351] [cursor=pointer]:
+              - /url: /kyc/
+          - button "Dismiss notification" [ref=f9e356]
+        - generic [ref=f9e360]:
+          - generic [ref=f9e364]:
+            - generic [ref=f9e365]: Peak Season International Linehaul Cutoffs
+            - generic [ref=f9e366]: MAA, BOM, and DEL Gateway manifests dispatch at 20:30 IST daily through December.
+            - link "Open Manifests" [ref=f9e367] [cursor=pointer]:
+              - /url: /manifest/
+          - button "Dismiss notification" [ref=f9e372]
+      - status [ref=f9e377]:
+        - generic [ref=f9e381]: Verify your business to keep your account in good standing
+        - link "Start verification" [ref=f9e382] [cursor=pointer]:
+          - /url: /business-kyc/
+        - button "Dismiss verification reminder" [ref=f9e383]
+      - main [ref=f9e387]:
+        - generic [ref=f9e389]:
+          - generic [ref=f9e391]:
+            - generic [ref=f9e401]:
+              - generic [ref=f9e402]:
+                - heading "Support Helpdesk & Inquiries" [level=1] [ref=f9e403]
+                - generic [ref=f9e404]: 1 Open Tickets
+              - paragraph [ref=f9e405]: Review customer complaints, shipment exception claims, pickup issues, and dispatch responses.
+            - generic [ref=f9e407]:
+              - button "Open Ticket" [ref=f9e408] [cursor=pointer]
+              - button "Refresh" [ref=f9e412] [cursor=pointer]
+          - list [ref=f9e420]:
+            - listitem [ref=f9e421]:
+              - button "Total Inquiries 3 All Registered Tickets" [ref=f9e422] [cursor=pointer]:
+                - generic [ref=f9e423]: Total Inquiries
+                - generic [ref=f9e428]: "3"
+                - generic [ref=f9e429]: All Registered Tickets
+            - listitem [ref=f9e430]:
+              - button "Open Queue 1 Awaiting First Response" [ref=f9e431] [cursor=pointer]:
+                - generic [ref=f9e432]: Open Queue
+                - generic [ref=f9e438]: "1"
+                - generic [ref=f9e439]: Awaiting First Response
+            - listitem [ref=f9e440]:
+              - button "Under Investigation 1 Active Operations Work" [ref=f9e441] [cursor=pointer]:
+                - generic [ref=f9e442]: Under Investigation
+                - generic [ref=f9e450]: "1"
+                - generic [ref=f9e451]: Active Operations Work
+            - listitem [ref=f9e452]:
+              - button "Resolved & Closed 1 Completed Successfully" [ref=f9e453] [cursor=pointer]:
+                - generic [ref=f9e454]: Resolved & Closed
+                - generic [ref=f9e460]: "1"
+                - generic [ref=f9e461]: Completed Successfully
+          - generic [ref=f9e462]:
+            - navigation "Ticket Status Categories" [ref=f9e464]:
+              - button "All Tickets 3" [ref=f9e465] [cursor=pointer]:
+                - generic [ref=f9e466]: All Tickets
+                - generic [ref=f9e467]: "3"
+              - button "Open 1" [ref=f9e468] [cursor=pointer]:
+                - generic [ref=f9e469]: Open
+                - generic [ref=f9e470]: "1"
+              - button "In Progress 1" [ref=f9e471] [cursor=pointer]:
+                - generic [ref=f9e472]: In Progress
+                - generic [ref=f9e473]: "1"
+              - button "Resolved 1" [ref=f9e474] [cursor=pointer]:
+                - generic [ref=f9e475]: Resolved
+                - generic [ref=f9e476]: "1"
+              - button "Closed 0" [ref=f9e477] [cursor=pointer]:
+                - generic [ref=f9e478]: Closed
+                - generic [ref=f9e479]: "0"
+            - generic [ref=f9e480]:
+              - 'textbox "Search by ticket #, customer, phone or subject..." [ref=f9e485]'
+              - generic [ref=f9e486]:
+                - combobox [ref=f9e487]:
+                  - option "All Priorities" [selected]
+                  - option "Urgent"
+                  - option "Critical"
+                  - option "High"
+                  - option "Normal"
+                  - option "Low"
+                - combobox [ref=f9e488]:
+                  - option "All Categories" [selected]
+                  - option "Delivery Issues"
+                  - option "Pickup Delays"
+                  - option "Billing / Payments"
+                  - option "KYC Documentation"
+                  - option "General Support"
+            - table [ref=f9e490]:
+              - rowgroup [ref=f9e491]:
+                - row [ref=f9e492]:
+                  - 'columnheader "Ticket #" [ref=f9e493]'
+                  - columnheader "Customer" [ref=f9e494]
+                  - columnheader "Subject & Message" [ref=f9e495]
+                  - columnheader "Priority" [ref=f9e496]
+                  - columnheader "Status" [ref=f9e497]
+                  - columnheader "Responses" [ref=f9e498]
+                  - columnheader "Last Updated" [ref=f9e499]
+                  - columnheader "Action" [ref=f9e500]
+              - rowgroup [ref=f9e501]:
+                - row [ref=f9e502]:
+                  - cell "TKT-2026-0003" [ref=f9e503]
+                  - cell "Vikram Singh vikram.singh@outlook.com" [ref=f9e504]:
+                    - generic [ref=f9e505]: Vikram Singh
+                    - generic [ref=f9e506]: vikram.singh@outlook.com
+                  - cell "Weight discrepancy clarification Booked 2 kg; invoice reflects volumetric 3.5 kg. Please explain dimensions." [ref=f9e507]:
+                    - generic [ref=f9e508]: Weight discrepancy clarification
+                    - generic [ref=f9e509]: Booked 2 kg; invoice reflects volumetric 3.5 kg. Please explain dimensions.
+                  - cell "Normal" [ref=f9e510]
+                  - cell "Resolved" [ref=f9e512]
+                  - cell "1" [ref=f9e514]
+                  - cell "10 Dec, 10:44 am" [ref=f9e515]
+                  - cell [ref=f9e516]:
+                    - button "Respond" [ref=f9e517] [cursor=pointer]
+                - row [ref=f9e518]:
+                  - cell "TKT-2026-0002" [ref=f9e519]
+                  - cell "Anita Roy anita.roy@gmail.com" [ref=f9e520]:
+                    - generic [ref=f9e521]: Anita Roy
+                    - generic [ref=f9e522]: anita.roy@gmail.com
+                  - cell "Address apartment number correction before OFD Please add Suite 4B to the receiver address before delivery attempt." [ref=f9e523]:
+                    - generic [ref=f9e524]: Address apartment number correction before OFD
+                    - generic [ref=f9e525]: Please add Suite 4B to the receiver address before delivery attempt.
+                  - cell "High" [ref=f9e526]
+                  - cell "In Progress" [ref=f9e528]
+                  - cell "1" [ref=f9e530]
+                  - cell "10 Dec, 10:44 am" [ref=f9e531]
+                  - cell [ref=f9e532]:
+                    - button "Respond" [ref=f9e533] [cursor=pointer]
+                - row [ref=f9e534]:
+                  - cell "TKT-2026-0001" [ref=f9e535]
+                  - cell "Rajesh Kumar rajesh.kumar@gmail.com" [ref=f9e536]:
+                    - generic [ref=f9e537]: Rajesh Kumar
+                    - generic [ref=f9e538]: rajesh.kumar@gmail.com
+                  - cell "Request copy of customs commercial invoice Could you share the signed customs invoice for our accounts filing?" [ref=f9e539]:
+                    - generic [ref=f9e540]: Request copy of customs commercial invoice
+                    - generic [ref=f9e541]: Could you share the signed customs invoice for our accounts filing?
+                  - cell "High" [ref=f9e542]
+                  - cell "Open" [ref=f9e544]
+                  - cell "1" [ref=f9e546]
+                  - cell "10 Dec, 10:44 am" [ref=f9e547]
+                  - cell [ref=f9e548]:
+                    - button "Respond" [ref=f9e549] [cursor=pointer]

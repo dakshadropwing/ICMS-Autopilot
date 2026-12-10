@@ -1,0 +1,291 @@
+- generic [active] [ref=f5e10]:
+  - button "Open Next.js Dev Tools" [ref=f5e6] [cursor=pointer]
+  - alert [ref=f5e11]
+  - generic [ref=f5e12]:
+    - complementary [ref=f5e13]:
+      - button "Collapse sidebar" [ref=f5e14] [cursor=pointer]
+      - generic [ref=f5e19]:
+        - link "ICMS-AUTOPILOT Tenant Admin" [ref=f5e20] [cursor=pointer]:
+          - /url: /
+          - generic [ref=f5e24]:
+            - generic [ref=f5e25]: ICMS-AUTOPILOT
+            - generic [ref=f5e26]: Tenant Admin
+        - button "Switch to light mode" [ref=f5e28]
+      - navigation [ref=f5e36]:
+        - generic [ref=f5e37]:
+          - button "Operations & Logistics" [expanded] [ref=f5e38] [cursor=pointer]
+          - generic [ref=f5e46]:
+            - link "Overview" [ref=f5e47] [cursor=pointer]:
+              - /url: /
+            - link "Shipments" [ref=f5e55] [cursor=pointer]:
+              - /url: /shipments/
+            - link "New Booking" [ref=f5e62] [cursor=pointer]:
+              - /url: /booking/
+            - link "Manifest & Bags" [ref=f5e67] [cursor=pointer]:
+              - /url: /manifest/
+            - link "Fleet & Executives" [ref=f5e73] [cursor=pointer]:
+              - /url: /pickup-executives/
+            - link "Day-End Report" [ref=f5e81] [cursor=pointer]:
+              - /url: /reports/day-end/
+            - link "Claims & Disputes" [ref=f5e87] [cursor=pointer]:
+              - /url: /claims/
+        - generic [ref=f5e92]:
+          - button "Hub Operations" [expanded] [ref=f5e93] [cursor=pointer]
+          - generic [ref=f5e102]:
+            - link "Hub Workspaces" [ref=f5e103] [cursor=pointer]:
+              - /url: /hubs/
+            - link "Hub Reports" [ref=f5e110] [cursor=pointer]:
+              - /url: /hub-reports/
+        - generic [ref=f5e115]:
+          - button "Sales & CRM" [expanded] [ref=f5e116] [cursor=pointer]
+          - generic [ref=f5e125]:
+            - link "Leads & Pipeline" [ref=f5e126] [cursor=pointer]:
+              - /url: /crm/
+            - link "Leads List" [ref=f5e134] [cursor=pointer]:
+              - /url: /crm/leads/
+            - link "Quotations" [ref=f5e141] [cursor=pointer]:
+              - /url: /crm/quotes/
+            - link "Customers" [ref=f5e147] [cursor=pointer]:
+              - /url: /customers/
+            - link "Analytics" [ref=f5e155] [cursor=pointer]:
+              - /url: /analytics/
+        - generic [ref=f5e160]:
+          - button "Finance & Pricing" [expanded] [ref=f5e161] [cursor=pointer]
+          - generic [ref=f5e170]:
+            - link "Overview" [ref=f5e171] [cursor=pointer]:
+              - /url: /finance/
+            - link "Proforma Invoices" [ref=f5e179] [cursor=pointer]:
+              - /url: /invoices/
+            - link "Payments" [ref=f5e185] [cursor=pointer]:
+              - /url: /payments/
+            - link "Vendor Bills" [ref=f5e190] [cursor=pointer]:
+              - /url: /vendor-bills/
+            - link "Pricing Console" [ref=f5e195] [cursor=pointer]:
+              - /url: /pricing/
+            - link "Incentives" [ref=f5e202] [cursor=pointer]:
+              - /url: /incentives/
+            - link "Wallet Lookup" [ref=f5e208] [cursor=pointer]:
+              - /url: /wallet/
+        - generic [ref=f5e214]:
+          - button "AI & Automation" [expanded] [ref=f5e215] [cursor=pointer]
+          - generic [ref=f5e224]:
+            - link "AI Command Center" [ref=f5e225] [cursor=pointer]:
+              - /url: /ai-assistant/
+            - link "AI Conversation Queue" [ref=f5e231] [cursor=pointer]:
+              - /url: /ai-assistant-console/
+        - generic [ref=f5e236]:
+          - button "Administration & Tools" [expanded] [ref=f5e237] [cursor=pointer]
+          - generic [ref=f5e245]:
+            - link "Staff Management" [ref=f5e246] [cursor=pointer]:
+              - /url: /staff/
+            - link "KYC Verification" [ref=f5e253] [cursor=pointer]:
+              - /url: /kyc/
+            - link "Promo Coupons" [ref=f5e259] [cursor=pointer]:
+              - /url: /coupons/
+            - link "Support Helpdesk" [ref=f5e265] [cursor=pointer]:
+              - /url: /support/
+            - link "Settings" [ref=f5e275] [cursor=pointer]:
+              - /url: /settings/
+            - link "Plan & Billing" [ref=f5e281] [cursor=pointer]:
+              - /url: /subscription/
+            - link "Plugins & Add-ons" [ref=f5e286] [cursor=pointer]:
+              - /url: /plugins/
+      - generic [ref=f5e300] [cursor=pointer]:
+        - generic [ref=f5e301]: A
+        - generic [ref=f5e302]:
+          - generic [ref=f5e303]: Arun Prakash
+          - generic [ref=f5e304]: admin@uniex.in
+        - button "Sign out" [ref=f5e305]
+    - generic [ref=f5e309]:
+      - banner [ref=f5e310]:
+        - generic [ref=f5e311]:
+          - 'generic "Tenant: ICMS-AUTOPILOT" [ref=f5e312]':
+            - generic [ref=f5e317]: ICMS-AUTOPILOT
+            - generic [ref=f5e318]: T-1
+          - generic [ref=f5e320]:
+            - textbox "Search..." [ref=f5e321]
+            - button "⌘K" [ref=f5e322] [cursor=pointer]
+        - generic [ref=f5e323]:
+          - link "Open ICMS-AUTOPILOT Command Center" [ref=f5e324] [cursor=pointer]:
+            - /url: /ai-assistant/
+            - generic [ref=f5e328]: AI Copilot
+          - button "Notifications" [ref=f5e330] [cursor=pointer]
+          - button "User profile menu" [ref=f5e336] [cursor=pointer]:
+            - generic [ref=f5e337]: A
+            - generic [ref=f5e338]:
+              - generic [ref=f5e339]: Arun Prakash
+              - generic [ref=f5e340]: Tenant Admin
+      - generic [ref=f5e343]:
+        - generic [ref=f5e344]:
+          - generic [ref=f5e348]:
+            - generic [ref=f5e349]: KYC Compliance Verification Active
+            - generic [ref=f5e350]: All corporate parcel exports above INR 15,000 require verified Aadhaar/PAN or IEC.
+            - link "Review KYC Queue" [ref=f5e351] [cursor=pointer]:
+              - /url: /kyc/
+          - button "Dismiss notification" [ref=f5e356]
+        - generic [ref=f5e360]:
+          - generic [ref=f5e364]:
+            - generic [ref=f5e365]: Peak Season International Linehaul Cutoffs
+            - generic [ref=f5e366]: MAA, BOM, and DEL Gateway manifests dispatch at 20:30 IST daily through December.
+            - link "Open Manifests" [ref=f5e367] [cursor=pointer]:
+              - /url: /manifest/
+          - button "Dismiss notification" [ref=f5e372]
+      - status [ref=f5e377]:
+        - generic [ref=f5e381]: Verify your business to keep your account in good standing
+        - link "Start verification" [ref=f5e382] [cursor=pointer]:
+          - /url: /business-kyc/
+        - button "Dismiss verification reminder" [ref=f5e383]
+      - main [ref=f5e387]:
+        - generic [ref=f5e389]:
+          - generic [ref=f5e391]:
+            - generic [ref=f5e397]:
+              - generic [ref=f5e398]:
+                - heading "KYC Compliance & Verification" [level=1] [ref=f5e399]
+                - generic [ref=f5e400]: 3 total pending
+              - paragraph [ref=f5e401]: Verify government identity, trade compliance documents, and update requests categorized across customer accounts, riders, and drivers.
+            - generic [ref=f5e403]:
+              - button "Batch Auto-Validate" [ref=f5e404] [cursor=pointer]
+              - button "Refresh" [ref=f5e408] [cursor=pointer]
+          - generic [ref=f5e415]:
+            - button "Individual Accounts KYC 3" [ref=f5e416] [cursor=pointer]:
+              - generic [ref=f5e422]: Individual Accounts KYC
+              - generic [ref=f5e423]: "3"
+            - button "Business & Enterprise KYC" [ref=f5e424] [cursor=pointer]
+          - list [ref=f5e431]:
+            - listitem [ref=f5e432]:
+              - generic [ref=f5e433]:
+                - generic [ref=f5e434]: Total Submissions
+                - generic [ref=f5e440]: "6"
+            - listitem [ref=f5e442]:
+              - generic [ref=f5e443]:
+                - generic [ref=f5e444]: Pending Review
+                - generic [ref=f5e450]: "3"
+            - listitem [ref=f5e452]:
+              - generic [ref=f5e453]:
+                - generic [ref=f5e454]: Approved
+                - generic [ref=f5e460]: "2"
+            - listitem [ref=f5e462]:
+              - generic [ref=f5e463]:
+                - generic [ref=f5e464]: Rejected
+                - generic [ref=f5e471]: "1"
+          - generic [ref=f5e473]:
+            - navigation "Role Categorization Tabs" [ref=f5e475]:
+              - button "All Roles 6 3 pending" [ref=f5e476] [cursor=pointer]:
+                - generic [ref=f5e482]: All Roles
+                - generic [ref=f5e483]: "6"
+                - generic [ref=f5e484]: 3 pending
+              - button "Customers 4 2 pending" [ref=f5e485] [cursor=pointer]:
+                - generic [ref=f5e490]: Customers
+                - generic [ref=f5e491]: "4"
+                - generic [ref=f5e492]: 2 pending
+              - button "Pickup Executives 2 1 pending" [ref=f5e493] [cursor=pointer]:
+                - generic [ref=f5e506]: Pickup Executives
+                - generic [ref=f5e507]: "2"
+                - generic [ref=f5e508]: 1 pending
+              - button "Drivers 0" [ref=f5e509] [cursor=pointer]:
+                - generic [ref=f5e515]: Drivers
+                - generic [ref=f5e516]: "0"
+              - button "Staff 0" [ref=f5e517] [cursor=pointer]:
+                - generic [ref=f5e522]: Staff
+                - generic [ref=f5e523]: "0"
+            - generic [ref=f5e524]:
+              - generic [ref=f5e526]:
+                - button "Document Verification 3" [ref=f5e527] [cursor=pointer]:
+                  - generic [ref=f5e531]: Document Verification
+                  - generic [ref=f5e532]: "3"
+                - button "Updation Queue 1" [ref=f5e533] [cursor=pointer]:
+                  - generic [ref=f5e537]: Updation Queue
+                  - generic [ref=f5e538]: "1"
+              - generic [ref=f5e539]:
+                - textbox "Search applicants, files..." [ref=f5e541]
+                - generic [ref=f5e542]:
+                  - generic [ref=f5e543]: "Status:"
+                  - generic [ref=f5e544]:
+                    - button "pending" [ref=f5e545] [cursor=pointer]
+                    - button "approved" [ref=f5e546] [cursor=pointer]
+                    - button "rejected" [ref=f5e547] [cursor=pointer]
+                    - button "all" [ref=f5e548] [cursor=pointer]
+            - table [ref=f5e550]:
+              - rowgroup [ref=f5e551]:
+                - row [ref=f5e552]:
+                  - columnheader "Applicant" [ref=f5e553]
+                  - columnheader "Role" [ref=f5e554]
+                  - columnheader "Document Type" [ref=f5e555]
+                  - columnheader "File" [ref=f5e556]
+                  - columnheader "Status" [ref=f5e557]
+                  - columnheader "Submitted" [ref=f5e558]
+                  - columnheader "Action" [ref=f5e559]
+              - rowgroup [ref=f5e560]:
+                - row [ref=f5e561]:
+                  - cell "Suresh Kumar pickup2@uniex.in" [ref=f5e562]:
+                    - generic [ref=f5e563]: Suresh Kumar
+                    - generic [ref=f5e564]: pickup2@uniex.in
+                  - cell "Pickup Executive" [ref=f5e565]
+                  - cell "driving license" [ref=f5e567]
+                  - cell [ref=f5e569]:
+                    - button "suresh-dl.pdf" [ref=f5e570] [cursor=pointer]
+                  - cell "Pending" [ref=f5e576]
+                  - cell "10 Dec 2026" [ref=f5e578]
+                  - cell [ref=f5e579]:
+                    - button "Review" [ref=f5e580] [cursor=pointer]
+                - row [ref=f5e581]:
+                  - cell "Karthik Raja pickup1@uniex.in" [ref=f5e582]:
+                    - generic [ref=f5e583]: Karthik Raja
+                    - generic [ref=f5e584]: pickup1@uniex.in
+                  - cell "Pickup Executive" [ref=f5e585]
+                  - cell "driving license" [ref=f5e587]
+                  - cell [ref=f5e589]:
+                    - button "karthik-dl.pdf" [ref=f5e590] [cursor=pointer]
+                  - cell "Approved" [ref=f5e596]
+                  - cell "10 Dec 2026" [ref=f5e598]
+                  - cell [ref=f5e599]:
+                    - button "Details" [ref=f5e600] [cursor=pointer]
+                - row [ref=f5e601]:
+                  - cell "Meera Patel meera.patel@yahoo.com" [ref=f5e602]:
+                    - generic [ref=f5e603]: Meera Patel
+                    - generic [ref=f5e604]: meera.patel@yahoo.com
+                  - cell "Customer" [ref=f5e605]
+                  - cell "pan" [ref=f5e607]
+                  - cell [ref=f5e609]:
+                    - button "meera-pan-blurry.jpg" [ref=f5e610] [cursor=pointer]
+                  - cell "Rejected" [ref=f5e616]
+                  - cell "10 Dec 2026" [ref=f5e618]
+                  - cell [ref=f5e619]:
+                    - button "Details" [ref=f5e620] [cursor=pointer]
+                - row [ref=f5e621]:
+                  - cell "Vikram Singh vikram.singh@outlook.com" [ref=f5e622]:
+                    - generic [ref=f5e623]: Vikram Singh
+                    - generic [ref=f5e624]: vikram.singh@outlook.com
+                  - cell "Customer" [ref=f5e625]
+                  - cell "aadhaar" [ref=f5e627]
+                  - cell [ref=f5e629]:
+                    - button "vikram-aadhaar.pdf" [ref=f5e630] [cursor=pointer]
+                  - cell "Pending" [ref=f5e636]
+                  - cell "10 Dec 2026" [ref=f5e638]
+                  - cell [ref=f5e639]:
+                    - button "Review" [ref=f5e640] [cursor=pointer]
+                - row [ref=f5e641]:
+                  - cell "Anita Roy anita.roy@gmail.com" [ref=f5e642]:
+                    - generic [ref=f5e643]: Anita Roy
+                    - generic [ref=f5e644]: anita.roy@gmail.com
+                  - cell "Customer" [ref=f5e645]
+                  - cell "passport" [ref=f5e647]
+                  - cell [ref=f5e649]:
+                    - button "anita-passport.pdf" [ref=f5e650] [cursor=pointer]
+                  - cell "Pending" [ref=f5e656]
+                  - cell "10 Dec 2026" [ref=f5e658]
+                  - cell [ref=f5e659]:
+                    - button "Review" [ref=f5e660] [cursor=pointer]
+                - row [ref=f5e661]:
+                  - cell "Rajesh Kumar rajesh.kumar@gmail.com" [ref=f5e662]:
+                    - generic [ref=f5e663]: Rajesh Kumar
+                    - generic [ref=f5e664]: rajesh.kumar@gmail.com
+                  - cell "Customer" [ref=f5e665]
+                  - cell "pan" [ref=f5e667]
+                  - cell [ref=f5e669]:
+                    - button "rajesh-pan.pdf" [ref=f5e670] [cursor=pointer]
+                  - cell "Approved" [ref=f5e676]
+                  - cell "10 Dec 2026" [ref=f5e678]
+                  - cell [ref=f5e679]:
+                    - button "Details" [ref=f5e680] [cursor=pointer]
+            - generic [ref=f5e681]: Showing 6 of 6 records for selected role

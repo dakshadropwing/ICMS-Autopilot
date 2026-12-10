@@ -22,6 +22,7 @@ from app.ai.tools.volumetric_tools import (
 )
 from app.ai.governance.guardrails import guardrail_engine
 from app.ai.governance.escalation import escalation_manager
+from app.core.redis_state import SharedSessionStore
 
 logger = logging.getLogger("icms.ai.agents.website_assistant")
 
@@ -53,27 +54,18 @@ class WebsiteAssistantAgent:
             "check_item_customs_compliance",
             "calculate_volumetric_weight",
             "find_nearest_branch",
+            "get_shipment_tracking",
         ]
-        self._sessions: Dict[str, WebsiteAssistantSession] = {}
+        self._sessions = SharedSessionStore("website_assistant", WebsiteAssistantSession)
 
     def get_or_create_session(self, session_id: str) -> WebsiteAssistantSession:
-        if session_id not in self._sessions:
-            self._sessions[session_id] = WebsiteAssistantSession(session_id)
-        return self._sessions[session_id]
+        return self._sessions.get_or_create(session_id)
 
     def hydrate_session(self, session_id: str, history: List[Dict[str, str]]) -> WebsiteAssistantSession:
-        """Seed this session's in-memory history from durable storage.
-
-        This agent's own `_sessions` cache is process-local and empty after
-        every restart. `app/services/ai_assistant_service.py` is the
-        conversation's durable source of truth (the `AIConversation`/
-        `AIMessage` tables) and calls this before `chat()` on every request so
-        conversation context survives a process restart, not just repeated
-        calls within the same process.
-        """
+        """Seed this session's history from durable storage and sync to Redis."""
         session = WebsiteAssistantSession(session_id)
         session.history = list(history)
-        self._sessions[session_id] = session
+        self._sessions.save(session_id, session)
         return session
 
     def get_session_history(self, session_id: str) -> List[Dict[str, str]]:
@@ -92,9 +84,33 @@ class WebsiteAssistantAgent:
         message: str,
         session_id: str = "default_session",
         user_metadata: Optional[Dict[str, Any]] = None,
+        tenant_id: Optional[int] = None,
     ) -> Dict[str, Any]:
         """Process user message, retrieve RAG context, execute tools if required, and generate response."""
+        effective_tenant_id = tenant_id if tenant_id is not None else (
+            user_metadata.get("tenant_id") if isinstance(user_metadata, dict) else None
+        )
         session = self.get_or_create_session(session_id)
+        try:
+            return await self._chat_inner(
+                message=message,
+                session_id=session_id,
+                session=session,
+                user_metadata=user_metadata,
+                effective_tenant_id=effective_tenant_id,
+            )
+        finally:
+            self._sessions.save(session_id, session)
+
+    async def _chat_inner(
+        self,
+        *,
+        message: str,
+        session_id: str,
+        session: WebsiteAssistantSession,
+        user_metadata: Optional[Dict[str, Any]],
+        effective_tenant_id: Optional[int],
+    ) -> Dict[str, Any]:
 
         # 1. Guardrail input sanitization
         clean_input, injection_flags = guardrail_engine.sanitize_input(message)
@@ -108,6 +124,7 @@ class WebsiteAssistantAgent:
                 customer_name=user_metadata.get("name") if user_metadata else None,
                 category="HUMAN_HANDOFF",
                 custom_reason=escalation_analysis.get("reason"),
+                tenant_id=effective_tenant_id,
             )
             response_text = (
                 f"🚨 **Connecting you with a Senior UniEx Support Specialist**\n\n"
@@ -260,15 +277,18 @@ class WebsiteAssistantAgent:
             w = parsed_dims["width_cm"] if parsed_dims else None
             h = parsed_dims["height_cm"] if parsed_dims else None
 
+            pricing_args: Dict[str, Any] = {
+                "destination_country": dest,
+                "weight_kg": weight,
+                "length_cm": l,
+                "width_cm": w,
+                "height_cm": h,
+            }
+            if effective_tenant_id is not None:
+                pricing_args["tenant_id"] = effective_tenant_id
             pricing_res = await tool_registry.execute_tool(
                 "calculate_shipping_rates",
-                {
-                    "destination_country": dest,
-                    "weight_kg": weight,
-                    "length_cm": l,
-                    "width_cm": w,
-                    "height_cm": h,
-                }
+                pricing_args,
             )
             if pricing_res.get("success"):
                 tool_results.append(pricing_res)
@@ -282,15 +302,84 @@ class WebsiteAssistantAgent:
             if customs_res.get("success"):
                 tool_results.append(customs_res)
 
-        # Branch locator
+        # Branch locator (scoped to caller's tenant so another tenant's branches never leak)
         if any(w in lower_msg for w in ["branch", "office", "hub", "location", "address in"]):
             city_match = next((c for c in ["mumbai", "delhi", "bengaluru", "bangalore", "chennai", "hyderabad", "pune"] if c in lower_msg), "Mumbai")
-            branch_res = await tool_registry.execute_tool(
-                "find_nearest_branch",
-                {"city_or_pincode": city_match}
-            )
+            branch_args: Dict[str, Any] = {"city_or_pincode": city_match}
+            if effective_tenant_id is not None:
+                branch_args["tenant_id"] = int(effective_tenant_id)
+            branch_res = await tool_registry.execute_tool("find_nearest_branch", branch_args)
             if branch_res.get("success"):
                 tool_results.append(branch_res)
+
+        # Grounded shipment tracking: tracking answers MUST come strictly from
+        # `get_shipment_tracking` tool output, never from LLM guesses or mock text.
+        ref_match = re.search(r"\b((?:BK|UNX|ICMS|AWB)-[A-Z0-9-]+)\b", clean_input, re.IGNORECASE)
+        is_tracking_query = bool(
+            re.search(
+                r"\b(?:track(?:ing)?|where\s+is\s+my\s+(?:parcel|package|shipment|order)|shipment\s+status|awb\s+status)\b",
+                lower_msg,
+            )
+            or (ref_match and any(w in lower_msg for w in ("status", "where", "track", "deliver", "awb", "checkpoint", "eta")))
+        )
+        if is_tracking_query:
+            tracking_ref = ref_match.group(1).upper() if ref_match else None
+            if not tracking_ref:
+                num_ref = re.search(r"\b(\d{8,14})\b", clean_input)
+                tracking_ref = num_ref.group(1) if num_ref else None
+            if not tracking_ref:
+                ask_msg = (
+                    "Please share your Booking Number (e.g., `BK-...`) or AWB number so I can look up "
+                    "the real-time status from our tracking records."
+                )
+                session.add_message("assistant", ask_msg)
+                return {
+                    "response": ask_msg,
+                    "session_id": session_id,
+                    "escalated": False,
+                    "tool_results": [],
+                    "sources": [],
+                }
+            uid = user_metadata.get("user_id") if isinstance(user_metadata, dict) else None
+            track_res = await tool_registry.execute_tool(
+                "get_shipment_tracking",
+                {
+                    "reference": tracking_ref,
+                    "tenant_id": effective_tenant_id if effective_tenant_id is not None else 1,
+                    "user_id": uid,
+                },
+            )
+            tool_results.append(track_res)
+            tdata = track_res.get("result") or {}
+            if not track_res.get("success") or not tdata.get("found"):
+                track_reply = f"I couldn't find a shipment matching '{tracking_ref}' in our tracking records — could you double-check the booking or AWB number?"
+            else:
+                parts = [f"Tracking `{tdata.get('booking_number') or tracking_ref}` — Status: **{tdata['status']}**"]
+                if tdata.get("courier_name"):
+                    parts.append(f"Courier: {tdata['courier_name']}")
+                if tdata.get("destination_country"):
+                    parts.append(f"Destination: {tdata['destination_country']}")
+                if tdata.get("is_delivered") and tdata.get("delivered_at"):
+                    parts.append(f"Delivered: {tdata['delivered_at']}")
+                elif tdata.get("estimated_days"):
+                    parts.append(f"Estimated transit: {tdata['estimated_days']}")
+                latest_ev = tdata.get("latest_event")
+                if latest_ev:
+                    ev_loc = latest_ev.get("location") or ""
+                    ev_desc = latest_ev.get("description") or latest_ev.get("status") or ""
+                    ev_txt = f"{ev_loc} ({ev_desc})" if ev_loc and ev_desc else (ev_loc or ev_desc)
+                    if ev_txt:
+                        parts.append(f"Latest checkpoint: {ev_txt}")
+                track_reply = " | ".join(parts)
+            safe_track = guardrail_engine.sanitize_output(track_reply)
+            session.add_message("assistant", safe_track)
+            return {
+                "response": safe_track,
+                "session_id": session_id,
+                "escalated": False,
+                "tool_results": tool_results,
+                "sources": [],
+            }
 
         # Pincode check
         pin_match = re.search(r"\b([1-9][0-9]{5})\b", lower_msg)
@@ -302,8 +391,12 @@ class WebsiteAssistantAgent:
             if pin_res.get("success"):
                 tool_results.append(pin_res)
 
-        # 4. RAG Knowledge Base Retrieval
-        retrieval_results = await retriever.retrieve(query=clean_input, top_k=3)
+        # 4. RAG Knowledge Base Retrieval (strictly scoped to caller's tenant)
+        retrieval_results = await retriever.retrieve(
+            query=clean_input,
+            top_k=3,
+            tenant_id=int(effective_tenant_id) if effective_tenant_id is not None else None,
+        )
         context_str = retriever.format_context_for_prompt(retrieval_results)
 
         # 5. Build prompt with context and tool outputs

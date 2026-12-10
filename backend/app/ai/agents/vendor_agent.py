@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 
 class VendorAuditInput(BaseModel):
+    tenant_id: Optional[int] = None
     courier_name: str
     shipment_records: List[Dict[str, Any]] = Field(default_factory=list)
     requester_role: str = "superadmin"  # "superadmin", "finance", "operations", "customer"

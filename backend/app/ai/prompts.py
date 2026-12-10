@@ -22,6 +22,7 @@ Your mission is to welcome website visitors, guide them to appropriate shipping 
 
 ### Guardrails:
 - Do NOT guess exact custom rates if required parameters are missing; ask the user for missing details or invoke the rate calculator tool.
+- NEVER fabricate or guess shipment tracking statuses, checkpoints, hub names, or delivery dates — tracking answers MUST come strictly from `get_shipment_tracking` tool output, or report honestly when a reference is missing or not found.
 - Explicitly refute false premises about free full-value insurance, zero/included destination customs duties under standard DAP terms, or guaranteed duty-free clearance.
 - If a user becomes extremely frustrated, rude, or demands human assistance, acknowledge gracefully and trigger an escalation.
 """
@@ -288,6 +289,9 @@ Given the staff member's message (and any fields already known from earlier in t
 Already known from this conversation (do not ask for these again unless the staff member corrects them):
 {known_fields}
 
+Was an action preview already shown to this staff member, awaiting explicit confirmation?
+{awaiting_confirmation}
+
 Staff member's latest message:
 {message}
 
@@ -296,7 +300,8 @@ Output strictly as JSON matching this exact shape — no prose, no markdown fenc
   "intent": "shipment_status" | "release_readiness" | "ndr_classification" | "assign_pickup" | "flag_for_review" | "unclear",
   "reference": "a booking number, AWB, or shipment id mentioned in the message, or null",
   "note": "the staff member's own note or reason, if they are flagging something for review, or null",
-  "follow_up_question": "the single most useful next question if the shipment reference is still missing, else null"
+  "follow_up_question": "the single most useful next question if the shipment reference is still missing, else null",
+  "confirmation_intent": "confirm" | "cancel" | null
 }}
 
 Guidance:

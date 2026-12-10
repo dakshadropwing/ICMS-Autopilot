@@ -21,7 +21,7 @@ from app.models.coupon import Coupon, CouponApproval
 from app.models.user import User
 from app.services import audit_service
 
-APPROVAL_THRESHOLD_PCT = 20.0
+APPROVAL_THRESHOLD_PCT = 15.0
 MIN_VALID_DAYS = 1
 MAX_VALID_DAYS = 365
 COUPON_APPROVER_ROLES = ("superadmin", "admin", "finance")
@@ -145,7 +145,7 @@ def validate_coupon_definition(
 
 
 def requires_manager_approval(*, discount_type: str, discount_value: float, max_uses: Optional[int]) -> bool:
-    """Any percentage > 20% (including 100%) or uncapped usage requires manager approval."""
+    """Any percentage > 15% (including 100%) or uncapped usage requires manager approval."""
     return (
         (discount_type == "percentage" and discount_value > APPROVAL_THRESHOLD_PCT)
         or max_uses is None
@@ -290,7 +290,7 @@ def _verify_and_consume_approval(
     clean_approval = (approval_code or "").strip().upper()
     if not clean_approval or not actor_user_id:
         raise CouponValidationError(
-            "A percentage discount above 20% (including 100%) or an unlimited-use coupon requires "
+            "A percentage discount above 15% (including 100%) or an unlimited-use coupon requires "
             "a persisted manager approval code from an authorized finance/admin/superadmin manager "
             "for your account and exact coupon parameters.",
             status_code=403,
@@ -359,8 +359,11 @@ def create_coupon_checked(
     min_order_amount: Any = 0.0,
     max_discount_amount: Any = None,
     max_uses: Any = None,
+    max_uses_per_user: Optional[int] = None,
     valid_days: Any = 30,
+    valid_from: Optional[datetime.datetime] = None,
     valid_until: Optional[datetime.datetime] = None,
+    eligible_for: Optional[str] = None,
     is_active: bool = True,
     description: Optional[str] = None,
     approval_code: Optional[str] = None,
@@ -377,6 +380,7 @@ def create_coupon_checked(
         max_discount_amount=max_discount_amount,
         max_uses=max_uses,
         valid_days=valid_days,
+        valid_from=valid_from,
         valid_until=valid_until,
     )
 
@@ -392,11 +396,12 @@ def create_coupon_checked(
         )
 
     approval_record: Optional[CouponApproval] = None
-    if enforce_approval_gate and requires_manager_approval(
+    needs_approval = enforce_approval_gate and requires_manager_approval(
         discount_type=cleaned["discount_type"],
         discount_value=cleaned["discount_value"],
         max_uses=cleaned["max_uses"],
-    ):
+    )
+    if needs_approval or (approval_code is not None and str(approval_code).strip() != ""):
         payload_hash = compute_coupon_payload_hash(
             tenant_id=tenant_id,
             code=cleaned["code"],
@@ -424,7 +429,10 @@ def create_coupon_checked(
         max_discount_amount=cleaned["max_discount_amount"],
         is_active=bool(is_active),
         max_uses=cleaned["max_uses"],
+        max_uses_per_user=max_uses_per_user,
+        valid_from=valid_from,
         valid_until=cleaned["valid_until"],
+        eligible_for=eligible_for,
     )
     db.add(coupon)
     try:

@@ -1,0 +1,456 @@
+- generic [active] [ref=f7e10]:
+  - button "Open Next.js Dev Tools" [ref=f7e6] [cursor=pointer]
+  - alert [ref=f7e11]
+  - generic [ref=f7e12]:
+    - complementary [ref=f7e13]:
+      - button "Collapse sidebar" [ref=f7e14] [cursor=pointer]
+      - generic [ref=f7e19]:
+        - link "ICMS-AUTOPILOT Tenant Admin" [ref=f7e20] [cursor=pointer]:
+          - /url: /
+          - generic [ref=f7e24]:
+            - generic [ref=f7e25]: ICMS-AUTOPILOT
+            - generic [ref=f7e26]: Tenant Admin
+        - button "Switch to light mode" [ref=f7e28]
+      - navigation [ref=f7e36]:
+        - generic [ref=f7e37]:
+          - button "Operations & Logistics" [expanded] [ref=f7e38] [cursor=pointer]
+          - generic [ref=f7e46]:
+            - link "Overview" [ref=f7e47] [cursor=pointer]:
+              - /url: /
+            - link "Shipments" [ref=f7e55] [cursor=pointer]:
+              - /url: /shipments/
+            - link "New Booking" [ref=f7e62] [cursor=pointer]:
+              - /url: /booking/
+            - link "Manifest & Bags" [ref=f7e67] [cursor=pointer]:
+              - /url: /manifest/
+            - link "Fleet & Executives" [ref=f7e73] [cursor=pointer]:
+              - /url: /pickup-executives/
+            - link "Day-End Report" [ref=f7e81] [cursor=pointer]:
+              - /url: /reports/day-end/
+            - link "Claims & Disputes" [ref=f7e87] [cursor=pointer]:
+              - /url: /claims/
+        - generic [ref=f7e92]:
+          - button "Hub Operations" [expanded] [ref=f7e93] [cursor=pointer]
+          - generic [ref=f7e102]:
+            - link "Hub Workspaces" [ref=f7e103] [cursor=pointer]:
+              - /url: /hubs/
+            - link "Hub Reports" [ref=f7e110] [cursor=pointer]:
+              - /url: /hub-reports/
+        - generic [ref=f7e115]:
+          - button "Sales & CRM" [expanded] [ref=f7e116] [cursor=pointer]
+          - generic [ref=f7e125]:
+            - link "Leads & Pipeline" [ref=f7e126] [cursor=pointer]:
+              - /url: /crm/
+            - link "Leads List" [ref=f7e134] [cursor=pointer]:
+              - /url: /crm/leads/
+            - link "Quotations" [ref=f7e141] [cursor=pointer]:
+              - /url: /crm/quotes/
+            - link "Customers" [ref=f7e147] [cursor=pointer]:
+              - /url: /customers/
+            - link "Analytics" [ref=f7e155] [cursor=pointer]:
+              - /url: /analytics/
+        - generic [ref=f7e160]:
+          - button "Finance & Pricing" [expanded] [ref=f7e161] [cursor=pointer]
+          - generic [ref=f7e170]:
+            - link "Overview" [ref=f7e171] [cursor=pointer]:
+              - /url: /finance/
+            - link "Proforma Invoices" [ref=f7e179] [cursor=pointer]:
+              - /url: /invoices/
+            - link "Payments" [ref=f7e185] [cursor=pointer]:
+              - /url: /payments/
+            - link "Vendor Bills" [ref=f7e190] [cursor=pointer]:
+              - /url: /vendor-bills/
+            - link "Pricing Console" [ref=f7e195] [cursor=pointer]:
+              - /url: /pricing/
+            - link "Incentives" [ref=f7e202] [cursor=pointer]:
+              - /url: /incentives/
+            - link "Wallet Lookup" [ref=f7e208] [cursor=pointer]:
+              - /url: /wallet/
+        - generic [ref=f7e214]:
+          - button "AI & Automation" [expanded] [ref=f7e215] [cursor=pointer]
+          - generic [ref=f7e224]:
+            - link "AI Command Center" [ref=f7e225] [cursor=pointer]:
+              - /url: /ai-assistant/
+            - link "AI Conversation Queue" [ref=f7e231] [cursor=pointer]:
+              - /url: /ai-assistant-console/
+        - generic [ref=f7e236]:
+          - button "Administration & Tools" [expanded] [ref=f7e237] [cursor=pointer]
+          - generic [ref=f7e245]:
+            - link "Staff Management" [ref=f7e246] [cursor=pointer]:
+              - /url: /staff/
+            - link "KYC Verification" [ref=f7e253] [cursor=pointer]:
+              - /url: /kyc/
+            - link "Promo Coupons" [ref=f7e259] [cursor=pointer]:
+              - /url: /coupons/
+            - link "Support Helpdesk" [ref=f7e265] [cursor=pointer]:
+              - /url: /support/
+            - link "Settings" [ref=f7e275] [cursor=pointer]:
+              - /url: /settings/
+            - link "Plan & Billing" [ref=f7e281] [cursor=pointer]:
+              - /url: /subscription/
+            - link "Plugins & Add-ons" [ref=f7e286] [cursor=pointer]:
+              - /url: /plugins/
+      - generic [ref=f7e300] [cursor=pointer]:
+        - generic [ref=f7e301]: A
+        - generic [ref=f7e302]:
+          - generic [ref=f7e303]: Arun Prakash
+          - generic [ref=f7e304]: admin@uniex.in
+        - button "Sign out" [ref=f7e305]
+    - generic [ref=f7e309]:
+      - banner [ref=f7e310]:
+        - generic [ref=f7e311]:
+          - 'generic "Tenant: ICMS-AUTOPILOT" [ref=f7e312]':
+            - generic [ref=f7e317]: ICMS-AUTOPILOT
+            - generic [ref=f7e318]: T-1
+          - generic [ref=f7e320]:
+            - textbox "Search..." [ref=f7e321]
+            - button "⌘K" [ref=f7e322] [cursor=pointer]
+        - generic [ref=f7e323]:
+          - link "Open ICMS-AUTOPILOT Command Center" [ref=f7e324] [cursor=pointer]:
+            - /url: /ai-assistant/
+            - generic [ref=f7e328]: AI Copilot
+          - button "Notifications" [ref=f7e330] [cursor=pointer]
+          - button "User profile menu" [ref=f7e336] [cursor=pointer]:
+            - generic [ref=f7e337]: A
+            - generic [ref=f7e338]:
+              - generic [ref=f7e339]: Arun Prakash
+              - generic [ref=f7e340]: Tenant Admin
+      - generic [ref=f7e343]:
+        - generic [ref=f7e344]:
+          - generic [ref=f7e348]:
+            - generic [ref=f7e349]: KYC Compliance Verification Active
+            - generic [ref=f7e350]: All corporate parcel exports above INR 15,000 require verified Aadhaar/PAN or IEC.
+            - link "Review KYC Queue" [ref=f7e351] [cursor=pointer]:
+              - /url: /kyc/
+          - button "Dismiss notification" [ref=f7e356]
+        - generic [ref=f7e360]:
+          - generic [ref=f7e364]:
+            - generic [ref=f7e365]: Peak Season International Linehaul Cutoffs
+            - generic [ref=f7e366]: MAA, BOM, and DEL Gateway manifests dispatch at 20:30 IST daily through December.
+            - link "Open Manifests" [ref=f7e367] [cursor=pointer]:
+              - /url: /manifest/
+          - button "Dismiss notification" [ref=f7e372]
+      - status [ref=f7e377]:
+        - generic [ref=f7e381]: Verify your business to keep your account in good standing
+        - link "Start verification" [ref=f7e382] [cursor=pointer]:
+          - /url: /business-kyc/
+        - button "Dismiss verification reminder" [ref=f7e383]
+      - main [ref=f7e387]:
+        - generic [ref=f7e389]:
+          - generic [ref=f7e390]:
+            - generic [ref=f7e391]:
+              - heading "Leads & Prospects" [level=1] [ref=f7e392]
+              - paragraph [ref=f7e393]: Find opportunities, keep conversations moving and turn leads into customers.
+            - generic [ref=f7e394]:
+              - button "Refresh" [ref=f7e395] [cursor=pointer]
+              - button "Import CSV" [ref=f7e401] [cursor=pointer]
+              - button "Add lead" [ref=f7e405] [cursor=pointer]
+          - list [ref=f7e408]:
+            - listitem [ref=f7e409]:
+              - button "Filter total leads" [ref=f7e410] [cursor=pointer]:
+                - generic [ref=f7e411]: Total leads
+                - generic [ref=f7e419]: "7"
+                - generic [ref=f7e420]: 0 new
+            - listitem [ref=f7e421]:
+              - button "Filter hot leads" [ref=f7e422] [cursor=pointer]:
+                - generic [ref=f7e423]: Hot leads
+                - generic [ref=f7e428]: "2"
+                - generic [ref=f7e429]: Highest lead scores
+            - listitem [ref=f7e430]:
+              - button "Filter qualified" [ref=f7e431] [cursor=pointer]:
+                - generic [ref=f7e432]: Qualified
+                - generic [ref=f7e439]: "0"
+                - generic [ref=f7e440]: Qualified stage
+            - listitem [ref=f7e441]:
+              - button "Filter won / converted" [ref=f7e442] [cursor=pointer]:
+                - generic [ref=f7e443]: Won / converted
+                - generic [ref=f7e449]: "0"
+                - generic [ref=f7e450]: Closed successfully
+            - listitem [ref=f7e451]:
+              - button "Filter open pipeline value" [ref=f7e452] [cursor=pointer]:
+                - generic [ref=f7e453]: Open pipeline value
+                - generic [ref=f7e459]: ₹1,37,950
+                - generic [ref=f7e460]: 7 open opportunities
+          - generic [ref=f7e461]:
+            - generic [ref=f7e462]:
+              - heading "Lead directory" [level=2] [ref=f7e468]
+              - status [ref=f7e469]: 7 of 7
+            - generic [ref=f7e470]:
+              - generic [ref=f7e471]:
+                - textbox "Search leads" [ref=f7e473]:
+                  - /placeholder: Name, company, phone or email
+                - combobox "Filter by stage" [ref=f7e474]:
+                  - option "All stages" [selected]
+                  - option "New (0)"
+                  - option "Contacted (1)"
+                  - option "Qualified (0)"
+                  - option "Requirement Identified (0)"
+                  - option "Quotation Sent (5)"
+                  - option "Negotiation (1)"
+                  - option "Won (0)"
+                  - option "Lost (0)"
+                - combobox "Filter by source" [ref=f7e475]:
+                  - option "All sources" [selected]
+                  - option "Website (3)"
+                  - option "Rate Calculator (0)"
+                  - option "Quote Request (0)"
+                  - option "Referral (0)"
+                  - option "WhatsApp (0)"
+                  - option "Phone (0)"
+                  - option "Email (0)"
+                  - option "Social Media (0)"
+                  - option "Campaign (0)"
+                  - option "Manual Entry (0)"
+                  - option "Website AI Assistant (4)"
+                - button "Column filters" [ref=f7e476] [cursor=pointer]
+              - group "Filter leads by score" [ref=f7e478]:
+                - button "All 7" [pressed] [ref=f7e479] [cursor=pointer]:
+                  - text: All
+                  - generic [ref=f7e480]: "7"
+                - button "Hot 2" [ref=f7e481] [cursor=pointer]:
+                  - text: Hot
+                  - generic [ref=f7e482]: "2"
+                - button "Warm 1" [ref=f7e483] [cursor=pointer]:
+                  - text: Warm
+                  - generic [ref=f7e484]: "1"
+                - button "Cold 4" [ref=f7e485] [cursor=pointer]:
+                  - text: Cold
+                  - generic [ref=f7e486]: "4"
+              - generic [ref=f7e487]:
+                - text: Sort leads
+                - combobox "Sort leads" [ref=f7e488]:
+                  - option "Original order"
+                  - option "Lead & company"
+                  - option "Contact"
+                  - option "Source"
+                  - option "Score" [selected]
+                  - option "Stage"
+                  - option "Est. monthly"
+                - button "Reverse sort order" [ref=f7e489] [cursor=pointer]
+              - table "Sales leads; select a lead to view its details and activities." [ref=f7e493]:
+                - caption [ref=f7e494]: Sales leads; select a lead to view its details and activities.
+                - rowgroup [ref=f7e495]:
+                  - row [ref=f7e496]:
+                    - columnheader "Lead & company" [ref=f7e497]:
+                      - button "Lead & company" [ref=f7e498]
+                    - columnheader "Contact" [ref=f7e502]:
+                      - button "Contact" [ref=f7e503]
+                    - columnheader "Score" [ref=f7e507]:
+                      - button "Score" [ref=f7e508]
+                    - columnheader "Stage" [ref=f7e511]:
+                      - button "Stage" [ref=f7e512]
+                    - columnheader "Est. monthly" [ref=f7e516]:
+                      - button "Est. monthly" [ref=f7e517]
+                    - columnheader "Actions" [ref=f7e521]
+                - rowgroup [ref=f7e522]:
+                  - row [ref=f7e523]:
+                    - cell [ref=f7e524]:
+                      - button "Arvind Krishnan MedExport Lifesciences" [ref=f7e525]:
+                        - generic [aria-hidden] [ref=f7e527]: AK
+                        - generic [ref=f7e528]:
+                          - generic [ref=f7e529]: Arvind Krishnan
+                          - generic [ref=f7e530]: MedExport Lifesciences
+                    - cell "+91 98409 11220 arvind.k@medexport.example.com" [ref=f7e531]:
+                      - generic [ref=f7e532]: +91 98409 11220
+                      - generic [ref=f7e533]: arvind.k@medexport.example.com
+                    - cell "82 · Hot" [ref=f7e534]:
+                      - generic [ref=f7e535]:
+                        - generic [ref=f7e536]: "82"
+                        - text: · Hot
+                    - cell "Quotation Sent" [ref=f7e537]:
+                      - combobox "Stage for Arvind Krishnan" [ref=f7e538] [cursor=pointer]:
+                        - option "New"
+                        - option "Contacted"
+                        - option "Qualified"
+                        - option "Requirement Identified"
+                        - option "Quotation Sent" [selected]
+                        - option "Negotiation"
+                        - option "Won"
+                        - option "Lost"
+                    - cell "₹45,000" [ref=f7e539]
+                    - cell [ref=f7e540]:
+                      - generic [ref=f7e541]:
+                        - button "View 360" [ref=f7e542]
+                        - button "Edit Arvind Krishnan" [ref=f7e543]
+                        - button "Delete Arvind Krishnan" [ref=f7e547]
+                  - row [ref=f7e551]:
+                    - cell [ref=f7e552]:
+                      - button "Meenakshi Sundaram Fabloom Textiles" [ref=f7e553]:
+                        - generic [aria-hidden] [ref=f7e555]: MS
+                        - generic [ref=f7e556]:
+                          - generic [ref=f7e557]: Meenakshi Sundaram
+                          - generic [ref=f7e558]: Fabloom Textiles
+                    - cell "+91 98204 55331 meenakshi@fabloom.example.com" [ref=f7e559]:
+                      - generic [ref=f7e560]: +91 98204 55331
+                      - generic [ref=f7e561]: meenakshi@fabloom.example.com
+                    - cell "78 · Hot" [ref=f7e562]:
+                      - generic [ref=f7e563]:
+                        - generic [ref=f7e564]: "78"
+                        - text: · Hot
+                    - cell "Negotiation" [ref=f7e565]:
+                      - combobox "Stage for Meenakshi Sundaram" [ref=f7e566] [cursor=pointer]:
+                        - option "New"
+                        - option "Contacted"
+                        - option "Qualified"
+                        - option "Requirement Identified"
+                        - option "Quotation Sent"
+                        - option "Negotiation" [selected]
+                        - option "Won"
+                        - option "Lost"
+                    - cell "₹45,000" [ref=f7e567]
+                    - cell [ref=f7e568]:
+                      - generic [ref=f7e569]:
+                        - button "View 360" [ref=f7e570]
+                        - button "Edit Meenakshi Sundaram" [ref=f7e571]
+                        - button "Delete Meenakshi Sundaram" [ref=f7e575]
+                  - row [ref=f7e579]:
+                    - cell [ref=f7e580]:
+                      - button "Farhan Qureshi CraftBazaar India" [ref=f7e581]:
+                        - generic [aria-hidden] [ref=f7e583]: FQ
+                        - generic [ref=f7e584]:
+                          - generic [ref=f7e585]: Farhan Qureshi
+                          - generic [ref=f7e586]: CraftBazaar India
+                    - cell "+91 98118 77662 farhan@craftbazaar.example.com" [ref=f7e587]:
+                      - generic [ref=f7e588]: +91 98118 77662
+                      - generic [ref=f7e589]: farhan@craftbazaar.example.com
+                    - cell "55 · Warm" [ref=f7e590]:
+                      - generic [ref=f7e591]:
+                        - generic [ref=f7e592]: "55"
+                        - text: · Warm
+                    - cell "Contacted" [ref=f7e593]:
+                      - combobox "Stage for Farhan Qureshi" [ref=f7e594] [cursor=pointer]:
+                        - option "New"
+                        - option "Contacted" [selected]
+                        - option "Qualified"
+                        - option "Requirement Identified"
+                        - option "Quotation Sent"
+                        - option "Negotiation"
+                        - option "Won"
+                        - option "Lost"
+                    - cell "₹45,000" [ref=f7e595]
+                    - cell [ref=f7e596]:
+                      - generic [ref=f7e597]:
+                        - button "View 360" [ref=f7e598]
+                        - button "Edit Farhan Qureshi" [ref=f7e599]
+                        - button "Delete Farhan Qureshi" [ref=f7e603]
+                  - row [ref=f7e607]:
+                    - cell [ref=f7e608]:
+                      - button "Santhosh Individual client" [ref=f7e609]:
+                        - generic [aria-hidden] [ref=f7e611]: S
+                        - generic [ref=f7e612]:
+                          - generic [ref=f7e613]: Santhosh
+                          - generic [ref=f7e614]: Individual client
+                    - cell "+12345678086 12@gmail.com" [ref=f7e615]:
+                      - generic [ref=f7e616]: "+12345678086"
+                      - generic [ref=f7e617]: 12@gmail.com
+                    - cell "10 · Cold" [ref=f7e618]:
+                      - generic [ref=f7e619]:
+                        - generic [ref=f7e620]: "10"
+                        - text: · Cold
+                    - cell "Quotation Sent" [ref=f7e621]:
+                      - combobox "Stage for Santhosh" [ref=f7e622] [cursor=pointer]:
+                        - option "New"
+                        - option "Contacted"
+                        - option "Qualified"
+                        - option "Requirement Identified"
+                        - option "Quotation Sent" [selected]
+                        - option "Negotiation"
+                        - option "Won"
+                        - option "Lost"
+                    - cell "₹1,475" [ref=f7e623]
+                    - cell [ref=f7e624]:
+                      - generic [ref=f7e625]:
+                        - button "View 360" [ref=f7e626]
+                        - button "Edit Santhosh" [ref=f7e627]
+                        - button "Delete Santhosh" [ref=f7e631]
+                  - row [ref=f7e635]:
+                    - cell [ref=f7e636]:
+                      - button "Santhosh Individual client" [ref=f7e637]:
+                        - generic [aria-hidden] [ref=f7e639]: S
+                        - generic [ref=f7e640]:
+                          - generic [ref=f7e641]: Santhosh
+                          - generic [ref=f7e642]: Individual client
+                    - cell "+911234567860 1234@gmail.com" [ref=f7e643]:
+                      - generic [ref=f7e644]: "+911234567860"
+                      - generic [ref=f7e645]: 1234@gmail.com
+                    - cell "10 · Cold" [ref=f7e646]:
+                      - generic [ref=f7e647]:
+                        - generic [ref=f7e648]: "10"
+                        - text: · Cold
+                    - cell "Quotation Sent" [ref=f7e649]:
+                      - combobox "Stage for Santhosh" [ref=f7e650] [cursor=pointer]:
+                        - option "New"
+                        - option "Contacted"
+                        - option "Qualified"
+                        - option "Requirement Identified"
+                        - option "Quotation Sent" [selected]
+                        - option "Negotiation"
+                        - option "Won"
+                        - option "Lost"
+                    - cell "₹1,475" [ref=f7e651]
+                    - cell [ref=f7e652]:
+                      - generic [ref=f7e653]:
+                        - button "View 360" [ref=f7e654]
+                        - button "Edit Santhosh" [ref=f7e655]
+                        - button "Delete Santhosh" [ref=f7e659]
+                  - row [ref=f7e663]:
+                    - cell [ref=f7e664]:
+                      - button "Aarav Mehta Individual client" [ref=f7e665]:
+                        - generic [aria-hidden] [ref=f7e667]: AM
+                        - generic [ref=f7e668]:
+                          - generic [ref=f7e669]: Aarav Mehta
+                          - generic [ref=f7e670]: Individual client
+                    - cell "+919988776655 phase4verify2026@example.com" [ref=f7e671]:
+                      - generic [ref=f7e672]: "+919988776655"
+                      - generic [ref=f7e673]: phase4verify2026@example.com
+                    - cell "10 · Cold" [ref=f7e674]:
+                      - generic [ref=f7e675]:
+                        - generic [ref=f7e676]: "10"
+                        - text: · Cold
+                    - cell "Quotation Sent" [ref=f7e677]:
+                      - combobox "Stage for Aarav Mehta" [ref=f7e678] [cursor=pointer]:
+                        - option "New"
+                        - option "Contacted"
+                        - option "Qualified"
+                        - option "Requirement Identified"
+                        - option "Quotation Sent" [selected]
+                        - option "Negotiation"
+                        - option "Won"
+                        - option "Lost"
+                    - cell "₹0" [ref=f7e679]
+                    - cell [ref=f7e680]:
+                      - generic [ref=f7e681]:
+                        - button "View 360" [ref=f7e682]
+                        - button "Edit Aarav Mehta" [ref=f7e683]
+                        - button "Delete Aarav Mehta" [ref=f7e687]
+                  - row [ref=f7e691]:
+                    - cell [ref=f7e692]:
+                      - button "shipping cricket bat Individual client" [ref=f7e693]:
+                        - generic [aria-hidden] [ref=f7e695]: SC
+                        - generic [ref=f7e696]:
+                          - generic [ref=f7e697]: shipping cricket bat
+                          - generic [ref=f7e698]: Individual client
+                    - cell "+919840112345 rajesh.kumar@gmail.com" [ref=f7e699]:
+                      - generic [ref=f7e700]: "+919840112345"
+                      - generic [ref=f7e701]: rajesh.kumar@gmail.com
+                    - cell "10 · Cold" [ref=f7e702]:
+                      - generic [ref=f7e703]:
+                        - generic [ref=f7e704]: "10"
+                        - text: · Cold
+                    - cell "Quotation Sent" [ref=f7e705]:
+                      - combobox "Stage for shipping cricket bat" [ref=f7e706] [cursor=pointer]:
+                        - option "New"
+                        - option "Contacted"
+                        - option "Qualified"
+                        - option "Requirement Identified"
+                        - option "Quotation Sent" [selected]
+                        - option "Negotiation"
+                        - option "Won"
+                        - option "Lost"
+                    - cell "₹0" [ref=f7e707]
+                    - cell [ref=f7e708]:
+                      - generic [ref=f7e709]:
+                        - button "View 360" [ref=f7e710]
+                        - button "Edit shipping cricket bat" [ref=f7e711]
+                        - button "Delete shipping cricket bat" [ref=f7e715]
+              - paragraph [ref=f7e719]: Showing 7 of 7 leads · Select a name to view details

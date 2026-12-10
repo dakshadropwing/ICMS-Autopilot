@@ -239,14 +239,18 @@ def list_assignment_history(db: Session, *, tenant_id: int, conversation_id: int
     )
 
 
-def reclaim_stale_assignments(db: Session, *, stale_after_minutes: int = DEFAULT_STALE_AFTER_MINUTES) -> Dict[str, Any]:
+def reclaim_stale_assignments(
+    db: Session,
+    *,
+    stale_after_minutes: int = DEFAULT_STALE_AFTER_MINUTES,
+    tenant_enabled_fn=None,
+) -> Dict[str, Any]:
     """System-initiated recovery policy: a conversation claimed by a human
     with NO activity at all (customer, AI-blocked-state, or staff reply —
     `last_message_at` is bumped by any of them) for `stale_after_minutes` is
     released back to the "pending_human" queue, never silently left
-    orphaned after a staff disconnect or a process restart. Runs globally
-    across all tenants in one tick — no per-tenant parameter exists for this
-    policy today (see app/core/scheduler.py for the real scheduled job)."""
+    orphaned after a staff disconnect or a process restart. When `tenant_enabled_fn`
+    is provided by the scheduler, tenants with `ai_customer_concierge` OFF are skipped."""
     cutoff = datetime.datetime.utcnow() - datetime.timedelta(minutes=stale_after_minutes)
     stale = (
         db.query(AIConversation)
@@ -255,6 +259,8 @@ def reclaim_stale_assignments(db: Session, *, stale_after_minutes: int = DEFAULT
     )
     reclaimed_ids: List[int] = []
     for conv in stale:
+        if tenant_enabled_fn is not None and conv.tenant_id is not None and not tenant_enabled_fn(conv.tenant_id):
+            continue
         from_user_id = conv.assigned_to_id
         updated = (
             db.query(AIConversation)

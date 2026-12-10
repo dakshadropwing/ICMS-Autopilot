@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.deps import get_db, get_tenant_id, require_role
+from app.core.tenant import require_tenant_feature
 from app.middleware import limiter
 from app.models.user import User
 from app.schemas.ai import VendorAgentRequestIn, VendorAgentResponse
@@ -19,7 +20,11 @@ from app.services import ai_vendor_service
 # Mirrors app/api/vendor_bills.py::ALLOWED_ROLES exactly.
 ALLOWED_ROLES = ("superadmin", "admin", "finance", "operations")
 
-router = APIRouter(prefix="/ai/vendor", tags=["ai-vendor"])
+router = APIRouter(
+    prefix="/ai/vendor",
+    tags=["ai-vendor"],
+    dependencies=[Depends(require_tenant_feature("ai_ops_copilot"))],
+)
 
 
 @router.post("/message", response_model=VendorAgentResponse)

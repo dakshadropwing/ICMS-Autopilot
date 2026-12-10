@@ -52,6 +52,49 @@ class AutomationEngine:
         """Clears all registered rules."""
         self.rules.clear()
 
+    def _tenant_rule_allowed(self, rule_id: str, db: Optional[Session], tenant_id: Optional[int]) -> bool:
+        """Check TenantFeature.config allow/deny workflow overrides when AUTO-FLOW config customizes rules."""
+        if db is None or tenant_id is None:
+            return True
+        import json
+        from app.models.tenant import TenantFeature
+        tf = db.query(TenantFeature).filter(
+            TenantFeature.tenant_id == int(tenant_id),
+            TenantFeature.feature_key == "automation_workflows",
+        ).first()
+        if not tf or not tf.config:
+            return True
+        try:
+            cfg = json.loads(tf.config) if isinstance(tf.config, str) else tf.config
+        except Exception:
+            return True
+        if not isinstance(cfg, dict):
+            return True
+        disabled = cfg.get("disabled_workflows") or []
+        if isinstance(disabled, list) and rule_id in disabled:
+            return False
+        enabled = cfg.get("enabled_workflows")
+        if isinstance(enabled, list) and enabled and "all" not in enabled and rule_id not in enabled:
+            return False
+        return True
+
+    def _check_automation_enabled(self, event: AutomationEvent, db: Optional[Session]) -> Optional[Dict[str, Any]]:
+        if db is None:
+            return None
+        tid = (event.payload or {}).get("tenant_id")
+        if tid is None:
+            return None
+        from app.core.tenant import has_tenant_feature
+        if not has_tenant_feature(db, int(tid), "automation_workflows"):
+            logger.info("Automation skipped for tenant=%s event=%s: AUTO-FLOW disabled.", tid, event.event_type)
+            return {
+                "status": "skipped",
+                "reason": "feature_disabled:automation_workflows",
+                "event_id": event.event_id,
+                "executed_rules_count": 0,
+            }
+        return None
+
     async def process_event_async(
         self,
         event: AutomationEvent,
@@ -60,6 +103,10 @@ class AutomationEngine:
         """
         Asynchronously processes an event with idempotency deduplication and action execution.
         """
+        blocked = self._check_automation_enabled(event, db)
+        if blocked is not None:
+            return blocked
+
         # 1. Idempotency Lock Check
         acquired, lock_key = self.idempotency_mgr.acquire_event_lock(
             event_type=event.event_type,
@@ -75,10 +122,13 @@ class AutomationEngine:
                 "lock_key": lock_key,
             }
 
+        tid = (event.payload or {}).get("tenant_id")
+        tid_int = int(tid) if tid is not None else None
+
         # 2. Rule Resolution
         matching_rules = [
             r for r in self.rules.values()
-            if r.enabled and r.trigger_event_type == event.event_type
+            if r.enabled and r.trigger_event_type == event.event_type and self._tenant_rule_allowed(r.rule_id, db, tid_int)
         ]
 
         if not matching_rules:
@@ -126,6 +176,10 @@ class AutomationEngine:
         db: Optional[Session] = None,
     ) -> Dict[str, Any]:
         """Synchronous runner for testing and blocking workflows."""
+        blocked = self._check_automation_enabled(event, db)
+        if blocked is not None:
+            return blocked
+
         acquired, lock_key = self.idempotency_mgr.acquire_event_lock(
             event_type=event.event_type,
             entity_id=event.entity_id,
@@ -138,9 +192,12 @@ class AutomationEngine:
                 "event_id": event.event_id,
             }
 
+        tid = (event.payload or {}).get("tenant_id")
+        tid_int = int(tid) if tid is not None else None
+
         matching_rules = [
             r for r in self.rules.values()
-            if r.enabled and r.trigger_event_type == event.event_type
+            if r.enabled and r.trigger_event_type == event.event_type and self._tenant_rule_allowed(r.rule_id, db, tid_int)
         ]
 
         executed_reports = []
@@ -183,7 +240,12 @@ class AutomationEngine:
 
         sent_via = []
         if lead and lead.phone:
-            res = send_whatsapp_message(recipient_phone=lead.phone, message=text, db=db)
+            res = send_whatsapp_message(
+                recipient_phone=lead.phone,
+                message=text,
+                db=db,
+                tenant_id=getattr(quote, "tenant_id", None),
+            )
             if res.success:
                 sent_via.append("whatsapp")
         if lead and lead.email:

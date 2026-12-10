@@ -25,7 +25,8 @@ export default function Logo({
   className = '',
 }: LogoProps) {
   const { config } = useTenantConfig();
-  const displayName = config?.branding?.white_label_portal_name || config?.company_name || 'UniEx Courier';
+  const customBrand = config?.branding?.white_label_portal_name || config?.company_name;
+  const displayName = customBrand || 'ICMS-AUTOPILOT';
 
   // White-label tenant uploaded logo always takes precedence
   if (config?.branding?.logo_url) {
@@ -46,7 +47,7 @@ export default function Logo({
     <div
       className={`inline-flex items-center gap-2.5 select-none ${className}`}
       style={{ height: h }}
-      aria-label="UniEx Courier — International Express & Cargo"
+      aria-label={`${displayName} — International Express & Cargo`}
     >
       {/* High-Resolution Dynamic Express Emblem Icon */}
       <div
@@ -113,15 +114,17 @@ export default function Logo({
               isLight ? 'text-white' : 'text-slate-900'
             }`}
           >
-            UniEx
+            {customBrand || 'ICMS'}
           </span>
-          <span
-            className={`font-bold tracking-tight font-sans ${titleSize} ${
-              isLight ? 'text-emerald-400' : 'text-emerald-700'
-            }`}
-          >
-            Courier
-          </span>
+          {!customBrand && (
+            <span
+              className={`font-bold tracking-tight font-sans ${titleSize} ${
+                isLight ? 'text-emerald-400' : 'text-emerald-700'
+              }`}
+            >
+              AUTOPILOT
+            </span>
+          )}
         </div>
         <span
           className={`font-bold tracking-widest uppercase font-sans mt-0.5 leading-tight ${subSize} ${

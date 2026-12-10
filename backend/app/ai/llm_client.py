@@ -3,6 +3,7 @@ Unified LLM Client abstraction supporting Google Gemini, OpenAI, Anthropic, Loca
 """
 
 import asyncio
+import contextvars
 import os
 import json
 import logging
@@ -14,6 +15,25 @@ import httpx
 from app.ai.config import ai_settings
 from app.ai.monitoring.circuit_breaker import AICircuitBreaker
 from app.ai.monitoring.cost_tracker import CostTracker
+from app.core.config import settings as core_settings
+
+_CURRENT_AI_TENANT_ID: contextvars.ContextVar[Optional[int]] = contextvars.ContextVar(
+    "current_ai_tenant_id",
+    default=None,
+)
+
+
+def set_ai_tenant_context(tenant_id: Optional[int]):
+    """Bind tenant_id for automatic LLM usage attribution and budget isolation."""
+    return _CURRENT_AI_TENANT_ID.set(tenant_id)
+
+
+def reset_ai_tenant_context(token) -> None:
+    _CURRENT_AI_TENANT_ID.reset(token)
+
+
+def get_ai_tenant_context() -> Optional[int]:
+    return _CURRENT_AI_TENANT_ID.get()
 
 logger = logging.getLogger("icms.ai.llm_client")
 
@@ -70,9 +90,9 @@ class LLMResponse:
 class LLMClient:
     def __init__(self, provider: Optional[str] = None):
         self.provider = provider or ai_settings.LLM_PROVIDER
-        self.gemini_key = ai_settings.GEMINI_API_KEY or os.getenv("GEMINI_API_KEY")
-        self.openai_key = ai_settings.OPENAI_API_KEY or os.getenv("OPENAI_API_KEY")
-        self.anthropic_key = ai_settings.ANTHROPIC_API_KEY or os.getenv("ANTHROPIC_API_KEY")
+        self.gemini_key = ai_settings.GEMINI_API_KEY or core_settings.GEMINI_API_KEY or os.getenv("GEMINI_API_KEY")
+        self.openai_key = ai_settings.OPENAI_API_KEY or core_settings.OPENAI_API_KEY or os.getenv("OPENAI_API_KEY")
+        self.anthropic_key = ai_settings.ANTHROPIC_API_KEY or core_settings.ANTHROPIC_API_KEY or os.getenv("ANTHROPIC_API_KEY")
 
     async def _invoke_provider(
         self,
@@ -118,28 +138,44 @@ class LLMClient:
         temperature: float = 0.3,
         max_tokens: int = 1500,
         tools: Optional[List[Dict[str, Any]]] = None,
+        tenant_id: Optional[int] = None,
     ) -> LLMResponse:
         """Generate a response using the configured provider with quota alerting and bounded failover.
 
         `LLM_PROVIDER=mock` is a deliberate, explicit dev/test configuration —
-        it always returns the deterministic mock engine below. Any other
-        configured provider is real: if retries exhaust or quota returns HTTP 402,
-        a configured secondary provider (`LLM_FALLBACK_PROVIDER`) is attempted; if no
-        backup succeeds, raises `LLMProviderError` (never fabricating canned text).
+        blocked in production (`settings.is_production`). Any other configured provider
+        is real: enforces per-tenant/global AI budget limits before calling, and if
+        retries exhaust or quota returns HTTP 402, attempts `LLM_FALLBACK_PROVIDER`;
+        if no backup succeeds, raises `LLMProviderError`.
         """
         provider = self.provider.lower()
+        effective_tenant_id = tenant_id if tenant_id is not None else get_ai_tenant_context()
+
+        from app.core.feature_flags import is_global_ai_enabled
+        if not is_global_ai_enabled():
+            raise LLMProviderError(provider, "AI capabilities are disabled globally via kill switch.")
 
         if provider == "mock":
+            env_name = (getattr(core_settings, "ENV", "development") or "development").strip().lower()
+            if (
+                core_settings.is_production
+                or env_name == "staging"
+                or not getattr(core_settings, "AI_ALLOW_MOCK_PROVIDER", True)
+            ):
+                raise LLMProviderError("mock", f"Mock LLM provider cannot be used in {env_name} or when disabled.")
             return self._generate_mock_response(messages, system_prompt, tools)
 
-        if not AICircuitBreaker.check_budget_available():
-            _emit_critical_ops_alert("BUDGET_CIRCUIT_OPEN", f"provider={provider} daily budget exceeded")
+        if not AICircuitBreaker.check_budget_available(tenant_id=effective_tenant_id):
+            _emit_critical_ops_alert(
+                "BUDGET_CIRCUIT_OPEN",
+                f"provider={provider} tenant_id={effective_tenant_id} daily budget exceeded",
+            )
             raise LLMProviderError(provider, "AI daily budget limit exceeded (circuit breaker open).")
 
         started = time.monotonic()
         try:
             resp = await self._invoke_provider(provider, messages, system_prompt, temperature, max_tokens, tools)
-            return self._record_telemetry(resp, started)
+            return self._record_telemetry(resp, started, tenant_id=effective_tenant_id)
         except Exception as primary_exc:
             status_code = getattr(getattr(primary_exc, "response", None), "status_code", None)
             if status_code == 402:
@@ -153,7 +189,7 @@ class LLMClient:
                 try:
                     fb_started = time.monotonic()
                     fb_resp = await self._invoke_provider(fb, messages, system_prompt, temperature, max_tokens, tools)
-                    return self._record_telemetry(fb_resp, fb_started)
+                    return self._record_telemetry(fb_resp, fb_started, tenant_id=effective_tenant_id)
                 except Exception as fb_exc:
                     _emit_critical_ops_alert("FAILOVER_FAILED", f"primary={provider} fallback={fb} err={fb_exc}")
                     raise LLMProviderError(provider, f"{primary_exc}; fallback {fb} also failed: {fb_exc}") from fb_exc
@@ -236,7 +272,12 @@ class LLMClient:
         usage = raw.get("usage") or {}
         return int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)
 
-    def _record_telemetry(self, resp: LLMResponse, started: float) -> LLMResponse:
+    def _record_telemetry(
+        self,
+        resp: LLMResponse,
+        started: float,
+        tenant_id: Optional[int] = None,
+    ) -> LLMResponse:
         prompt_tokens, completion_tokens = self._extract_tokens(resp.provider, resp.raw)
         cost_inr = 0.0
         if prompt_tokens > 0 or completion_tokens > 0:
@@ -244,8 +285,10 @@ class LLMClient:
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
                 agent_name=resp.provider,
+                tenant_id=tenant_id,
+                model=resp.model,
             )
-            AICircuitBreaker.check_budget_available()
+            AICircuitBreaker.check_budget_available(tenant_id=tenant_id)
         resp.usage = {
             "prompt_tokens": prompt_tokens,
             "completion_tokens": completion_tokens,
@@ -253,7 +296,8 @@ class LLMClient:
         resp.cost_inr = cost_inr
         latency_ms = round((time.monotonic() - started) * 1000.0, 1)
         logger.info(
-            "[LLM] provider=%s model=%s prompt_tokens=%s completion_tokens=%s cost_inr=%.6f latency_ms=%.1f",
+            "[LLM] tenant_id=%s provider=%s model=%s prompt_tokens=%s completion_tokens=%s cost_inr=%.6f latency_ms=%.1f",
+            tenant_id,
             resp.provider,
             resp.model,
             prompt_tokens,
@@ -271,7 +315,11 @@ class LLMClient:
         max_tokens: int,
         tools: Optional[List[Dict[str, Any]]],
     ) -> LLMResponse:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{ai_settings.GEMINI_MODEL}:generateContent?key={self.gemini_key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{ai_settings.GEMINI_MODEL}:generateContent"
+        headers = {
+            "x-goog-api-key": self.gemini_key,
+            "Content-Type": "application/json",
+        }
         contents = []
         for m in messages:
             role = "user" if m["role"] in ["user", "system"] else "model"
@@ -287,7 +335,7 @@ class LLMClient:
         if system_prompt:
             payload["systemInstruction"] = {"parts": [{"text": system_prompt}]}
 
-        data = await self._post_with_retry(url, json_payload=payload)
+        data = await self._post_with_retry(url, json_payload=payload, headers=headers)
         text = data["candidates"][0]["content"]["parts"][0]["text"]
         return LLMResponse(content=text, model=ai_settings.GEMINI_MODEL, provider="gemini", raw=data)
 
@@ -423,24 +471,10 @@ class LLMClient:
                 "Or simply type: `Calculate rate for 2.5 kg parcel from Mumbai to USA`."
             )
         elif "track" in query or "status" in query or "where is my" in query or "awb" in query:
-            match = re.search(r"(UNX-[A-Z0-9]+|BK-[A-Z0-9]+|\d{10,12})", last_user_msg, re.IGNORECASE)
-            if match:
-                tracking_id = match.group(1).upper()
-                text = (
-                    f"🔍 **Shipment Tracking Details for `{tracking_id}`**\n\n"
-                    f"- **Status**: 🚚 **In Transit (On Schedule)**\n"
-                    f"- **Service**: UniEx Express Air Priority\n"
-                    f"- **Origin**: Mumbai Hub (BOM)\n"
-                    f"- **Destination**: International Gateway\n"
-                    f"- **Estimated Delivery**: 2-3 business days\n"
-                    f"- **Latest Update**: Passed export customs clearance and departed sorting center.\n\n"
-                    f"Need to modify the delivery address or speak to a support agent?"
-                )
-            else:
-                text = (
-                    "Please provide your **Booking Number** (e.g., `BK-XXXX`) or **AWB / Tracking Number** (e.g., `UNX-12345678`), "
-                    "and I will look up the real-time status and delivery timeline for you immediately!"
-                )
+            text = (
+                "Shipment tracking must be checked against live tracking records via the tracking tool. "
+                "Please provide your Booking Number (e.g., `BK-...`) or AWB number to run a real lookup."
+            )
         elif "prohibit" in query or "allow" in query or "battery" in query or "liquid" in query or "medicine" in query or "customs" in query:
             text = (
                 "📋 **UniEx Customs & Prohibited Goods Guidelines**\n\n"
@@ -483,12 +517,8 @@ class LLMClient:
             )
         elif "human" in query or "agent" in query or "representative" in query or "escalat" in query or "complaint" in query or "talk to person" in query:
             text = (
-                "🚨 **Connecting You to UniEx Priority Human Support**\n\n"
-                "I have created an escalation ticket for you. A senior support specialist will take over this conversation.\n"
-                "- **Ticket Reference:** `ESC-98241`\n"
-                "- **Priority Level:** High\n"
-                "- **Estimated Response Time:** < 2 minutes\n\n"
-                "Please hold on while our agent joins the session."
+                "I can connect you with our human support team — please use the support escalation option "
+                "so a real ticket reference is created."
             )
         else:
             if rag_context:

@@ -20,10 +20,15 @@ class DocumentAIPipeline:
         filename: str = "document.pdf",
         shipment_context: Optional[Dict[str, Any]] = None,
         confidence_threshold: Optional[float] = None,
+        tenant_id: Optional[int] = None,
     ) -> DocumentValidationResult:
         """
         Processes uploaded document binary end-to-end.
         """
+        ctx = dict(shipment_context or {})
+        if tenant_id is not None:
+            ctx.setdefault("tenant_id", int(tenant_id))
+
         # 1. OCR text extraction
         text, ocr_conf = OCREngine.extract_text_from_bytes(file_bytes, filename=filename)
 
@@ -47,6 +52,6 @@ class DocumentAIPipeline:
         return DocumentValidator.validate_document(
             extracted_data=extracted_dict,
             doc_type=doc_type,
-            shipment_context=shipment_context,
+            shipment_context=ctx,
             confidence_threshold=confidence_threshold,
         )

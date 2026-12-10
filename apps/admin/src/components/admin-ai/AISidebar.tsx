@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import type { AdminAIHistoryResponse, AdminAIWorkSessionSummary } from '@uniex/api-client';
 import AIConversationHistory from './AIConversationHistory';
+import FullScreenPortal from '../FullScreenPortal';
 import {
   Sparkles,
   SquarePen,
@@ -61,13 +62,13 @@ export default function AISidebar({
   const innerContent = (isCompactRail: boolean) => (
     <div className="flex h-full flex-col bg-[#070A10] text-slate-200">
       {/* Top Brand & Collapse */}
-      <div className="flex h-13 items-center justify-between border-b border-white/[0.06] px-3">
+      <div className="flex h-14 items-center justify-between border-b border-white/[0.06] px-3.5">
         {!isCompactRail && (
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1F7A3D] text-white">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1F7A3D] text-white shadow-sm">
               <Sparkles className="h-4 w-4" />
             </div>
-            <span className="text-sm font-semibold tracking-tight text-white">UniEx AI</span>
+            <span className="text-sm font-semibold tracking-tight text-white">ICMS-AUTOPILOT</span>
           </div>
         )}
 
@@ -96,7 +97,7 @@ export default function AISidebar({
             if (mobileOpen) onCloseMobile();
           }}
           title="New Chat"
-          className={`flex w-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-white/[0.08] ${
+          className={`flex w-full items-center gap-2.5 rounded-xl border border-emerald-500/25 bg-[#1F7A3D]/15 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1F7A3D]/25 ${
             isCompactRail ? 'justify-center px-0' : ''
           }`}
         >
@@ -250,7 +251,7 @@ export default function AISidebar({
       {/* Desktop persistent collapsible rail */}
       <aside
         className={`hidden shrink-0 border-r border-white/[0.07] transition-all duration-200 lg:block ${
-          collapsed ? 'w-14' : 'w-64'
+          collapsed ? 'w-14' : 'w-[272px]'
         }`}
       >
         {innerContent(collapsed)}
@@ -258,12 +259,14 @@ export default function AISidebar({
 
       {/* Mobile slide-out drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="fixed inset-0 bg-black/60" onClick={onCloseMobile} />
-          <aside className="relative z-10 h-full w-72 border-r border-white/10">
-            {innerContent(false)}
-          </aside>
-        </div>
+        <FullScreenPortal>
+          <div className="fixed inset-0 z-[60] flex lg:hidden">
+            <div className="fixed inset-0 bg-black/60" onClick={onCloseMobile} />
+            <aside className="relative z-10 h-full w-72 border-r border-white/10">
+              {innerContent(false)}
+            </aside>
+          </div>
+        </FullScreenPortal>
       )}
     </>
   );

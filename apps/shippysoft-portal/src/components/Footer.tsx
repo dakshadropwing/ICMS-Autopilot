@@ -37,7 +37,7 @@ export default function Footer() {
   const companyName =
     config?.branding?.white_label_portal_name ||
     config?.company_name ||
-    (isShippySoft ? 'Shippy Soft' : 'UniEx Courier');
+    (isShippySoft ? 'Shippy Soft' : 'ICMS-AUTOPILOT');
   const contactEmail = config?.email ?? null;
   const contactPhone = config?.phone ?? null;
 

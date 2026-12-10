@@ -86,6 +86,7 @@ class PartnerZone(Base):
     partner_code = Column(String(50), index=True, nullable=False)
     match_type = Column(String(20), default="COUNTRY", nullable=False)
     match_value = Column(String(120), index=True, nullable=False)
+    origin_country = Column(String(120), nullable=True)
     country = Column(String(120), nullable=True)  # owning country for postcode rows
     zone = Column(String(30), nullable=False)     # 'A', '7', 'Zone 2'
     service = Column(String(60), nullable=True)   # SELF, PREMIUM GROUND, ... (optional)

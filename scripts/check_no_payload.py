@@ -1,63 +1,117 @@
 #!/usr/bin/env python3
-"""Fail if tracked source looks like the 2026-11 supply-chain loader.
+"""Fail if tracked source looks like a supply-chain loader or auto-run task.
 
 Checks tracked files only (git ls-files):
-  1. a file named `init` with no extension
-  2. `node init` / `node ./init` in any package.json
-  3. any source-style file with a line over MAX_LINE characters
-  4. known loader markers (.npm-ws, the C2 address)
-Generated/vendored output is skipped for check 3.
+  1. a file named `init` (or `init.js`/`init.mjs`/`init.cjs`)
+  2. `node init` / `node ./init` or `.orc` references in any package.json
+  3. VS Code folder-open auto-run tasks or allowAutomaticTasks enabled
+  4. non-font files inside font/fonts directories
+  5. `.orc` disguised loader files anywhere
+  6. oversized or loader-bearing `postcss.config.*` / `babel.config.*`
+  7. obfuscation patterns (>100 hex lookups), known markers, or lines > MAX_LINE
 """
+import os
 import re
 import subprocess
 import sys
+from typing import Iterable, List, Tuple
 
 MAX_LINE = 2000
+CONFIG_MAX_LINE = 1000
 SOURCE = re.compile(r"\.(m?js|cjs|jsx?|tsx?|py|sh|ya?ml|toml|cfg|ini|mjs)$")
 SKIP_LONG = re.compile(
     r"((^|/)(out|dist|build|\.next|node_modules|public|docs?)/|\.min\.|"
     r"\.d\.ts$|package-lock|pnpm-lock|/migrations?/)"
 )
 MARKERS = (b".npm-ws", b"95.135.181.151")
-# file types that are never legitimate in this repo (the loader hid in a fake font file)
 DENY_EXT = re.compile(r"\.(orc)$", re.I)
+INIT_LOADER = re.compile(r"(^|/)init(\.(m?js|cjs))?$", re.I)
+FONT_DIR = re.compile(r"(^|/)fonts?/", re.I)
+FONT_ALLOWED_EXT = re.compile(r"\.(woff2?|ttf|otf|eot|svg)$", re.I)
+BUILD_CFG = re.compile(r"(^|/)(postcss|babel)\.config\.(m?js|cjs|js|ts)$", re.I)
+BUILD_CFG_SUSPECT = re.compile(rb"(\beval\s*\(|\bnew\s+Function\b|child_process|\bexecSync\b|\bspawnSync\b)")
+VSCODE_TASK_AUTORUN = re.compile(rb'"runOn"\s*:\s*"folderOpen"|folderOpen', re.I)
+VSCODE_AUTO_TASKS = re.compile(rb'"task\.allowAutomaticTasks"\s*:\s*(true|"(on|always)")', re.I)
 GENERATED = re.compile(r"((^|/)(out|dist|build|\.next|node_modules)/|\.min\.(js|css)$|\.map$|\.d\.ts$)")
-BINARY = re.compile(r"\.(png|jpe?g|gif|ico|webp|svg|woff2?|ttf|otf|eot|mp4|webm|glb|zip|gz|pdf|xlsx?|docx?|pptx?|db|pem|lock)$", re.I)
+BINARY = re.compile(
+    r"\.(png|jpe?g|gif|ico|webp|svg|woff2?|ttf|otf|eot|mp4|webm|glb|zip|gz|pdf|xlsx?|docx?|pptx?|db|pem|lock)$",
+    re.I,
+)
 
 
-def main() -> int:
+def check_blob(path: str, data: bytes) -> List[str]:
+    """Inspect a single repo-relative file path and its bytes; return violation strings."""
+    bad: List[str] = []
+    norm = path.replace("\\", "/")
+
+    if INIT_LOADER.search(norm):
+        bad.append(f"{norm}: forbidden init loader filename")
+        return bad
+    if DENY_EXT.search(norm):
+        bad.append(f"{norm}: forbidden file type (loader disguise)")
+        return bad
+    if FONT_DIR.search(norm) and not FONT_ALLOWED_EXT.search(norm):
+        bad.append(f"{norm}: non-font file inside font directory")
+        return bad
+
+    if norm.startswith("scripts/check_no_payload.py") or norm.startswith("scripts/test_check_no_payload.py"):
+        return bad
+
+    if norm.endswith("package.json"):
+        if re.search(rb"node\s+(\./)?init\b", data):
+            bad.append(f"{norm}: runs 'node init'")
+        if re.search(rb"\.orc\b", data):
+            bad.append(f"{norm}: references .orc payload")
+
+    if norm.endswith(".vscode/tasks.json") or norm == "tasks.json" or norm.endswith("/tasks.json"):
+        if VSCODE_TASK_AUTORUN.search(data):
+            bad.append(f"{norm}: task configured to run automatically on folder open")
+    if norm.endswith(".vscode/settings.json") and VSCODE_AUTO_TASKS.search(data):
+        bad.append(f"{norm}: task.allowAutomaticTasks enabled")
+
+    if BUILD_CFG.search(norm):
+        longest_cfg = max((len(line) for line in data.split(b"\n")), default=0)
+        if longest_cfg > CONFIG_MAX_LINE:
+            bad.append(f"{norm}: build config line of {longest_cfg} chars (limit {CONFIG_MAX_LINE})")
+        if BUILD_CFG_SUSPECT.search(data):
+            bad.append(f"{norm}: suspicious dynamic execution in build config")
+
+    if not BINARY.search(norm) and not GENERATED.search(norm) and b"\0" not in data[:4096]:
+        hexn = len(re.findall(rb"0x[0-9a-f]{2,4}\b", data))
+        if hexn > 100:
+            bad.append(f"{norm}: obfuscation pattern ({hexn} hex lookups)")
+
+    for marker in MARKERS:
+        if marker in data:
+            bad.append(f"{norm}: loader marker {marker.decode()}")
+
+    if SOURCE.search(norm) and not SKIP_LONG.search(norm):
+        longest = max((len(line) for line in data.split(b"\n")), default=0)
+        if longest > MAX_LINE:
+            bad.append(f"{norm}: line of {longest} chars (limit {MAX_LINE})")
+
+    return bad
+
+
+def check_entries(entries: Iterable[Tuple[str, bytes]]) -> List[str]:
+    bad: List[str] = []
+    for path, data in entries:
+        bad.extend(check_blob(path, data))
+    return bad
+
+
+def main(argv: List[str] | None = None) -> int:
     files = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
-    bad = []
+    entries: List[Tuple[str, bytes]] = []
     for f in filter(None, files):
-        if f == "init" or f.endswith("/init"):
-            bad.append(f"{f}: file named 'init'")
-            continue
-        if DENY_EXT.search(f):
-            bad.append(f"{f}: forbidden file type (loader disguise)")
+        if not os.path.isfile(f):
             continue
         try:
-            data = open(f, "rb").read()
+            with open(f, "rb") as fh:
+                entries.append((f, fh.read()))
         except OSError:
             continue
-        if f.endswith("package.json") and re.search(rb"node\s+(\./)?init\b", data):
-            bad.append(f"{f}: runs 'node init'")
-        if f.startswith("scripts/check_no_payload.py"):
-            continue
-        if f.endswith(".vscode/tasks.json") and re.search(rb"folderOpen", data):
-            bad.append(f"{f}: task runs automatically on folder open")
-        if f.endswith(".vscode/settings.json") and re.search(rb'"task\.allowAutomaticTasks"\s*:\s*true', data):
-            bad.append(f"{f}: allowAutomaticTasks is true")
-        if not BINARY.search(f) and not GENERATED.search(f) and b"\0" not in data[:4096]:
-            hexn = len(re.findall(rb"0x[0-9a-f]{2,4}\b", data))
-            if hexn > 100:
-                bad.append(f"{f}: obfuscation pattern ({hexn} hex lookups)")
-        for m in MARKERS:
-            if m in data:
-                bad.append(f"{f}: loader marker {m.decode()}")
-        if SOURCE.search(f) and not SKIP_LONG.search(f):
-            longest = max((len(l) for l in data.split(b"\n")), default=0)
-            if longest > MAX_LINE:
-                bad.append(f"{f}: line of {longest} chars (limit {MAX_LINE})")
+    bad = check_entries(entries)
     for b in bad:
         print("PAYLOAD-CHECK FAIL:", b)
     return 1 if bad else 0

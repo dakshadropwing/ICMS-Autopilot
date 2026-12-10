@@ -9,6 +9,7 @@ import type {
 import AITaskCard from './AITaskCard';
 import AIActionConfirmation from './AIActionConfirmation';
 import AISecureHandoffCard from './AISecureHandoffCard';
+import FullScreenPortal from '../FullScreenPortal';
 import { X, Pause, Play, Plus, RefreshCw } from 'lucide-react';
 
 export default function AITaskQueueDrawer({
@@ -61,8 +62,9 @@ export default function AITaskQueueDrawer({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-[1px]" onClick={onClose} />
+    <FullScreenPortal>
+      <div className="fixed inset-0 z-[60] flex justify-end">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-[1px]" onClick={onClose} />
 
       <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-white/10 bg-[#0A0E16] text-slate-100 shadow-2xl">
         <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3.5">
@@ -174,7 +176,7 @@ export default function AITaskQueueDrawer({
 
           {tasks.length === 0 ? (
             <div className="rounded-xl border border-dashed border-white/10 p-6 text-center text-xs text-slate-400">
-              No {filter === 'open' ? 'open ' : ''}tasks in this work session. Ask UniEx in chat for today&apos;s report or pending work to start a guided run.
+              No {filter === 'open' ? 'open ' : ''}tasks in this work session. Ask ICMS-AUTOPILOT in chat for today&apos;s report or pending work to start a guided run.
             </div>
           ) : (
             tasks.map((task) => (
@@ -193,6 +195,7 @@ export default function AITaskQueueDrawer({
           )}
         </div>
       </aside>
-    </div>
+      </div>
+    </FullScreenPortal>
   );
 }

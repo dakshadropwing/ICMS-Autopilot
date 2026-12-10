@@ -11,6 +11,7 @@ from app.ai.tools.payment_tools import calculate_aging_bucket
 
 
 class AccountsAnalysisInput(BaseModel):
+    tenant_id: Optional[int] = None
     customer_id: int
     customer_name: str
     customer_email: str

@@ -1,0 +1,234 @@
+- generic [active] [ref=f3e10]:
+  - button "Open Next.js Dev Tools" [ref=f3e6] [cursor=pointer]
+  - alert [ref=f3e11]
+  - generic [ref=f3e12]:
+    - complementary [ref=f3e13]:
+      - button "Collapse sidebar" [ref=f3e14] [cursor=pointer]
+      - generic [ref=f3e19]:
+        - link "ICMS-AUTOPILOT Tenant Admin" [ref=f3e20] [cursor=pointer]:
+          - /url: /
+          - generic [ref=f3e24]:
+            - generic [ref=f3e25]: ICMS-AUTOPILOT
+            - generic [ref=f3e26]: Tenant Admin
+        - button "Switch to light mode" [ref=f3e28]
+      - navigation [ref=f3e36]:
+        - generic [ref=f3e37]:
+          - button "Operations & Logistics" [expanded] [ref=f3e38] [cursor=pointer]
+          - generic [ref=f3e46]:
+            - link "Overview" [ref=f3e47] [cursor=pointer]:
+              - /url: /
+            - link "Shipments" [ref=f3e55] [cursor=pointer]:
+              - /url: /shipments/
+            - link "New Booking" [ref=f3e62] [cursor=pointer]:
+              - /url: /booking/
+            - link "Manifest & Bags" [ref=f3e67] [cursor=pointer]:
+              - /url: /manifest/
+            - link "Fleet & Executives" [ref=f3e73] [cursor=pointer]:
+              - /url: /pickup-executives/
+            - link "Day-End Report" [ref=f3e81] [cursor=pointer]:
+              - /url: /reports/day-end/
+            - link "Claims & Disputes" [ref=f3e87] [cursor=pointer]:
+              - /url: /claims/
+        - generic [ref=f3e92]:
+          - button "Hub Operations" [expanded] [ref=f3e93] [cursor=pointer]
+          - generic [ref=f3e102]:
+            - link "Hub Workspaces" [ref=f3e103] [cursor=pointer]:
+              - /url: /hubs/
+            - link "Hub Reports" [ref=f3e110] [cursor=pointer]:
+              - /url: /hub-reports/
+        - generic [ref=f3e115]:
+          - button "Sales & CRM" [expanded] [ref=f3e116] [cursor=pointer]
+          - generic [ref=f3e125]:
+            - link "Leads & Pipeline" [ref=f3e126] [cursor=pointer]:
+              - /url: /crm/
+            - link "Leads List" [ref=f3e134] [cursor=pointer]:
+              - /url: /crm/leads/
+            - link "Quotations" [ref=f3e141] [cursor=pointer]:
+              - /url: /crm/quotes/
+            - link "Customers" [ref=f3e147] [cursor=pointer]:
+              - /url: /customers/
+            - link "Analytics" [ref=f3e155] [cursor=pointer]:
+              - /url: /analytics/
+        - generic [ref=f3e160]:
+          - button "Finance & Pricing" [expanded] [ref=f3e161] [cursor=pointer]
+          - generic [ref=f3e170]:
+            - link "Overview" [ref=f3e171] [cursor=pointer]:
+              - /url: /finance/
+            - link "Proforma Invoices" [ref=f3e179] [cursor=pointer]:
+              - /url: /invoices/
+            - link "Payments" [ref=f3e185] [cursor=pointer]:
+              - /url: /payments/
+            - link "Vendor Bills" [ref=f3e190] [cursor=pointer]:
+              - /url: /vendor-bills/
+            - link "Pricing Console" [ref=f3e195] [cursor=pointer]:
+              - /url: /pricing/
+            - link "Incentives" [ref=f3e202] [cursor=pointer]:
+              - /url: /incentives/
+            - link "Wallet Lookup" [ref=f3e208] [cursor=pointer]:
+              - /url: /wallet/
+        - generic [ref=f3e214]:
+          - button "AI & Automation" [expanded] [ref=f3e215] [cursor=pointer]
+          - generic [ref=f3e224]:
+            - link "AI Command Center" [ref=f3e225] [cursor=pointer]:
+              - /url: /ai-assistant/
+            - link "AI Conversation Queue" [ref=f3e231] [cursor=pointer]:
+              - /url: /ai-assistant-console/
+        - generic [ref=f3e236]:
+          - button "Administration & Tools" [expanded] [ref=f3e237] [cursor=pointer]
+          - generic [ref=f3e245]:
+            - link "Staff Management" [ref=f3e246] [cursor=pointer]:
+              - /url: /staff/
+            - link "KYC Verification" [ref=f3e253] [cursor=pointer]:
+              - /url: /kyc/
+            - link "Promo Coupons" [ref=f3e259] [cursor=pointer]:
+              - /url: /coupons/
+            - link "Support Helpdesk" [ref=f3e265] [cursor=pointer]:
+              - /url: /support/
+            - link "Settings" [ref=f3e275] [cursor=pointer]:
+              - /url: /settings/
+            - link "Plan & Billing" [ref=f3e281] [cursor=pointer]:
+              - /url: /subscription/
+            - link "Plugins & Add-ons" [ref=f3e286] [cursor=pointer]:
+              - /url: /plugins/
+      - generic [ref=f3e300] [cursor=pointer]:
+        - generic [ref=f3e301]: A
+        - generic [ref=f3e302]:
+          - generic [ref=f3e303]: Arun Prakash
+          - generic [ref=f3e304]: admin@uniex.in
+        - button "Sign out" [ref=f3e305]
+    - generic [ref=f3e309]:
+      - banner [ref=f3e310]:
+        - generic [ref=f3e311]:
+          - 'generic "Tenant: ICMS-AUTOPILOT" [ref=f3e312]':
+            - generic [ref=f3e317]: ICMS-AUTOPILOT
+            - generic [ref=f3e318]: T-1
+          - generic [ref=f3e320]:
+            - textbox "Search..." [ref=f3e321]
+            - button "⌘K" [ref=f3e322] [cursor=pointer]
+        - generic [ref=f3e323]:
+          - link "Open ICMS-AUTOPILOT Command Center" [ref=f3e324] [cursor=pointer]:
+            - /url: /ai-assistant/
+            - generic [ref=f3e328]: AI Copilot
+          - button "Notifications" [ref=f3e330] [cursor=pointer]
+          - button "User profile menu" [ref=f3e336] [cursor=pointer]:
+            - generic [ref=f3e337]: A
+            - generic [ref=f3e338]:
+              - generic [ref=f3e339]: Arun Prakash
+              - generic [ref=f3e340]: Tenant Admin
+      - generic [ref=f3e343]:
+        - generic [ref=f3e344]:
+          - generic [ref=f3e348]:
+            - generic [ref=f3e349]: KYC Compliance Verification Active
+            - generic [ref=f3e350]: All corporate parcel exports above INR 15,000 require verified Aadhaar/PAN or IEC.
+            - link "Review KYC Queue" [ref=f3e351] [cursor=pointer]:
+              - /url: /kyc/
+          - button "Dismiss notification" [ref=f3e356]
+        - generic [ref=f3e360]:
+          - generic [ref=f3e364]:
+            - generic [ref=f3e365]: Peak Season International Linehaul Cutoffs
+            - generic [ref=f3e366]: MAA, BOM, and DEL Gateway manifests dispatch at 20:30 IST daily through December.
+            - link "Open Manifests" [ref=f3e367] [cursor=pointer]:
+              - /url: /manifest/
+          - button "Dismiss notification" [ref=f3e372]
+      - status [ref=f3e377]:
+        - generic [ref=f3e381]: Verify your business to keep your account in good standing
+        - link "Start verification" [ref=f3e382] [cursor=pointer]:
+          - /url: /business-kyc/
+        - button "Dismiss verification reminder" [ref=f3e383]
+      - main [ref=f3e387]:
+        - generic [ref=f3e389]:
+          - generic [ref=f3e390]:
+            - generic [ref=f3e391]:
+              - heading "Claims & Transit Disputes" [level=1] [ref=f3e392]
+              - paragraph [ref=f3e395]: Investigate customer transit damage & loss claims, manage 3PL insurer references, and issue instant wallet settlements.
+            - button "Refresh" [ref=f3e396]
+          - generic [ref=f3e402]:
+            - generic [ref=f3e403]:
+              - generic [ref=f3e404]: Total Claims
+              - generic [ref=f3e409]: "3"
+              - paragraph [ref=f3e410]: Recorded incidents across all shipments
+            - generic [ref=f3e411]:
+              - generic [ref=f3e412]: Open / In Review
+              - generic [ref=f3e417]: "2"
+              - paragraph [ref=f3e418]: Awaiting staff adjudication
+            - generic [ref=f3e419]:
+              - generic [ref=f3e420]: Approved & Settled
+              - generic [ref=f3e425]: "1"
+              - paragraph [ref=f3e426]: Claims resolved in customer favor
+            - generic [ref=f3e427]:
+              - generic [ref=f3e428]: Disbursed Payouts
+              - generic [ref=f3e433]: ₹2,800.00
+              - paragraph [ref=f3e434]: Total approved refund amounts
+          - generic [ref=f3e435]:
+            - generic [ref=f3e436]:
+              - button "All" [ref=f3e437]
+              - button "Pending" [ref=f3e438]
+              - button "In Review" [ref=f3e439]
+              - button "Approved" [ref=f3e440]
+              - button "Settled" [ref=f3e441]
+              - button "Rejected" [ref=f3e442]
+            - generic [ref=f3e443]:
+              - 'textbox "Search Claim #, Booking #, Consignee..." [ref=f3e448]'
+              - combobox [ref=f3e449]:
+                - option "All Claim Types" [selected]
+                - option "Damaged Goods"
+                - option "Lost Parcel"
+                - option "Severe Delay"
+                - option "Pilfered / Missing Items"
+                - option "Wrong Consignee"
+          - table [ref=f3e452]:
+            - rowgroup [ref=f3e453]:
+              - row [ref=f3e454]:
+                - 'columnheader "Claim # & Date" [ref=f3e455]'
+                - columnheader "Shipment Booking" [ref=f3e456]
+                - columnheader "Customer" [ref=f3e457]
+                - columnheader "Incident Type" [ref=f3e458]
+                - columnheader "Claimed vs Approved" [ref=f3e459]
+                - columnheader "Status" [ref=f3e460]
+                - columnheader "Actions" [ref=f3e461]
+            - rowgroup [ref=f3e462]:
+              - row [ref=f3e463]:
+                - cell "CLM-2026-0003 10 Dec 2026" [ref=f3e464]:
+                  - generic [ref=f3e465]: CLM-2026-0003
+                  - generic [ref=f3e466]: 10 Dec 2026
+                - cell "UX26070013" [ref=f3e467]
+                - cell "Rajesh Kumar +91 98401 12345" [ref=f3e469]:
+                  - generic [ref=f3e470]: Rajesh Kumar
+                  - generic [ref=f3e471]: +91 98401 12345
+                - cell "DAMAGED" [ref=f3e472]
+                - 'cell "₹3200.00 Approved: ₹2800.00" [ref=f3e474]':
+                  - generic [ref=f3e475]: ₹3200.00
+                  - generic [ref=f3e476]: "Approved: ₹2800.00"
+                - cell "Approved" [ref=f3e477]
+                - cell [ref=f3e482]:
+                  - button "Review" [ref=f3e483]
+              - row [ref=f3e486]:
+                - cell "CLM-2026-0002 10 Dec 2026" [ref=f3e487]:
+                  - generic [ref=f3e488]: CLM-2026-0002
+                  - generic [ref=f3e489]: 10 Dec 2026
+                - cell "UX26080006" [ref=f3e490]
+                - cell "Deepa Nair +91 98470 77889" [ref=f3e492]:
+                  - generic [ref=f3e493]: Deepa Nair
+                  - generic [ref=f3e494]: +91 98470 77889
+                - cell "DELAYED" [ref=f3e495]
+                - cell "₹1200.00 Pending review" [ref=f3e497]:
+                  - generic [ref=f3e498]: ₹1200.00
+                  - generic [ref=f3e499]: Pending review
+                - cell "In Review" [ref=f3e500]
+                - cell [ref=f3e504]:
+                  - button "Review" [ref=f3e505]
+              - row [ref=f3e508]:
+                - cell "CLM-2026-0001 10 Dec 2026" [ref=f3e509]:
+                  - generic [ref=f3e510]: CLM-2026-0001
+                  - generic [ref=f3e511]: 10 Dec 2026
+                - cell "UX26060003" [ref=f3e512]
+                - cell "Vikram Singh +91 98111 22334" [ref=f3e514]:
+                  - generic [ref=f3e515]: Vikram Singh
+                  - generic [ref=f3e516]: +91 98111 22334
+                - cell "DAMAGED" [ref=f3e517]
+                - cell "₹4500.00 Pending review" [ref=f3e519]:
+                  - generic [ref=f3e520]: ₹4500.00
+                  - generic [ref=f3e521]: Pending review
+                - cell "Pending" [ref=f3e522]
+                - cell [ref=f3e527]:
+                  - button "Review" [ref=f3e528]

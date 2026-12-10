@@ -66,6 +66,8 @@ services:
       REDIS_URL: redis://redis:6379/0
       ENV: production
       ALLOW_SQLITE_FALLBACK: "false"
+      ENABLE_IN_PROCESS_SCHEDULER: "false"
+      VECTOR_STORE_PATH: /app/uploads/rag/knowledge_store.json
       RELEASE: ${RELEASE:-unknown}
     volumes:
       - uniex_uploads:/app/uploads
@@ -98,6 +100,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       ENV: production
       ALLOW_SQLITE_FALLBACK: "false"
+      VECTOR_STORE_PATH: /app/uploads/rag/knowledge_store.json
     volumes:
       - uniex_uploads:/app/uploads
     depends_on:
@@ -114,6 +117,35 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
+
+  # ── Celery Beat Scheduler ────────────────────────────────────────────────────
+  beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: uniex_beat
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the deployment environment}
+      REDIS_URL: redis://redis:6379/0
+      ENV: production
+      ALLOW_SQLITE_FALLBACK: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      worker:
+        condition: service_healthy
+    command: ["celery", "-A", "app.core.celery_app", "beat", "--loglevel=info", "--pidfile=/tmp/celerybeat.pid", "-s", "/tmp/celerybeat-schedule"]
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/celerybeat.pid && kill -0 $(cat /tmp/celerybeat.pid) || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
   # ── PostgreSQL database — superadmin-backend's own, separate from `postgres` ──
   postgres-superadmin:

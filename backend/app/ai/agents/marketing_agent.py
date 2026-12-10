@@ -10,6 +10,7 @@ from app.ai.tools.communication_tools import verify_communication_consent
 
 
 class MarketingLeadInput(BaseModel):
+    tenant_id: Optional[int] = None
     lead_id: Optional[int] = None
     customer_name: str
     customer_phone: str

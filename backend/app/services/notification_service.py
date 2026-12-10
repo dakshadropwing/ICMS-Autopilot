@@ -179,6 +179,14 @@ def send_twilio_sms(to_phone: str, message: str, tenant_id: Optional[int] = None
             if resp.is_success:
                 data = resp.json()
                 msg_sid = data.get("sid")
+                if not msg_sid:
+                    return {
+                        "success": False,
+                        "status": "FAILED",
+                        "channel": "sms",
+                        "message_id": None,
+                        "error": "Twilio returned 2xx without a delivery sid",
+                    }
                 _record_delivery_usage(tenant_id, "sms", msg_sid)
                 logger.info("TWILIO_SMS_SENT to=%s message_id=%s", masked_phone, msg_sid)
                 return {
@@ -208,12 +216,35 @@ def send_twilio_sms(to_phone: str, message: str, tenant_id: Optional[int] = None
         }
 
 
+def _is_whatsapp_module_enabled(tenant_id: Optional[int]) -> bool:
+    """When tenant_id is known, require MOD-NOTIF (whatsapp_api) to be enabled."""
+    if tenant_id is None:
+        return True
+    from app.core.tenant import has_tenant_feature
+    from app.database import SessionLocal
+    db = SessionLocal()
+    try:
+        return has_tenant_feature(db, tenant_id, "whatsapp_api")
+    finally:
+        db.close()
+
+
 def send_twilio_whatsapp(to_phone: str, message: str, tenant_id: Optional[int] = None) -> Dict[str, Any]:
     """Send a WhatsApp message via Twilio.
 
     Returns structured delivery dict:
-      {"success": bool, "status": "SENT" | "FAILED" | "NOT_CONFIGURED", "channel": "whatsapp", "message_id": str | None, "error": str | None}
+      {"success": bool, "status": "SENT" | "FAILED" | "NOT_CONFIGURED" | "FEATURE_DISABLED", "channel": "whatsapp", "message_id": str | None, "error": str | None}
     """
+    if tenant_id is not None and not _is_whatsapp_module_enabled(tenant_id):
+        logger.info("WhatsApp blocked for tenant %s: MOD-NOTIF (whatsapp_api) disabled.", tenant_id)
+        return {
+            "success": False,
+            "status": "FEATURE_DISABLED",
+            "channel": "whatsapp",
+            "message_id": None,
+            "error": "MOD-NOTIF (whatsapp_api) is disabled for this organization.",
+        }
+
     sid, token, from_wa, main_acc_sid = get_twilio_credentials()
     if not (sid and token):
         logger.info(f"[WHATSAPP NOT CONFIGURED] Would send to {to_phone}:\n{message}")
@@ -247,6 +278,14 @@ def send_twilio_whatsapp(to_phone: str, message: str, tenant_id: Optional[int] =
             if resp.is_success:
                 data = resp.json()
                 msg_sid = data.get("sid")
+                if not msg_sid:
+                    return {
+                        "success": False,
+                        "status": "FAILED",
+                        "channel": "whatsapp",
+                        "message_id": None,
+                        "error": "Twilio returned 2xx without a delivery sid",
+                    }
                 _record_delivery_usage(tenant_id, "whatsapp", msg_sid)
                 logger.info(f"WhatsApp successfully sent to {norm_phone}: sid={msg_sid}")
                 return {
@@ -389,6 +428,14 @@ def send_twofactor_sms(
 
         if provider_status == "success":
             session_id = data.get("Details")
+            if not session_id:
+                return {
+                    "success": False,
+                    "status": "FAILED",
+                    "channel": "sms",
+                    "message_id": None,
+                    "error": "2Factor returned success without delivery Details id",
+                }
             _record_delivery_usage(tenant_id, "sms", session_id)
             logger.info(
                 "2FACTOR_NOTIFICATION provider=2Factor channel=SMS to=%s message_id=%s",
@@ -498,9 +545,9 @@ def send_multichannel_notification(
     wa_result = send_twilio_whatsapp(to_phone, message, tenant_id=tenant_id)
     if isinstance(wa_result, bool):
         if wa_result:
-            return {"success": True, "status": "SENT", "channel": "whatsapp", "message_id": None, "error": None}
+            return {"success": False, "status": "SIMULATED", "simulated": True, "channel": "whatsapp", "message_id": None, "error": "No provider delivery ID"}
         wa_result = {"success": False, "status": "FAILED", "channel": "whatsapp", "message_id": None, "error": "WhatsApp failed"}
-    elif isinstance(wa_result, dict) and wa_result.get("success"):
+    elif isinstance(wa_result, dict) and wa_result.get("success") and wa_result.get("message_id"):
         return wa_result
 
     if is_sms_configured():
@@ -508,8 +555,8 @@ def send_multichannel_notification(
         sms_result = send_sms(to_phone, sms_text, otp_code=otp_code, tenant_id=tenant_id)
         if isinstance(sms_result, bool):
             if sms_result:
-                return {"success": True, "status": "SENT", "channel": "sms", "message_id": None, "error": None}
-        elif isinstance(sms_result, dict) and sms_result.get("success"):
+                return {"success": False, "status": "SIMULATED", "simulated": True, "channel": "sms", "message_id": None, "error": "No provider delivery ID"}
+        elif isinstance(sms_result, dict) and sms_result.get("success") and sms_result.get("message_id"):
             return sms_result
 
     return wa_result if isinstance(wa_result, dict) else {"success": False, "status": "FAILED", "channel": "whatsapp", "message_id": None, "error": "Notification failed"}
@@ -528,11 +575,21 @@ def _send_otp_email_fallback(email: Optional[str], otp_code: str) -> Dict[str, A
     """
     if not email:
         return {"success": False, "status": "FAILED", "channel": "email", "message_id": None, "error": "No email address available for fallback"}
+    if not getattr(settings, "EMAIL_ENABLED", False):
+        return {
+            "success": False,
+            "status": "SIMULATED",
+            "simulated": True,
+            "channel": "email",
+            "message_id": None,
+            "error": "Email provider disabled (EMAIL_ENABLED=false); simulated only.",
+        }
     try:
         from app.services import email_service
+        from email.utils import make_msgid
         email_service.send_otp(email, otp_code)
         logger.info(f"OTP emailed to {email} as WhatsApp/SMS fallback")
-        return {"success": True, "status": "SENT", "channel": "email", "message_id": None, "error": None}
+        return {"success": True, "status": "SENT", "simulated": False, "channel": "email", "message_id": make_msgid(), "error": None}
     except Exception as exc:
         logger.warning(f"OTP email fallback failed for {email}: {exc}")
         return {"success": False, "status": "FAILED", "channel": "email", "message_id": None, "error": str(exc)}
@@ -762,12 +819,13 @@ def send_branded_shipment_notification(
 
 
 def _send_branded_notification(phone: str, message: str, tenant_id: Optional[int] = None) -> None:
-    """Send via WhatsApp if configured, else SMS, else log."""
-    if is_whatsapp_configured():
+    """Send via WhatsApp if enabled & configured, else SMS, else log."""
+    if is_whatsapp_configured() and _is_whatsapp_module_enabled(tenant_id):
         try:
             from app.services.notification_service import send_twilio_whatsapp
-            send_twilio_whatsapp(phone, message, tenant_id=tenant_id)
-            return
+            res = send_twilio_whatsapp(phone, message, tenant_id=tenant_id)
+            if res.get("status") != "FEATURE_DISABLED":
+                return
         except Exception as exc:
             logger.warning("WhatsApp delivery failed, falling back to SMS: %s", exc)
 

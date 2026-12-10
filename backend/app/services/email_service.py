@@ -177,7 +177,7 @@ STATUS_HUMAN = {
     "cancelled":         "Cancelled",
 }
 
-PORTAL_URL = "https://uniex.santhoshv.xyz"
+PORTAL_URL = (settings.FRONTEND_URL or "http://localhost:3000").rstrip("/")
 
 
 # ── Readable, client-proof layout (all styles inline, light only) ────────────

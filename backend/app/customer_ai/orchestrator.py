@@ -5,10 +5,12 @@ Customer AI widget and the 4-step `/book` UI. Never exposes internal costs or
 margins, never invents rates/AWBs/statuses, and delegates all mutations to
 authoritative backend services.
 """
+import asyncio
 import datetime
 import hashlib
 import json
 import logging
+import time
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -17,6 +19,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.ai.governance.guardrails import guardrail_engine
+from app.core import redis_state
 from app.core.country_registry import normalize_country_pair, validate_shipping_lane
 from app.customer_ai.extractor import (
     classify_customer_turn,
@@ -32,9 +35,15 @@ from app.customer_ai.fulfillment_sync import (
 from app.customer_ai.recommendation import compute_live_quote_and_recommendation
 from app.customer_ai.validation import (
     CANONICAL_CATEGORIES,
+    compute_confirmation_hash,
     compute_missing_fields,
+    compute_next_chat_slot,
     get_authoritative_categories,
+    validate_email_address,
+    validate_extracted_updates,
     validate_package_section,
+    validate_person_name,
+    validate_phone_number,
     validate_receiver_section,
     validate_sender_section,
 )
@@ -42,38 +51,46 @@ from app.models.customer_booking import CustomerBookingSession, Order
 from app.models.shipment import Shipment
 from app.models.user import User
 from app.schemas.customer_booking_ai import (
+    AutocorrectionOut,
     BookingMessageTurnOut,
     BookingSessionPatchIn,
     CustomerBookingSessionOut,
     OrderSummaryOut,
+    RejectedFieldOut,
 )
-from app.services import audit_service
+from app.services import address_validation_service, audit_service
 
 logger = logging.getLogger("icms.customer_ai.orchestrator")
 
 _FIELD_QUESTIONS: Dict[str, str] = {
-    "package.origin_country": "Sure! First, which country will the shipment be picked up from? (e.g., India, United States, United Kingdom, UAE, Germany)",
-    "package.destination_country": "Got it! Which country should we deliver your package to? (e.g., United Kingdom, United States, UAE, Germany, India)",
-    "package.destination_pincode": "What is the destination postal/ZIP code? (e.g., SW1A 2AA for UK, 10001 for USA)",
-    "package.category": "Which package category best fits your shipment? (e.g., Apparel & Garments, Electronics & Spares, Documents & Letters, Medicines & Health Samples)",
-    "package.actual_weight": "What is the actual weight of your package in kg? (e.g., 5 kg)",
-    "package.length": "What are the package dimensions (Length x Width x Height in cm, e.g., 40x30x20 cm)?",
+    "sender.full_name": "Let's start with **Step 1: Sender & Pickup Details (India)**. What is the sender's full name?",
+    "sender.phone": "What is the sender's **10-digit Indian mobile number**? (e.g., `+91 9876543210`)",
+    "sender.email": "What is the sender's **email address** for booking updates and receipts? (e.g., `name@example.com`)",
+    "sender.pincode": "What is the **6-digit Indian pickup PIN code**? (e.g., `411001` or `600032`)",
+    "sender.address_line1": "What is **Pickup Address Line 1** (house/flat no., building, street)?",
+    "sender.address_line2": "Optional **Pickup Address Line 2** (landmark/apartment/saved address), or reply `skip` to continue.",
+    "sender.city": "Which Indian **pickup city** should our courier collect from?",
+    "sender.state": "Which **Indian State or Union Territory** is this pickup in? (e.g., `Maharashtra`, `Tamil Nadu`)",
+    "package.origin_country": "Which country will the shipment be picked up from? (Default is `India`)",
+    "package.destination_country": "Now for **Step 2: Receiver & Delivery Destination** — which international country are you shipping to? (e.g., `United States`, `United Kingdom`, `UAE`, `Singapore`)",
+    "receiver.full_name": "What is the **receiver / consignee's full name**?",
+    "receiver.phone": "What is the **receiver's phone number** including country dial code? (e.g., `+1 415 555 0199` or `+44 7700 900123`)",
+    "receiver.email": "Optional **receiver email address** for delivery tracking alerts, or reply `skip` to continue:",
+    "receiver.address": "What is the **delivery street address** (house/apt no. & street)?",
+    "receiver.city": "Which **destination city** is the delivery going to?",
+    "receiver.state": "What is the destination **State / Province / Region**?",
+    "receiver.postal_code": "What is the destination **Postal / ZIP code**? (e.g., `10001` for US, `SW1A 2AA` for UK)",
+    "package.destination_pincode": "What is the destination **Postal / ZIP code**? (e.g., `10001` for US, `SW1A 2AA` for UK)",
+    "package.category": "Now for **Step 3: Package & Carrier Specifications** — are you shipping **Documents** (`Document & Parcels`) or **Goods/Parcel** (e.g., `Apparel & Textiles`, `Electronics & Spares`, `Medicines`, `Personal Effects`)?",
+    "package.item_description": "**What are you shipping?** Briefly describe the items inside the package (e.g., `cotton shirts`, `documents`, `laptop spare parts`).",
+    "package.actual_weight": "What is the package **weight in KG** (e.g., `2.5 kg`)? Or say **`don't know weight`** for a 1 kg advance estimate.",
+    "package.dimensions": "Optional box dimensions **L × W × H in cm** (e.g., `40x30x20 cm`), or reply `skip` to continue.",
+    "package.length": "What are the package dimensions (Length x Width x Height in cm, e.g., `40x30x20 cm`)?",
     "package.width": "What is the package width in cm?",
     "package.height": "What is the package height in cm?",
-    "package.item_description": "Briefly describe the items inside the package (e.g., cotton shirts, laptop spare parts).",
-    "package.declared_value": "What is the declared value of the items for customs (in INR, e.g., ₹5000)?",
-    "sender.full_name": "Now let's get sender pickup details. What is the sender's full name?",
-    "sender.phone": "What is the sender's mobile number including country code? (e.g., +91 9876543210 or +1 415 555 0199)",
-    "sender.address_line1": "What is the complete pickup address (house/flat no., building & street)?",
-    "sender.city": "Which pickup city should our courier collect from?",
-    "sender.pincode": "What is the sender pickup postal/ZIP code?",
-    "receiver.full_name": "Great! Now for receiver details — what is the receiver's full name?",
-    "receiver.phone": "What is the receiver's mobile number with country code? (e.g., +44 7700 900123)",
-    "receiver.address": "What is the receiver's complete delivery street address?",
-    "receiver.city": "What is the receiver's delivery city?",
-    "receiver.state": "What is the receiver's state or region?",
-    "receiver.postal_code": "What is the receiver's destination postal/ZIP code?",
-    "customs.shipment_purpose": "For customs compliance, is this shipment Personal, Gift, or Commercial?",
+    "package.declared_value": "What is the **declared value** of the items for customs (in INR between `1` and `25,000`, e.g., `5000`)?",
+    "customs.shipment_purpose": "For customs compliance, is this shipment **Personal**, **Gift**, or **Commercial**?",
+    "quote.selected_courier": "Here are your live courier rates — which shipping service would you like to select?",
 }
 
 
@@ -113,25 +130,22 @@ def _compute_step_and_state(
     p = session.package_data or {}
     q = session.quote_data or {}
 
-    pkg_missing = [m for m in missing if m.startswith("package.")]
     snd_missing = [m for m in missing if m.startswith("sender.")]
-    rcv_missing = [m for m in missing if m.startswith("receiver.") or m.startswith("customs.")]
+    rcv_missing = [m for m in missing if m.startswith("receiver.") or m == "package.destination_country"]
+    pkg_missing = [m for m in missing if (m.startswith("package.") and m != "package.destination_country") or m.startswith("customs.")]
 
-    if pkg_missing or any(e.get("step") == 1 for e in errors):
-        has_both = bool(p.get("origin_country") and p.get("destination_country"))
-        st = "PACKAGE_DETAILS_PENDING" if has_both else ("ROUTE_COLLECTED" if p.get("origin_country") or p.get("destination_country") else "INITIAL")
-        if has_both and not p.get("actual_weight"):
-            st = "ROUTE_COLLECTED"
-        return 1, st
+    if snd_missing or any(e.get("step") == 1 for e in errors):
+        return 1, "SENDER_DETAILS_PENDING"
 
-    if snd_missing or any(e.get("step") == 2 for e in errors):
-        return 2, "SENDER_DETAILS_PENDING"
+    if rcv_missing or any(e.get("step") == 2 for e in errors):
+        return 2, "RECEIVER_DETAILS_PENDING"
 
-    if rcv_missing or any(e.get("step") == 3 for e in errors):
-        return 3, "RECEIVER_DETAILS_PENDING"
+    if pkg_missing or any(e.get("step") == 3 for e in errors):
+        st = "PACKAGE_DETAILS_PENDING" if p.get("destination_country") else "INITIAL"
+        return 3, st
 
     if not q or not q.get("quote_ref"):
-        return 4, "QUOTATION_PENDING"
+        return 3, "QUOTATION_PENDING"
 
     if session.confirmation_accepted_at:
         return 4, "BOOKING_CONFIRMED"
@@ -139,16 +153,33 @@ def _compute_step_and_state(
 
 
 def _compute_confirmation_hash(session: CustomerBookingSession) -> str:
-    payload = {
-        "package_data": session.package_data or {},
-        "sender_data": session.sender_data or {},
-        "receiver_data": session.receiver_data or {},
-        "customs_data": session.customs_data or {},
-        "selected_courier": (session.quote_data or {}).get("selected_courier"),
-        "selected_service": (session.quote_data or {}).get("selected_service"),
-        "final_payable": (session.quote_data or {}).get("final_payable"),
-    }
-    return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+    return compute_confirmation_hash(session)
+
+
+def _session_lock_key(session_id: str) -> str:
+    return f"booking_session:lock:{session_id}"
+
+
+def _acquire_sync_session_lock(session_id: str) -> str:
+    key = _session_lock_key(session_id)
+    for _ in range(3):
+        if redis_state.acquire_lock(key, ttl_seconds=10):
+            return key
+        time.sleep(0.05)
+    raise HTTPException(status_code=409, detail="Booking session is busy with another update. Please retry.")
+
+
+async def _acquire_async_session_lock(session_id: str) -> str:
+    key = _session_lock_key(session_id)
+    for _ in range(3):
+        if redis_state.acquire_lock(key, ttl_seconds=10):
+            return key
+        await asyncio.sleep(0.05)
+    raise HTTPException(status_code=409, detail="Booking session is busy with another update. Please retry.")
+
+
+def _release_session_lock(key: str) -> None:
+    redis_state.delete_key(key)
 
 
 def serialize_booking_session(db: Session, session: CustomerBookingSession) -> CustomerBookingSessionOut:
@@ -316,12 +347,12 @@ def get_or_create_booking_session(
             "pickup_slot": "9 AM – 12 PM",
         }
         if user is not None:
-            if user.full_name:
-                prefill_sender["full_name"] = user.full_name
-            if user.phone:
-                prefill_sender["phone"] = user.phone
-            if user.email:
-                prefill_sender["email"] = user.email
+            if user.full_name and validate_person_name(user.full_name, side="sender")[0]:
+                prefill_sender["full_name"] = user.full_name.strip()
+            if user.phone and validate_phone_number(user.phone, country="India", side="sender")[0]:
+                prefill_sender["phone"] = user.phone.strip()
+            if user.email and validate_email_address(user.email, required=True, side="sender")[0]:
+                prefill_sender["email"] = user.email.strip().lower()
 
         cbs = CustomerBookingSession(
             session_id=f"cbs_{uuid.uuid4().hex[:16]}",
@@ -362,11 +393,16 @@ def _revalidate_and_reprice(
     preferred_service: Optional[str] = None,
     coupon_code: Optional[str] = None,
     use_wallet: Optional[bool] = None,
+    extra_validation_errors: Optional[List[Dict[str, Any]]] = None,
 ) -> List[Dict[str, Any]]:
     p = dict(session.package_data or {})
     s = dict(session.sender_data or {})
     r = dict(session.receiver_data or {})
     c = dict(session.customs_data or {})
+
+    if not p.get("origin_country") and (s.get("pincode") or s.get("city") or s.get("full_name") or p.get("destination_country")):
+        p["origin_country"] = "India"
+        p["origin_country_code"] = "IN"
 
     # Synchronize canonical route codes & names onto session columns + sender/receiver endpoints safely
     orig_code, orig_name = normalize_country_pair(p.get("origin_country")) if p.get("origin_country") else (None, None)
@@ -430,13 +466,13 @@ def _revalidate_and_reprice(
     pkg_errs, blocked = validate_package_section(db, session.tenant_id, p)
     snd_errs = validate_sender_section(s, origin_country=p.get("origin_country"))
     rcv_errs = validate_receiver_section(r, fallback_country=p.get("destination_country"))
-    all_errs = pkg_errs + snd_errs + rcv_errs
+    all_errs = pkg_errs + snd_errs + rcv_errs + list(extra_validation_errors or [])
 
     session.package_data = p
     session.sender_data = s
     session.receiver_data = r
     session.customs_data = c
-    session.is_prohibited_blocked = blocked
+    session.is_prohibited_blocked = bool(session.is_prohibited_blocked or blocked)
     session.validation_errors = all_errs
     flag_modified(session, "package_data")
     flag_modified(session, "sender_data")
@@ -474,7 +510,7 @@ def _revalidate_and_reprice(
             session.decision_internal = dec_int
             flag_modified(session, "decision_internal")
         if q_err:
-            all_errs.append({"field": "quote", "step": 1, "message": q_err})
+            all_errs.append({"field": "quote", "step": 3, "message": q_err})
             session.validation_errors = all_errs
             flag_modified(session, "validation_errors")
     elif not route_ok_for_quote or blocked:
@@ -487,10 +523,11 @@ def _revalidate_and_reprice(
     session.current_step = step_num
     session.state = st_val
 
-    if recalc_quote:
+    new_hash = _compute_confirmation_hash(session)
+    if recalc_quote or (session.pending_confirmation_hash and session.pending_confirmation_hash != new_hash):
         # Invalidate prior explicit confirmation whenever pricing/details change
         session.confirmation_accepted_at = None
-        session.pending_confirmation_hash = _compute_confirmation_hash(session)
+    session.pending_confirmation_hash = new_hash
 
     session.version += 1
     session.updated_at = datetime.datetime.utcnow()
@@ -499,7 +536,7 @@ def _revalidate_and_reprice(
 
     # Best-effort non-blocking CRM & Draft Order sync when contact/quote exist
     try:
-        if s.get("phone") and not session.shipment_id:
+        if (s.get("phone") or (user and user.phone)) and not session.shipment_id:
             sync_crm_lead_from_session(db, session, user=user)
         if session.quote_data and not session.shipment_id:
             sync_order_from_session(db, session, user=user, status_override="PENDING_CONFIRMATION" if not missing else "DRAFT")
@@ -516,56 +553,60 @@ def patch_booking_session(
     patch: BookingSessionPatchIn,
     user: Optional[User],
 ) -> CustomerBookingSessionOut:
-    if patch.expected_version is not None and patch.expected_version != session.version:
-        raise HTTPException(
-            status_code=409,
-            detail=f"Booking session updated concurrently (expected v{patch.expected_version}, current v{session.version}). Reloading latest state.",
+    lock_key = _acquire_sync_session_lock(session.session_id)
+    try:
+        if patch.expected_version is not None and patch.expected_version != session.version:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Booking session updated concurrently (expected v{patch.expected_version}, current v{session.version}). Reloading latest state.",
+            )
+        if session.shipment_id:
+            raise HTTPException(status_code=400, detail="Shipment is already created for this booking session and cannot be edited.")
+
+        pkg, pkg_changed = _clean_dict_merge(session.package_data, patch.package_data)
+        snd, snd_changed = _clean_dict_merge(session.sender_data, patch.sender_data)
+        rcv, rcv_changed = _clean_dict_merge(session.receiver_data, patch.receiver_data)
+        cst, _ = _clean_dict_merge(session.customs_data, patch.customs_data)
+        pay = dict(session.payment_data or {})
+        pay_changed = False
+        if patch.payment_mode:
+            pay["payment_mode"] = patch.payment_mode
+            pay_changed = True
+        if patch.use_wallet is not None:
+            pay["use_wallet"] = bool(patch.use_wallet)
+            pay_changed = True
+        if patch.coupon_code is not None:
+            pay["coupon_code"] = patch.coupon_code.strip().upper() or None
+            pay_changed = True
+
+        session.package_data = pkg
+        session.sender_data = snd
+        session.receiver_data = rcv
+        session.customs_data = cst
+        session.payment_data = pay
+        flag_modified(session, "payment_data")
+
+        courier_changed = bool(patch.selected_courier or patch.selected_service)
+        recalc = pkg_changed or courier_changed or pay_changed or (rcv_changed and bool(patch.receiver_data and ("country" in patch.receiver_data or "postal_code" in patch.receiver_data)))
+
+        _revalidate_and_reprice(
+            db,
+            session,
+            user=user,
+            recalc_quote=recalc,
+            preferred_courier=patch.selected_courier,
+            preferred_service=patch.selected_service,
+            coupon_code=pay.get("coupon_code"),
+            use_wallet=pay.get("use_wallet"),
         )
-    if session.shipment_id:
-        raise HTTPException(status_code=400, detail="Shipment is already created for this booking session and cannot be edited.")
 
-    pkg, pkg_changed = _clean_dict_merge(session.package_data, patch.package_data)
-    snd, snd_changed = _clean_dict_merge(session.sender_data, patch.sender_data)
-    rcv, rcv_changed = _clean_dict_merge(session.receiver_data, patch.receiver_data)
-    cst, _ = _clean_dict_merge(session.customs_data, patch.customs_data)
-    pay = dict(session.payment_data or {})
-    pay_changed = False
-    if patch.payment_mode:
-        pay["payment_mode"] = patch.payment_mode
-        pay_changed = True
-    if patch.use_wallet is not None:
-        pay["use_wallet"] = bool(patch.use_wallet)
-        pay_changed = True
-    if patch.coupon_code is not None:
-        pay["coupon_code"] = patch.coupon_code.strip().upper() or None
-        pay_changed = True
+        if patch.current_step in (1, 2, 3, 4) and not session.is_prohibited_blocked:
+            session.current_step = patch.current_step
+            db.commit()
 
-    session.package_data = pkg
-    session.sender_data = snd
-    session.receiver_data = rcv
-    session.customs_data = cst
-    session.payment_data = pay
-    flag_modified(session, "payment_data")
-
-    courier_changed = bool(patch.selected_courier or patch.selected_service)
-    recalc = pkg_changed or courier_changed or pay_changed or (rcv_changed and bool(patch.receiver_data and ("country" in patch.receiver_data or "postal_code" in patch.receiver_data)))
-
-    _revalidate_and_reprice(
-        db,
-        session,
-        user=user,
-        recalc_quote=recalc,
-        preferred_courier=patch.selected_courier,
-        preferred_service=patch.selected_service,
-        coupon_code=pay.get("coupon_code"),
-        use_wallet=pay.get("use_wallet"),
-    )
-
-    if patch.current_step in (1, 2, 3, 4) and not session.is_prohibited_blocked:
-        session.current_step = patch.current_step
-        db.commit()
-
-    return serialize_booking_session(db, session)
+        return serialize_booking_session(db, session)
+    finally:
+        _release_session_lock(lock_key)
 
 
 def _format_booking_summary_text(session: CustomerBookingSession) -> str:
@@ -600,8 +641,34 @@ async def handle_booking_message(
     user: Optional[User],
     idempotency_key: Optional[str] = None,
     ip_address: Optional[str] = None,
+    allow_llm: bool = True,
 ) -> BookingMessageTurnOut:
     """Process one customer conversational message against the shared BookingSession."""
+    lock_key = await _acquire_async_session_lock(session.session_id)
+    try:
+        return await _handle_booking_message_locked(
+            db,
+            session=session,
+            message=message,
+            user=user,
+            idempotency_key=idempotency_key,
+            ip_address=ip_address,
+            allow_llm=allow_llm,
+        )
+    finally:
+        _release_session_lock(lock_key)
+
+
+async def _handle_booking_message_locked(
+    db: Session,
+    *,
+    session: CustomerBookingSession,
+    message: str,
+    user: Optional[User],
+    idempotency_key: Optional[str] = None,
+    ip_address: Optional[str] = None,
+    allow_llm: bool = True,
+) -> BookingMessageTurnOut:
     clean_msg, flags = guardrail_engine.sanitize_input(message or "")
     if flags and guardrail_engine.is_overt_injection_attack(clean_msg, flags):
         audit_service.record(
@@ -735,6 +802,21 @@ async def handle_booking_message(
                 action_type="auth_required",
                 session=serialize_booking_session(db, session),
             )
+        cur_missing_for_confirm = compute_missing_fields(
+            dict(session.package_data or {}),
+            dict(session.sender_data or {}),
+            dict(session.receiver_data or {}),
+            dict(session.customs_data or {}),
+        )
+        if cur_missing_for_confirm or session.state not in ("BOOKING_REVIEW", "BOOKING_CONFIRMED", "COURIER_SELECTED"):
+            next_s = cur_missing_for_confirm[0] if cur_missing_for_confirm else None
+            msg_hint = _FIELD_QUESTIONS.get(next_s, "Please review your booking summary before confirming.") if next_s else "Please review your booking summary before confirming."
+            return BookingMessageTurnOut(
+                reply=f"Let's complete and review all required details first before creating your booking.\n\n{msg_hint}",
+                intent="booking_collect",
+                action_type="collect",
+                session=serialize_booking_session(db, session),
+            )
         try:
             ful = confirm_and_initiate_fulfillment(
                 db, session, user=user, idempotency_key=idempotency_key
@@ -788,18 +870,110 @@ async def handle_booking_message(
     r_cur = dict(session.receiver_data or {})
     c_cur = dict(session.customs_data or {})
     cur_missing = compute_missing_fields(p_cur, s_cur, r_cur, c_cur)
+    cur_next_slot = compute_next_chat_slot(p_cur, s_cur, r_cur, c_cur, session.quote_data)
+    ordered_missing = ([cur_next_slot] + [m for m in cur_missing if m != cur_next_slot]) if cur_next_slot else cur_missing
 
     extracted = await extract_fields_with_llm_fallback(
         clean_msg,
         current_step=session.current_step,
-        missing_fields=cur_missing,
+        missing_fields=ordered_missing,
         existing_summary={"package": p_cur, "sender": s_cur, "receiver": r_cur},
+        allow_llm=allow_llm,
     )
 
-    p_new, p_chg = _clean_dict_merge(p_cur, extracted.get("package_data"))
-    s_new, s_chg = _clean_dict_merge(s_cur, extracted.get("sender_data"))
-    r_new, r_chg = _clean_dict_merge(r_cur, extracted.get("receiver_data"))
-    c_new, c_chg = _clean_dict_merge(c_cur, extracted.get("customs_data"))
+    accepted_updates, rejected_raw, prohibited_hit = validate_extracted_updates(
+        db,
+        session.tenant_id,
+        current_pkg=p_cur,
+        current_sender=s_cur,
+        current_receiver=r_cur,
+        current_customs=c_cur,
+        candidate_updates=extracted,
+    )
+
+    # Best-effort address verification (matching /book validateAddressViaAPI, non-blocking on network errors)
+    cand_snd_merged = {**s_cur, **(accepted_updates.get("sender_data") or {})}
+    if (
+        (accepted_updates.get("sender_data") or {}).get("address_line1")
+        and cand_snd_merged.get("city")
+        and cand_snd_merged.get("pincode")
+    ):
+        try:
+            s_addr_res = await asyncio.to_thread(
+                address_validation_service.validate_address,
+                cand_snd_merged["address_line1"],
+                cand_snd_merged.get("city") or "",
+                cand_snd_merged.get("state") or "",
+                cand_snd_merged.get("pincode") or "",
+                "India",
+            )
+            if s_addr_res and s_addr_res.get("is_valid") is False:
+                accepted_updates["sender_data"].pop("address_line1", None)
+                rejected_raw.append({
+                    "field": "sender.address_line1",
+                    "label": "Pickup Address",
+                    "submitted_value": cand_snd_merged["address_line1"],
+                    "reason": s_addr_res.get("message") or "Pickup address could not be verified.",
+                    "expected_format": "Valid Indian street address matching city and PIN",
+                    "example": "42 MG Road, Camp",
+                })
+        except Exception as exc:
+            logger.debug("Sender chat address validation skipped: %s", exc)
+
+    cand_rcv_merged = {**r_cur, **(accepted_updates.get("receiver_data") or {})}
+    cand_dest = (accepted_updates.get("package_data") or {}).get("destination_country") or p_cur.get("destination_country")
+    if (
+        (accepted_updates.get("receiver_data") or {}).get("address")
+        and cand_rcv_merged.get("city")
+        and (cand_rcv_merged.get("postal_code") or p_cur.get("destination_pincode"))
+        and cand_dest
+    ):
+        try:
+            r_addr_res = await asyncio.to_thread(
+                address_validation_service.validate_address,
+                cand_rcv_merged["address"],
+                cand_rcv_merged.get("city") or "",
+                cand_rcv_merged.get("state") or "",
+                cand_rcv_merged.get("postal_code") or p_cur.get("destination_pincode") or "",
+                str(cand_dest),
+            )
+            if r_addr_res and r_addr_res.get("is_valid") is False:
+                accepted_updates["receiver_data"].pop("address", None)
+                rejected_raw.append({
+                    "field": "receiver.address",
+                    "label": "Delivery Street Address",
+                    "submitted_value": cand_rcv_merged["address"],
+                    "reason": r_addr_res.get("message") or "Delivery address could not be verified.",
+                    "expected_format": "Valid destination street address",
+                    "example": "221B Baker Street",
+                })
+        except Exception as exc:
+            logger.debug("Receiver chat address validation skipped: %s", exc)
+
+    # Track per-field retry counts in Redis state (reset on valid acceptance, surface help tip at >= 3 failures)
+    for sec_prefix, sec_key in (("sender.", "sender_data"), ("receiver.", "receiver_data"), ("package.", "package_data"), ("customs.", "customs_data")):
+        for fk in (accepted_updates.get(sec_key) or {}).keys():
+            redis_state.delete_key(f"booking_session:retry:{session.session_id}:{sec_prefix}{fk}")
+    escalated_retry_tip = ""
+    if rejected_raw:
+        max_retry_field = None
+        max_retries = 0
+        for rej in rejected_raw:
+            cnt = int(redis_state.incr_float(f"booking_session:retry:{session.session_id}:{rej['field']}", 1.0, ttl_seconds=1800))
+            if cnt >= 3 and cnt > max_retries:
+                max_retries = cnt
+                max_retry_field = rej
+        if max_retry_field is not None:
+            ex = f" (`{max_retry_field['example']}`)" if max_retry_field.get("example") else ""
+            escalated_retry_tip = (
+                f"\n\nTip: Trouble with **{max_retry_field['label']}**? "
+                f"Expected: {max_retry_field['expected_format']}{ex} — or type `talk to support` for assistance."
+            )
+
+    p_new, p_chg = _clean_dict_merge(p_cur, accepted_updates.get("package_data"))
+    s_new, s_chg = _clean_dict_merge(s_cur, accepted_updates.get("sender_data"))
+    r_new, r_chg = _clean_dict_merge(r_cur, accepted_updates.get("receiver_data"))
+    c_new, _ = _clean_dict_merge(c_cur, accepted_updates.get("customs_data"))
 
     misc = extracted.get("misc") or {}
     pay_new = dict(session.payment_data or {})
@@ -813,68 +987,131 @@ async def handle_booking_message(
     session.receiver_data = r_new
     session.customs_data = c_new
     session.payment_data = pay_new
+    if prohibited_hit:
+        session.is_prohibited_blocked = True
     flag_modified(session, "payment_data")
+
+    rejected_field_names = {r["field"] for r in rejected_raw}
+    autocorr_models = [
+        AutocorrectionOut(**a)
+        for a in (extracted.get("autocorrections") or [])
+        if a.get("field") not in rejected_field_names
+    ]
+    rejected_models = [RejectedFieldOut(**r) for r in rejected_raw]
+    extra_errs = [
+        {
+            "field": r["field"],
+            "step": 1 if r["field"].startswith("sender.") else (2 if r["field"].startswith("receiver.") or r["field"] == "package.destination_country" else 3),
+            "message": r["reason"],
+            "example": r.get("example"),
+        }
+        for r in rejected_raw
+    ]
 
     errs = _revalidate_and_reprice(
         db,
         session,
         user=user,
-        recalc_quote=(p_chg or pay_chg or bool(misc.get("preferred_courier")) or (r_chg and "postal_code" in (extracted.get("receiver_data") or {}))),
+        recalc_quote=(
+            p_chg
+            or pay_chg
+            or bool(misc.get("preferred_courier"))
+            or (r_chg and "postal_code" in (accepted_updates.get("receiver_data") or {}))
+        ),
         preferred_courier=misc.get("preferred_courier"),
         coupon_code=pay_new.get("coupon_code"),
         use_wallet=pay_new.get("use_wallet"),
+        extra_validation_errors=extra_errs,
     )
 
     sess_out = serialize_booking_session(db, session)
     if session.is_prohibited_blocked:
-        err_msg = next((e["message"] for e in errs if e["field"] == "item_description"), "Prohibited item detected.")
+        err_msg = next((e["message"] for e in errs if "item_description" in str(e.get("field", ""))), "Prohibited item detected.")
         return BookingMessageTurnOut(
             reply=f"⚠️ **Booking Halted — Customs Compliance:** {err_msg}",
             intent="booking_collect",
             action_type="blocked",
             session=sess_out,
+            autocorrections=autocorr_models,
+            rejected_fields=rejected_models,
         )
 
-    if errs:
-        # Preserve already collected info and ask clearly to fix the invalid field(s)
-        err_lines = "\n".join(f"- **{e['field']}**: {e['message']}" for e in errs)
+    blocking_errs = [
+        e for e in errs
+        if e.get("field") != "quote" or not sess_out.missing_fields or bool(misc.get("preferred_courier")) or turn_intent == "pricing_info"
+    ]
+    if rejected_models or blocking_errs:
+        notes_prefix = ""
+        if autocorr_models:
+            notes_prefix = " · ".join(f'Corrected `{a.original}` → `{a.corrected}`' for a in autocorr_models) + "\n\n"
+        if rejected_models:
+            err_lines = "\n".join(
+                f"- **{r.label}** (`{r.submitted_value}`): {r.reason}\n  Expected: *{r.expected_format}*"
+                + (f" (e.g., `{r.example}`)" if r.example else "")
+                for r in rejected_models
+            )
+            reprompt = f"\n\nPlease re-enter **{rejected_models[0].label}** to continue.{escalated_retry_tip}"
+            return BookingMessageTurnOut(
+                reply=f"{notes_prefix}That entry could not be saved (your valid details are preserved):\n{err_lines}{reprompt}",
+                intent="booking_collect",
+                action_type="validation_error",
+                session=sess_out,
+                autocorrections=autocorr_models,
+                rejected_fields=rejected_models,
+            )
+        err_lines = "\n".join(f"- **{e['field']}**: {e['message']}" for e in blocking_errs)
         return BookingMessageTurnOut(
-            reply=f"I've preserved your previously collected details. Please correct:\n{err_lines}",
+            reply=f"{notes_prefix}I've preserved your valid details. Please correct:\n{err_lines}",
             intent="booking_collect",
-            action_type="collect",
+            action_type="validation_error",
             session=sess_out,
+            autocorrections=autocorr_models,
+            rejected_fields=rejected_models,
         )
 
     if not sess_out.missing_fields and sess_out.quote_data.get("quote_ref"):
+        corr_banner = (
+            " · ".join(f'Corrected `{a.original}` → `{a.corrected}`' for a in autocorr_models) + "\n\n"
+            if autocorr_models
+            else ""
+        )
         return BookingMessageTurnOut(
-            reply=_format_booking_summary_text(session),
+            reply=corr_banner + _format_booking_summary_text(session),
             intent="booking_review",
             action_type="review",
             session=sess_out,
+            autocorrections=autocorr_models,
         )
 
-    # Acknowledge what was captured and ask for next missing piece
+    # Acknowledge what was captured (including autocorrection transparency) and prompt next sequential slot
     ack_parts: List[str] = []
-    if p_new.get("origin_country") and p_new.get("destination_country"):
+    if s_chg:
+        if accepted_updates["sender_data"].get("full_name"):
+            ack_parts.append(f"Sender: {s_new['full_name']}")
+        if accepted_updates["sender_data"].get("city"):
+            ack_parts.append(f"Pickup City: {s_new['city']}")
+    if r_chg and accepted_updates["receiver_data"].get("full_name"):
+        ack_parts.append(f"Receiver: {r_new['full_name']}")
+    if p_new.get("origin_country") and p_new.get("destination_country") and p_chg:
         ack_parts.append(f"{p_new.get('origin_country')} → {p_new.get('destination_country')}")
-    elif p_new.get("origin_country"):
-        ack_parts.append(f"Origin: {p_new['origin_country']}")
-    elif p_new.get("destination_country"):
-        ack_parts.append(f"Destination: {p_new['destination_country']}")
-    if p_new.get("category"):
+    if p_chg and p_new.get("category"):
         ack_parts.append(f"Category: {p_new['category']}")
-    if p_new.get("chargeable_weight"):
+    if p_chg and p_new.get("weight_pending"):
+        ack_parts.append("Estimated weight: 1.0 kg advance estimate")
+    elif p_chg and p_new.get("chargeable_weight"):
         ack_parts.append(f"Billable weight: {p_new['chargeable_weight']} kg")
     if sess_out.quote_data.get("recommended_courier"):
         q = sess_out.quote_data
         ack_parts.append(f"UniEx Preferred Courier: {q['recommended_courier']} (INR {q['final_payable']:,.2f})")
 
-    next_field = sess_out.missing_fields[0] if sess_out.missing_fields else None
-    next_prompt = _FIELD_QUESTIONS.get(next_field, "Please share any remaining details to proceed.") if next_field else "Ready for review!"
-    prefix = f"Got it! ({' · '.join(ack_parts)})\n\n" if ack_parts else ""
+    next_slot = compute_next_chat_slot(p_new, s_new, r_new, c_new, sess_out.quote_data)
+    next_prompt = _FIELD_QUESTIONS.get(next_slot, "Please share any remaining details to proceed.") if next_slot else "Ready for review!"
+    corr_prefix = (" · ".join(f'Corrected `{a.original}` → `{a.corrected}`' for a in autocorr_models) + "\n") if autocorr_models else ""
+    ack_prefix = f"Got it! ({' · '.join(ack_parts)})\n\n" if ack_parts else ""
     return BookingMessageTurnOut(
-        reply=prefix + next_prompt,
+        reply=corr_prefix + ack_prefix + next_prompt,
         intent="booking_collect",
         action_type="recommend" if sess_out.quote_data.get("recommended_courier") else "collect",
         session=sess_out,
+        autocorrections=autocorr_models,
     )

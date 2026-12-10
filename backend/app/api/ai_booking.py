@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, Header, Request
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, get_current_user, get_tenant_id
+from app.core.tenant import require_tenant_feature
 from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
 from app.middleware import limiter
 from app.core.config import settings
@@ -28,7 +29,11 @@ from app.models.user import User
 from app.schemas.ai import BookingAgentRequestIn, BookingAgentResponse
 from app.services import ai_booking_service
 
-router = APIRouter(prefix="/ai/booking", tags=["ai-booking"])
+router = APIRouter(
+    prefix="/ai/booking",
+    tags=["ai-booking"],
+    dependencies=[Depends(require_tenant_feature("ai_customer_concierge"))],
+)
 
 
 @router.post("/message", response_model=BookingAgentResponse)
@@ -55,6 +60,7 @@ async def send_booking_message(
         tenant_id=tenant_id,
         user=current_user,
         ip_address=request.client.host if request.client else None,
+        approval_token=req.approval_token,
     )
 
     save_idempotency_response(

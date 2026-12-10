@@ -3,7 +3,7 @@ Document chunking algorithms for the UniEx RAG Pipeline.
 Supports semantic paragraph-based splitting and sliding window chunking with metadata preservation.
 """
 
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 import re
 
 
@@ -16,6 +16,7 @@ class DocumentChunk:
         category: str,
         text: str,
         metadata: Dict[str, Any] = None,
+        tenant_id: Optional[int] = None,
     ):
         self.chunk_id = chunk_id
         self.document_id = document_id
@@ -23,6 +24,8 @@ class DocumentChunk:
         self.category = category
         self.text = text
         self.metadata = metadata or {}
+        raw_tid = tenant_id if tenant_id is not None else self.metadata.get("tenant_id")
+        self.tenant_id: Optional[int] = int(raw_tid) if raw_tid is not None else None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -31,18 +34,22 @@ class DocumentChunk:
             "title": self.title,
             "category": self.category,
             "text": self.text,
+            "tenant_id": self.tenant_id,
             "metadata": self.metadata,
         }
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "DocumentChunk":
+        meta = data.get("metadata", {}) or {}
+        raw_tid = data.get("tenant_id") if "tenant_id" in data else meta.get("tenant_id")
         return cls(
             chunk_id=data["chunk_id"],
             document_id=data["document_id"],
             title=data["title"],
             category=data["category"],
             text=data["text"],
-            metadata=data.get("metadata", {}),
+            metadata=meta,
+            tenant_id=int(raw_tid) if raw_tid is not None else None,
         )
 
 
@@ -51,12 +58,15 @@ class TextChunker:
         self.chunk_size = chunk_size
         self.chunk_overlap = chunk_overlap
 
-    def chunk_document(self, doc: Dict[str, Any]) -> List[DocumentChunk]:
-        """Split a single document into semantic chunks with metadata."""
+    def chunk_document(self, doc: Dict[str, Any], tenant_id: Optional[int] = None) -> List[DocumentChunk]:
+        """Split a single document into semantic chunks with tenant-scoped metadata."""
         doc_id = doc.get("id", "doc_unknown")
         title = doc.get("title", "Untitled")
         category = doc.get("category", "general")
         tags = doc.get("tags", [])
+        raw_tid = tenant_id if tenant_id is not None else doc.get("tenant_id")
+        effective_tid = int(raw_tid) if raw_tid is not None else None
+        id_prefix = f"t{effective_tid}_" if effective_tid is not None else ""
         content = doc.get("content", "").strip()
 
         if not content:
@@ -78,12 +88,13 @@ class TextChunker:
                 if current_chunk_text:
                     chunks.append(
                         DocumentChunk(
-                            chunk_id=f"{doc_id}_chunk_{chunk_index}",
+                            chunk_id=f"{id_prefix}{doc_id}_chunk_{chunk_index}",
                             document_id=doc_id,
                             title=title,
                             category=category,
                             text=current_chunk_text,
-                            metadata={"tags": tags, "chunk_index": chunk_index},
+                            metadata={"tags": tags, "chunk_index": chunk_index, "tenant_id": effective_tid},
+                            tenant_id=effective_tid,
                         )
                     )
                     chunk_index += 1
@@ -94,12 +105,13 @@ class TextChunker:
                     for sc in sub_chunks:
                         chunks.append(
                             DocumentChunk(
-                                chunk_id=f"{doc_id}_chunk_{chunk_index}",
+                                chunk_id=f"{id_prefix}{doc_id}_chunk_{chunk_index}",
                                 document_id=doc_id,
                                 title=title,
                                 category=category,
                                 text=sc,
-                                metadata={"tags": tags, "chunk_index": chunk_index},
+                                metadata={"tags": tags, "chunk_index": chunk_index, "tenant_id": effective_tid},
+                                tenant_id=effective_tid,
                             )
                         )
                         chunk_index += 1
@@ -110,12 +122,13 @@ class TextChunker:
         if current_chunk_text:
             chunks.append(
                 DocumentChunk(
-                    chunk_id=f"{doc_id}_chunk_{chunk_index}",
+                    chunk_id=f"{id_prefix}{doc_id}_chunk_{chunk_index}",
                     document_id=doc_id,
                     title=title,
                     category=category,
                     text=current_chunk_text,
-                    metadata={"tags": tags, "chunk_index": chunk_index},
+                    metadata={"tags": tags, "chunk_index": chunk_index, "tenant_id": effective_tid},
+                    tenant_id=effective_tid,
                 )
             )
 

@@ -22,10 +22,18 @@ import asyncio
 from typing import Any, Dict, Optional
 
 
-def dispatch_real_message(channel: str, identifier: str, *, subject: Optional[str] = None, body: str) -> Dict[str, Any]:
+def dispatch_real_message(
+    channel: str,
+    identifier: str,
+    *,
+    subject: Optional[str] = None,
+    body: str,
+    tenant_id: Optional[int] = None,
+    db: Optional[Any] = None,
+) -> Dict[str, Any]:
     """Returns {"ok": True, "provider_message_id": ...} on a genuine,
     provider-confirmed send, or {"ok": False, "reason": ...} otherwise —
-    including when the provider is unconfigured or only mock-sent."""
+    including when the provider is unconfigured, disabled by module flag, or only mock-sent."""
     if channel == "email":
         from app.ai.channels.email import EmailChannel
         result = asyncio.run(EmailChannel().send_email_async(to_email=identifier, subject=subject or "", html_body=body))
@@ -36,8 +44,24 @@ def dispatch_real_message(channel: str, identifier: str, *, subject: Optional[st
         return {"ok": False, "reason": result.get("error") or "Unknown email send failure."}
 
     if channel == "whatsapp":
+        if tenant_id is not None:
+            from app.core.tenant import has_tenant_feature
+            if db is not None:
+                enabled = has_tenant_feature(db, tenant_id, "whatsapp_api")
+            else:
+                from app.database import SessionLocal
+                local_db = SessionLocal()
+                try:
+                    enabled = has_tenant_feature(local_db, tenant_id, "whatsapp_api")
+                finally:
+                    local_db.close()
+            if not enabled:
+                return {"ok": False, "reason": "FEATURE_DISABLED: MOD-NOTIF (whatsapp_api) is disabled for this organization."}
+
         from app.services.notification_service import send_twilio_whatsapp
-        result = send_twilio_whatsapp(identifier, body)
+        result = send_twilio_whatsapp(identifier, body, tenant_id=tenant_id)
+        if result.get("status") == "FEATURE_DISABLED":
+            return {"ok": False, "reason": result.get("error") or "MOD-NOTIF (whatsapp_api) is disabled."}
         if result.get("status") == "NOT_CONFIGURED":
             return {"ok": False, "reason": "WhatsApp provider not configured (Twilio credentials missing) — refusing to report a simulated send as delivered."}
         if result.get("success"):

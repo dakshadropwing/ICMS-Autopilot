@@ -379,6 +379,7 @@ def confirm_and_initiate_fulfillment(
     """Create canonical Order + Shipment and trigger payment/AWB/pickup pipeline idempotently."""
     from app.customer_ai.recommendation import compute_live_quote_and_recommendation
     from app.customer_ai.validation import (
+        compute_confirmation_hash,
         compute_missing_fields,
         validate_package_section,
         validate_receiver_section,
@@ -444,6 +445,22 @@ def confirm_and_initiate_fulfillment(
     missing = compute_missing_fields(p_data, s_data, r_data, c_data)
     if missing:
         raise HTTPException(status_code=422, detail=f"Missing required booking fields: {', '.join(missing[:5])}")
+
+    if session.state not in ("BOOKING_REVIEW", "BOOKING_CONFIRMED", "COURIER_SELECTED"):
+        raise HTTPException(
+            status_code=409,
+            detail="Please review the complete booking summary before confirming.",
+        )
+
+    snapshot_hash = compute_confirmation_hash(session)
+    if session.pending_confirmation_hash and session.pending_confirmation_hash != snapshot_hash:
+        session.pending_confirmation_hash = snapshot_hash
+        session.confirmation_accepted_at = None
+        db.commit()
+        raise HTTPException(
+            status_code=409,
+            detail="Booking summary or pricing changed since your last review. Please review the updated summary and confirm again.",
+        )
 
     # Quote freshness & expiry verification
     expires_raw = q_data.get("expires_at")

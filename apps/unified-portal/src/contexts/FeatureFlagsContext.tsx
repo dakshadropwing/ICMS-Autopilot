@@ -38,7 +38,7 @@ interface FeatureFlagsContextType {
 const FeatureFlagsContext = createContext<FeatureFlagsContextType>({
   flags: DEFAULT_FLAGS,
   loading: true,
-  hasFeature: () => true,
+  hasFeature: (key: string) => DEFAULT_FLAGS[key] === true,
 });
 
 export const useFeatureFlags = () => useContext(FeatureFlagsContext);
@@ -58,7 +58,10 @@ export const FeatureFlagsProvider = ({ children }: { children: React.ReactNode }
       .finally(() => setLoading(false));
   }, []);
 
-  const hasFeature = (key: string) => flags[key] === true;
+  const hasFeature = (key: string) => {
+    if (key === 'ai_agent') return !loading && flags[key] === true;
+    return flags[key] === true;
+  };
 
   return (
     <FeatureFlagsContext.Provider value={{ flags, loading, hasFeature }}>

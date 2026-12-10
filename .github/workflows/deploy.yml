@@ -169,6 +169,20 @@ jobs:
 
           # ── Misc ──────────────────────────────────────────────────────────
           ENABLE_DOCS=false
+
+          # ── ICMS Autopilot AI (fail-closed default until pilot sign-off) ──
+          AI_GLOBAL_ENABLED=${{ secrets.AI_GLOBAL_ENABLED || 'false' }}
+          AI_ALLOW_MOCK_PROVIDER=false
+          AI_PILOT_TENANT_IDS=${{ secrets.AI_PILOT_TENANT_IDS }}
+          LLM_PROVIDER=${{ secrets.LLM_PROVIDER || 'openai' }}
+          LLM_FALLBACK_PROVIDER=${{ secrets.LLM_FALLBACK_PROVIDER }}
+          OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY=${{ secrets.ANTHROPIC_API_KEY }}
+          AI_DAILY_BUDGET_INR=${{ secrets.AI_DAILY_BUDGET_INR || '1000' }}
+          WHATSAPP_APP_SECRET=${{ secrets.WHATSAPP_APP_SECRET }}
+          WHATSAPP_VERIFY_TOKEN=${{ secrets.WHATSAPP_VERIFY_TOKEN }}
+          ALERT_WEBHOOK_URL=${{ secrets.ALERT_WEBHOOK_URL }}
           EOF
 
           cat > superadmin-backend/.env << 'EOF'

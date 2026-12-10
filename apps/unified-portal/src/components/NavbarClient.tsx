@@ -196,7 +196,7 @@ export default function NavbarClient() {
               href="/"
               className="flex-shrink-0 select-none transition-transform hover:opacity-95"
               onClick={() => setMobileOpen(false)}
-              aria-label="UniEx Courier Home"
+              aria-label="ICMS-AUTOPILOT Home"
             >
               <Logo size="md" variant="dark" priority />
             </Link>
@@ -336,7 +336,7 @@ export default function NavbarClient() {
                               className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-800 rounded-lg hover:bg-brand-light/70 hover:text-brand transition-colors"
                             >
                               <Wallet size={14} className="text-slate-500" />
-                              <span className="flex-1">UniEx Wallet</span>
+                              <span className="flex-1">Shipping Wallet</span>
                               {walletBalance !== null && (
                                 <span className="tabular-nums font-bold text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded-md text-[11px]">
                                   ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

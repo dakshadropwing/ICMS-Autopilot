@@ -281,3 +281,102 @@ def otp_capture(monkeypatch):
 
     monkeypatch.setattr(otp_service, "_deliver", spy_deliver)
     return codes
+
+
+@pytest.fixture
+def db_session(_schema):
+    """Fresh isolated DB session per test function with transaction rollback."""
+    from app.database import SessionLocal, engine
+    connection = engine.connect()
+    transaction = connection.begin()
+    session = SessionLocal(bind=connection)
+
+    yield session
+
+    session.close()
+    transaction.rollback()
+    connection.close()
+
+
+@pytest.fixture
+def sample_user(db_session):
+    """Creates a sample test customer."""
+    from app.models.user import User
+    from app.core.security import get_password_hash
+    user = User(
+        tenant_id=1,
+        email="test_user@uniex.in",
+        full_name="Rajesh Exports",
+        phone="+919840012345",
+        role="customer",
+        hashed_password=get_password_hash("Password123!"),
+        is_active=True,
+        is_verified=True,
+    )
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+    return user
+
+
+@pytest.fixture
+def sample_customer(db_session):
+    """Create a sample active customer."""
+    from app.models.user import User
+    from app.core.security import get_password_hash
+    user = User(
+        tenant_id=1,
+        email="customer@example.com",
+        hashed_password=get_password_hash("Password123!"),
+        full_name="Rajesh Kumar",
+        phone="+919876543210",
+        role="customer",
+        is_active=True,
+        is_verified=True,
+    )
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+    return user
+
+
+@pytest.fixture
+def sample_shipment(db_session, sample_customer):
+    """Create a sample shipment record."""
+    from app.models.shipment import Shipment
+    shipment = Shipment(
+        tenant_id=1,
+        booking_number="ICMS-20260829-0001",
+        customer_id=sample_customer.id,
+        sender_name="Rajesh Kumar",
+        sender_phone="+919876543210",
+        sender_email="customer@example.com",
+        sender_address="123 MG Road, Indiranagar",
+        sender_city="Bangalore",
+        sender_state="Karnataka",
+        sender_pincode="560038",
+        receiver_name="John Doe",
+        receiver_phone="+14155552671",
+        receiver_address="456 Market St, Suite 300",
+        receiver_city="San Francisco",
+        receiver_country="USA",
+        actual_weight=2.5,
+        length=20.0,
+        width=15.0,
+        height=10.0,
+        volumetric_weight=0.6,
+        chargeable_weight=2.5,
+        courier_name="DHL",
+        service_name="Express Worldwide",
+        base_price=3500.0,
+        fuel_surcharge=500.0,
+        gst=720.0,
+        total_price=4720.0,
+        status="booked",
+        pickup_date="2026-08-30",
+        pickup_slot="10:00 - 13:00",
+    )
+    db_session.add(shipment)
+    db_session.commit()
+    db_session.refresh(shipment)
+    return shipment

@@ -36,6 +36,8 @@ const implementations = {
   cn: "(...a) => a.filter(Boolean).join(' ')",
   getApiBaseUrl: "() => 'http://test.local'",
   useAuth: "() => ({ user: { role: 'admin', email: 'admin@test.local' }, loading: false, isLoggedIn: true })",
+  useTenantConfig: "() => ({ config: { company_name: 'UniEx', tenant_id: 1, branding: {} }, loading: false })",
+  useFeatureFlags: "() => ({ flags: { ai_agent: true }, loading: false, loaded: true, hasFeature: (k) => k === 'ai_agent', refresh: async () => {} })",
   useRouter: "() => ({ push() {}, replace() {}, back() {} })",
   usePathname: "() => '/'",
   useSearchParams: "() => new URLSearchParams()",
@@ -51,7 +53,9 @@ const stubs = {
     b.onLoad({ filter: /.*/, namespace: 'stub' }, (a) => {
       const names = needed.get(a.path) ?? new Set();
       const lines = [...names].map((n) => (n === 'default'
-        ? `export default ${implementations.default};`
+        ? (a.path === 'next/link'
+            ? "export default (props) => React.createElement('a', { href: props.href, 'aria-label': props['aria-label'], title: props.title, className: props.className, onClick: props.onClick }, props.children);"
+            : `export default ${implementations.default};`)
         : `export const ${n} = ${implementations[n] ?? (n.endsWith('Api') ? "new Proxy({}, { get: (target, key) => (key in target ? target[key] : () => Promise.resolve([])) })" : '(...args) => undefined')};`));
       return { contents: `import React from 'react';\n${lines.join('\n') || 'export {};'}`, loader: 'js' };
     });
@@ -61,7 +65,7 @@ const stubs = {
 
 const testFiles = fs.readdirSync(here).filter((f) => f.endsWith('.test.tsx')).map((f) => path.join(here, f));
 const jsdom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
-for (const key of ['window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'HTMLElement', 'Node', 'Event', 'KeyboardEvent', 'MouseEvent', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) {
+for (const key of ['window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'HTMLElement', 'Node', 'Event', 'CustomEvent', 'KeyboardEvent', 'MouseEvent', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) {
   if (jsdom.window[key] !== undefined) Object.defineProperty(globalThis, key, { value: jsdom.window[key], configurable: true, writable: true });
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

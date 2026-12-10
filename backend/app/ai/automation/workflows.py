@@ -10,11 +10,13 @@ from app.schemas.ai import (
     ActionType,
     AutomationEventType,
 )
+from app.core.config import settings
 from app.ai.automation.engine import AutomationRule, AutomationEngine
 
 
 def get_standard_workflows() -> List[AutomationRule]:
     """Returns all 16 standard business automation rules."""
+    portal_url = (settings.FRONTEND_URL or "http://localhost:3000").rstrip("/")
     rules = [
         # Workflow #1: Lead Follow-up
         AutomationRule(
@@ -32,7 +34,7 @@ def get_standard_workflows() -> List[AutomationRule]:
                 ActionDefinition(
                     action_type=ActionType.SEND_WHATSAPP,
                     parameters={
-                        "message": "Hi {customer_name}! Thank you for your inquiry with UniEx. View our instant courier rates here: https://uniex.in/quote/{lead_id}",
+                        "message": f"Hi {{customer_name}}! Thank you for your inquiry with UniEx. View our instant courier rates here: {portal_url}/pricing?lead={{lead_id}}",
                     },
                 ),
                 ActionDefinition(
@@ -78,7 +80,7 @@ def get_standard_workflows() -> List[AutomationRule]:
                 ActionDefinition(
                     action_type=ActionType.SEND_WHATSAPP,
                     parameters={
-                        "message": "🎉 Booking Confirmed! Your UniEx shipment {booking_number} to {receiver_country} is booked. Pickup scheduled for {pickup_date} ({pickup_slot}). Track: https://uniex.santhoshv.xyz/dashboard",
+                        "message": f"🎉 Booking Confirmed! Your UniEx shipment {{booking_number}} to {{receiver_country}} is booked. Pickup scheduled for {{pickup_date}} ({{pickup_slot}}). Track: {portal_url}/dashboard",
                     },
                 ),
                 ActionDefinition(
@@ -101,7 +103,7 @@ def get_standard_workflows() -> List[AutomationRule]:
                 ActionDefinition(
                     action_type=ActionType.SEND_WHATSAPP,
                     parameters={
-                        "message": "Reminder: Complete payment of ₹{amount} for booking {booking_number} before pickup: https://pay.uniex.in/checkout/{booking_number}",
+                        "message": f"Reminder: Complete payment of ₹{{amount}} for booking {{booking_number}} before pickup: {portal_url}/dashboard",
                     },
                 ),
             ],
@@ -156,7 +158,7 @@ def get_standard_workflows() -> List[AutomationRule]:
                 ActionDefinition(
                     action_type=ActionType.SEND_WHATSAPP,
                     parameters={
-                        "message": "📦 Tracking Update: Shipment {booking_number} is now {status} at {location}. Live tracking: https://uniex.santhoshv.xyz/dashboard",
+                        "message": f"📦 Tracking Update: Shipment {{booking_number}} is now {{status}} at {{location}}. Live tracking: {portal_url}/dashboard",
                     },
                 ),
             ],

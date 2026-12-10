@@ -84,15 +84,29 @@ export const SUPERADMIN_BASE_URL = getSuperadminApiBaseUrl();
 let activeTenantId: string | null = null;
 let activeTenantSlug: string | null = null;
 
+function safeStorage(kind: 'localStorage' | 'sessionStorage'): Storage | null {
+  try {
+    const s = kind === 'localStorage' ? globalThis.localStorage : globalThis.sessionStorage;
+    if (s && typeof s.getItem === 'function' && typeof s.setItem === 'function' && typeof s.removeItem === 'function') {
+      return s;
+    }
+  } catch {
+    /* storage unavailable */
+  }
+  return null;
+}
+
 export function setTenantId(id: number | string | null): void {
   activeTenantId = id !== null && id !== undefined ? String(id) : null;
   if (typeof window !== 'undefined') {
+    const ss = safeStorage('sessionStorage');
+    const ls = safeStorage('localStorage');
     if (activeTenantId) {
-      if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('icms_tenant_id', activeTenantId);
-      if (typeof localStorage !== 'undefined') localStorage.setItem('icms_tenant_id', activeTenantId);
+      ss?.setItem('icms_tenant_id', activeTenantId);
+      ls?.setItem('icms_tenant_id', activeTenantId);
     } else {
-      if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('icms_tenant_id');
-      if (typeof localStorage !== 'undefined') localStorage.removeItem('icms_tenant_id');
+      ss?.removeItem('icms_tenant_id');
+      ls?.removeItem('icms_tenant_id');
     }
   }
 }
@@ -100,19 +114,15 @@ export function setTenantId(id: number | string | null): void {
 export function getTenantId(): string | null {
   if (activeTenantId) return activeTenantId;
   if (typeof window !== 'undefined') {
-    if (typeof sessionStorage !== 'undefined') {
-      const fromSession = sessionStorage.getItem('icms_tenant_id');
-      if (fromSession) {
-        activeTenantId = fromSession;
-        return activeTenantId;
-      }
+    const fromSession = safeStorage('sessionStorage')?.getItem('icms_tenant_id');
+    if (fromSession) {
+      activeTenantId = fromSession;
+      return activeTenantId;
     }
-    if (typeof localStorage !== 'undefined') {
-      const fromLocal = localStorage.getItem('icms_tenant_id');
-      if (fromLocal) {
-        activeTenantId = fromLocal;
-        return activeTenantId;
-      }
+    const fromLocal = safeStorage('localStorage')?.getItem('icms_tenant_id');
+    if (fromLocal) {
+      activeTenantId = fromLocal;
+      return activeTenantId;
     }
   }
   if (process.env['NEXT_PUBLIC_TENANT_ID']) {
@@ -125,12 +135,14 @@ export function getTenantId(): string | null {
 export function setTenantSlug(slug: string | null): void {
   activeTenantSlug = slug;
   if (typeof window !== 'undefined') {
+    const ss = safeStorage('sessionStorage');
+    const ls = safeStorage('localStorage');
     if (slug) {
-      if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('icms_tenant_slug', slug);
-      if (typeof localStorage !== 'undefined') localStorage.setItem('icms_tenant_slug', slug);
+      ss?.setItem('icms_tenant_slug', slug);
+      ls?.setItem('icms_tenant_slug', slug);
     } else {
-      if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('icms_tenant_slug');
-      if (typeof localStorage !== 'undefined') localStorage.removeItem('icms_tenant_slug');
+      ss?.removeItem('icms_tenant_slug');
+      ls?.removeItem('icms_tenant_slug');
     }
   }
 }
@@ -138,19 +150,15 @@ export function setTenantSlug(slug: string | null): void {
 export function getTenantSlug(): string | null {
   if (activeTenantSlug) return activeTenantSlug;
   if (typeof window !== 'undefined') {
-    if (typeof sessionStorage !== 'undefined') {
-      const fromSession = sessionStorage.getItem('icms_tenant_slug');
-      if (fromSession) {
-        activeTenantSlug = fromSession;
-        return activeTenantSlug;
-      }
+    const fromSession = safeStorage('sessionStorage')?.getItem('icms_tenant_slug');
+    if (fromSession) {
+      activeTenantSlug = fromSession;
+      return activeTenantSlug;
     }
-    if (typeof localStorage !== 'undefined') {
-      const fromLocal = localStorage.getItem('icms_tenant_slug');
-      if (fromLocal) {
-        activeTenantSlug = fromLocal;
-        return activeTenantSlug;
-      }
+    const fromLocal = safeStorage('localStorage')?.getItem('icms_tenant_slug');
+    if (fromLocal) {
+      activeTenantSlug = fromLocal;
+      return activeTenantSlug;
     }
   }
   return process.env['NEXT_PUBLIC_TENANT_SLUG'] || null;
@@ -192,11 +200,12 @@ export function setAppId(id: AppId): void {
 
 /** Tokens used to live in localStorage; remove any a previous release left in this browser. */
 function purgeLegacyTokens(): void {
+  const ls = safeStorage('localStorage');
+  if (!ls) return;
   try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.removeItem('icms_token');
-    localStorage.removeItem('icms_refresh_token');
-    localStorage.removeItem('token');
+    ls.removeItem('icms_token');
+    ls.removeItem('icms_refresh_token');
+    ls.removeItem('token');
   } catch {
     /* storage unavailable */
   }
@@ -211,10 +220,11 @@ export function getAppId(): AppId | null {
 const SESSION_HINT_KEY = 'uniex_session_hint';
 
 function writeSessionHint(on: boolean): void {
+  const ls = safeStorage('localStorage');
+  if (!ls) return;
   try {
-    if (typeof localStorage === 'undefined') return;
-    if (on) localStorage.setItem(SESSION_HINT_KEY, '1');
-    else localStorage.removeItem(SESSION_HINT_KEY);
+    if (on) ls.setItem(SESSION_HINT_KEY, '1');
+    else ls.removeItem(SESSION_HINT_KEY);
   } catch {
     /* storage unavailable */
   }
@@ -226,8 +236,10 @@ export function hasSession(): boolean {
 }
 
 function hasSessionHint(): boolean {
+  const ls = safeStorage('localStorage');
+  if (!ls) return false;
   try {
-    return typeof localStorage !== 'undefined' && localStorage.getItem(SESSION_HINT_KEY) === '1';
+    return ls.getItem(SESSION_HINT_KEY) === '1';
   } catch {
     return false;
   }

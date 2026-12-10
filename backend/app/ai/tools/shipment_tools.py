@@ -31,6 +31,7 @@ def get_shipment_details(
     booking_number: Optional[str] = None,
     awb_number: Optional[str] = None,
     db: Optional[Session] = None,
+    tenant_id: Optional[int] = None,
 ) -> ToolCallResult:
     """
     Retrieves full shipment record by ID, booking number, or carrier AWB.
@@ -43,6 +44,8 @@ def get_shipment_details(
         )
 
     query = db.query(Shipment)
+    if tenant_id is not None:
+        query = query.filter(Shipment.tenant_id == tenant_id)
     if shipment_id:
         query = query.filter(Shipment.id == shipment_id)
     elif booking_number:
@@ -96,6 +99,7 @@ def find_stuck_shipments(
     no_awb_hours: int = 24,
     no_tracking_hours: int = 48,
     db: Optional[Session] = None,
+    tenant_id: Optional[int] = None,
 ) -> ToolCallResult:
     """
     Identifies shipments that are stalled in the operational lifecycle.
@@ -112,10 +116,13 @@ def find_stuck_shipments(
 
     # 1. Booked but unassigned
     cutoff_unassigned = now - datetime.timedelta(hours=unassigned_hours)
-    unassigned = db.query(Shipment).filter(
+    unassigned_q = db.query(Shipment).filter(
         Shipment.status == "booked",
         Shipment.created_at <= cutoff_unassigned,
-    ).all()
+    )
+    if tenant_id is not None:
+        unassigned_q = unassigned_q.filter(Shipment.tenant_id == tenant_id)
+    unassigned = unassigned_q.all()
     for s in unassigned:
         stuck_list.append({
             "shipment_id": s.id,
@@ -128,11 +135,14 @@ def find_stuck_shipments(
 
     # 2. Picked up without AWB
     cutoff_awb = now - datetime.timedelta(hours=no_awb_hours)
-    picked_no_awb = db.query(Shipment).filter(
+    picked_q = db.query(Shipment).filter(
         Shipment.status == "picked_up",
         Shipment.awb_number == None,
         Shipment.updated_at <= cutoff_awb,
-    ).all()
+    )
+    if tenant_id is not None:
+        picked_q = picked_q.filter(Shipment.tenant_id == tenant_id)
+    picked_no_awb = picked_q.all()
     for s in picked_no_awb:
         stuck_list.append({
             "shipment_id": s.id,

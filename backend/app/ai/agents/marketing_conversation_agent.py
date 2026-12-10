@@ -26,6 +26,7 @@ from app.ai.llm_client import llm_client
 from app.ai.prompts import MARKETING_EXTRACTION_PROMPT
 from app.ai.tools.registry import tool_registry
 from app.ai.governance.guardrails import guardrail_engine
+from app.core.redis_state import SharedSessionStore, sync_agent_session
 from app.schemas.ai import MarketingExtraction
 
 logger = logging.getLogger("icms.ai.agents.marketing_conversation_agent")
@@ -72,12 +73,10 @@ def _parse_extraction(raw_text: str) -> Optional[MarketingExtraction]:
 
 class MarketingConversationAgent:
     def __init__(self):
-        self._sessions: Dict[str, MarketingSession] = {}
+        self._sessions = SharedSessionStore("marketing_agent", MarketingSession)
 
     def get_or_create_session(self, session_id: str) -> MarketingSession:
-        if session_id not in self._sessions:
-            self._sessions[session_id] = MarketingSession(session_id)
-        return self._sessions[session_id]
+        return self._sessions.get_or_create(session_id)
 
     def hydrate_session(self, session_id: str, history: List[Dict[str, str]], state: Dict[str, Any]) -> MarketingSession:
         session = MarketingSession(session_id)
@@ -86,7 +85,7 @@ class MarketingConversationAgent:
         session.pending_intent = state.get("pending_intent")
         session.confirmed_snapshot = state.get("confirmed_snapshot")
         session.pending_confirmation = bool(state.get("pending_confirmation"))
-        self._sessions[session_id] = session
+        self._sessions.save(session_id, session)
         return session
 
     def get_session_history(self, session_id: str) -> List[Dict[str, str]]:
@@ -124,6 +123,7 @@ class MarketingConversationAgent:
             "This only creates a draft — nothing is sent. Shall I save it?"
         )
 
+    @sync_agent_session
     async def handle_message(
         self, message: str, session_id: str, tenant_id: int, actor_user_id: int,
     ) -> Dict[str, Any]:

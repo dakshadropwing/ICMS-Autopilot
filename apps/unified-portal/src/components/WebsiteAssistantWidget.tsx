@@ -30,7 +30,7 @@
  * it polls GET /api/ai/concierge/status every 5s so staff replies appear
  * live without requiring another visitor prompt.
  */
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -50,19 +50,19 @@ import {
   Truck,
   ExternalLink,
   RotateCcw,
+  ShieldAlert,
 } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
-import 'katex/dist/katex.min.css';
 import { aiConciergeApi } from '@uniex/api-client';
 import type {
+  AutocorrectionOut,
   ConciergeMessageResponse,
   CustomerCourierOptionOut,
   PricingOption,
+  RejectedFieldOut,
 } from '@uniex/api-client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useFeatureFlags } from '@/contexts/FeatureFlagsContext';
+import { useTenantConfig } from '@/contexts/TenantConfigContext';
 import { useBookingSession } from '@/contexts/BookingSessionContext';
 
 /**
@@ -70,13 +70,101 @@ import { useBookingSession } from '@/contexts/BookingSessionContext';
  * @tailwindcss/typography plugin, so child-selector utilities on this one
  * wrapper stand in for it rather than pulling in another dependency.
  */
-const MARKDOWN_CLASSES =
-  '[&_p]:my-1.5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 ' +
-  '[&_ul]:my-1.5 [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-4 ' +
-  '[&_li]:my-0.5 [&_strong]:font-semibold [&_a]:underline [&_a]:text-[#1F7A3D] ' +
-  '[&_code]:rounded [&_code]:bg-black/5 [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[0.85em] ' +
-  '[&_pre]:my-1.5 [&_pre]:overflow-x-auto [&_pre]:rounded [&_pre]:bg-black/5 [&_pre]:p-2 ' +
-  '[&_.katex-display]:my-2 [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden';
+function renderInlineMarkdown(text: string): ReactNode[] {
+  const parts: ReactNode[] = [];
+  const tokenRegex = /(\[[^\]]+\]\((?:https?:\/\/|\/)[^)\s]+\)|`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let k = 0;
+  while ((match = tokenRegex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(text.slice(lastIndex, match.index));
+    }
+    const tok = match[0];
+    if (tok.startsWith('[')) {
+      const m = /^\[([^\]]+)\]\(((?:https?:\/\/|\/)[^)\s]+)\)$/.exec(tok);
+      if (m) {
+        const [, label, href] = m;
+        const isInternal = href.startsWith('/');
+        parts.push(
+          isInternal ? (
+            <Link key={k++} href={href} className="underline text-[#1F7A3D]">
+              {label}
+            </Link>
+          ) : (
+            <a key={k++} href={href} target="_blank" rel="noopener noreferrer" className="underline text-[#1F7A3D]">
+              {label}
+            </a>
+          ),
+        );
+      } else {
+        parts.push(tok);
+      }
+    } else if (tok.startsWith('`') && tok.endsWith('`')) {
+      parts.push(
+        <code key={k++} className="rounded bg-black/5 px-1 py-0.5 text-[0.85em]">
+          {tok.slice(1, -1)}
+        </code>,
+      );
+    } else if (tok.startsWith('**') && tok.endsWith('**')) {
+      parts.push(<strong key={k++} className="font-semibold">{tok.slice(2, -2)}</strong>);
+    } else if (tok.startsWith('*') && tok.endsWith('*')) {
+      parts.push(<em key={k++}>{tok.slice(1, -1)}</em>);
+    }
+    lastIndex = tokenRegex.lastIndex;
+  }
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex));
+  }
+  return parts;
+}
+
+function renderAssistantMarkdown(content: string): ReactNode {
+  const lines = normalizeMathDelimiters(content).split('\n');
+  const blocks: ReactNode[] = [];
+  let i = 0;
+  let keyIdx = 0;
+  while (i < lines.length) {
+    const trimmed = (lines[i] ?? '').trim();
+    if (!trimmed) {
+      i += 1;
+      continue;
+    }
+    if (/^[-*]\s+/.test(trimmed)) {
+      const items: string[] = [];
+      while (i < lines.length && /^[-*]\s+/.test((lines[i] ?? '').trim())) {
+        items.push((lines[i] ?? '').trim().replace(/^[-*]\s+/, ''));
+        i += 1;
+      }
+      blocks.push(
+        <ul key={keyIdx++} className="my-1.5 list-disc pl-4 space-y-0.5">
+          {items.map((it, idx) => <li key={idx}>{renderInlineMarkdown(it)}</li>)}
+        </ul>,
+      );
+      continue;
+    }
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const items: string[] = [];
+      while (i < lines.length && /^\d+\.\s+/.test((lines[i] ?? '').trim())) {
+        items.push((lines[i] ?? '').trim().replace(/^\d+\.\s+/, ''));
+        i += 1;
+      }
+      blocks.push(
+        <ol key={keyIdx++} className="my-1.5 list-decimal pl-4 space-y-0.5">
+          {items.map((it, idx) => <li key={idx}>{renderInlineMarkdown(it)}</li>)}
+        </ol>,
+      );
+      continue;
+    }
+    blocks.push(
+      <p key={keyIdx++} className="my-1.5 first:mt-0 last:mb-0">
+        {renderInlineMarkdown(lines[i] ?? '')}
+      </p>,
+    );
+    i += 1;
+  }
+  return blocks;
+}
 
 type ChatTurn = {
   role: 'user' | 'assistant';
@@ -84,6 +172,8 @@ type ChatTurn = {
   status?: ConciergeMessageResponse['status'] | string;
   intent?: ConciergeMessageResponse['intent'] | string;
   actionType?: string;
+  autocorrections?: AutocorrectionOut[];
+  rejectedFields?: RejectedFieldOut[];
   options?: PricingOption[];
   quoteOptions?: CustomerCourierOptionOut[];
   quoteRef?: string | null;
@@ -137,6 +227,8 @@ function currentIdentityKey(userId: number | undefined | null): string {
 
 export default function WebsiteAssistantWidget() {
   const { user, loading: authLoading } = useAuth();
+  const { flags, loading: flagsLoading, hasFeature } = useFeatureFlags();
+  const { config: tenantConfig } = useTenantConfig();
   const router = useRouter();
   const pathname = usePathname();
   const {
@@ -152,7 +244,17 @@ export default function WebsiteAssistantWidget() {
   const [sending, setSending] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const sessionIdRef = useRef<string | null>(null);
+  const lastFailedMessageRef = useRef<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
 
   useEffect(() => {
     // Wait for auth to settle before comparing identities — `user` is
@@ -274,6 +376,7 @@ export default function WebsiteAssistantWidget() {
     if (!message || sending) return;
 
     setLoadError(null);
+    lastFailedMessageRef.current = null;
     setInput('');
     const withUserTurn = [...turns, { role: 'user' as const, content: message }];
     persistHistory(withUserTurn);
@@ -288,19 +391,27 @@ export default function WebsiteAssistantWidget() {
             bookingSession.package_data?.actual_weight ||
             bookingSession.state !== 'INITIAL'),
       );
-      const isShortConfirmOrCancel = /^\s*(yes|yeah|confirm|proceed|book\s+it|cancel|no)\b/i.test(message);
+      const isShortConfirmOrCancel = /^\s*(yes|yeah|confirm|proceed|book\s+it|cancel|no|skip|don'?t\s+know\s+weight)\b/i.test(message);
+      const isAwaitingBookingSlot = Boolean(
+        hasActiveBookingContext &&
+          ((bookingSession?.missing_fields?.length ?? 0) > 0 ||
+            bookingSession?.state === 'BOOKING_REVIEW' ||
+            isShortConfirmOrCancel),
+      );
       const shouldUseBookingEngine =
         !HUMAN_ESCALATION_RE.test(message) &&
         !awaitingHuman &&
         (LOGISTICS_BOOKING_RE.test(message) ||
           pathname?.startsWith('/book') ||
-          (hasActiveBookingContext && isShortConfirmOrCancel));
+          isAwaitingBookingSlot);
 
       if (shouldUseBookingEngine) {
         const res = await sendBookingMessage(message, sessionIdRef.current);
         const s = res.session;
         const mappedStatus: ChatTurn['status'] =
-          res.action_type === 'blocked'
+          res.action_type === 'blocked' ||
+          res.action_type === 'validation_error' ||
+          (res.rejected_fields && res.rejected_fields.length > 0)
             ? 'invalid_input'
             : res.action_type === 'auth_required'
             ? 'auth_required'
@@ -322,6 +433,8 @@ export default function WebsiteAssistantWidget() {
             status: mappedStatus,
             intent: res.intent === 'confirm' ? 'booking' : res.intent,
             actionType: res.action_type,
+            autocorrections: res.autocorrections || [],
+            rejectedFields: res.rejected_fields || [],
             quoteOptions: s?.quote_data?.options || [],
             quoteRef: s?.quote_data?.quote_ref || null,
             selectedCourier: s?.quote_data?.selected_courier || null,
@@ -352,11 +465,18 @@ export default function WebsiteAssistantWidget() {
       // A network/HTTP failure reaching our own backend — distinct from the
       // backend's own "unavailable" status (upstream LLM provider down),
       // which arrives as a normal 200 response and is rendered inline above.
-      const message = err instanceof Error ? err.message : undefined;
-      setLoadError(message || 'Unable to reach the assistant. Please try again.');
+      const errMsg = err instanceof Error ? err.message : undefined;
+      lastFailedMessageRef.current = message;
+      persistHistory(turns);
+      setLoadError(errMsg || 'Unable to reach the assistant. Please try again.');
     } finally {
       setSending(false);
     }
+  }
+
+  const conciergeEnabled = !('ai_customer_concierge' in flags) || flags.ai_customer_concierge === true;
+  if (flagsLoading || !hasFeature('ai_agent') || !conciergeEnabled) {
+    return null;
   }
 
   return (
@@ -364,15 +484,15 @@ export default function WebsiteAssistantWidget() {
     // bottom-20/sm:bottom-6, right-4/sm:right-6 — same breakpoints here,
     // offset further right so the two floating buttons never overlap)
     // rather than both sitting in the same bottom-right corner.
-    <div className="fixed bottom-20 right-20 z-50 flex flex-col items-end sm:bottom-6 sm:right-24">
+    <div className="fixed bottom-20 right-4 z-[55] flex flex-col items-end pointer-events-none sm:bottom-6 sm:right-24">
       {open && (
-        <div className="mb-3 flex h-[520px] w-[360px] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-2xl">
+        <div className="mb-3 flex h-[min(520px,calc(100dvh-8.5rem))] w-[calc(100vw-2rem)] sm:w-[360px] flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-2xl pointer-events-auto">
           <div className="bg-[#1F7A3D] text-white">
             <div className="flex items-center justify-between px-4 py-3">
               <div className="min-w-0">
                 <p className="font-semibold leading-tight flex items-center gap-1.5">
                   <Sparkles size={14} className="text-emerald-200 shrink-0" />
-                  <span>UniEx Shipping Executive</span>
+                  <span>ICMS-AUTOPILOT Concierge</span>
                 </p>
                 <p className="truncate text-[11px] text-white/85">
                   {bookingSession?.package_data?.origin_country && bookingSession?.package_data?.destination_country
@@ -416,6 +536,12 @@ export default function WebsiteAssistantWidget() {
                 </button>
               </div>
             </div>
+            {tenantConfig?.payment_mock_mode && (
+              <div className="border-t border-white/15 bg-amber-500/20 px-4 py-1 text-[11px] font-semibold text-amber-100 flex items-center gap-1.5">
+                <AlertTriangle size={12} className="shrink-0" />
+                <span>Simulated / Sandbox Mode — Test Quotes &amp; Payments Only</span>
+              </div>
+            )}
           </div>
 
           <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto bg-gray-50 px-3 py-3">
@@ -428,7 +554,7 @@ export default function WebsiteAssistantWidget() {
             {turns.map((t, i) => (
               <div key={i} className={`flex ${t.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div
-                  className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${
+                  className={`max-w-[85%] min-w-0 break-words rounded-lg px-3 py-2 text-sm ${
                     t.role === 'user'
                       ? 'whitespace-pre-wrap bg-[#1F7A3D] text-white'
                       : t.status === 'unavailable' || t.status === 'invalid_input' || t.status === 'auth_required'
@@ -482,7 +608,39 @@ export default function WebsiteAssistantWidget() {
                   )}
                   {t.status === 'invalid_input' && (
                     <div className="mb-1 flex items-center gap-1 text-xs font-semibold text-amber-700">
-                      <AlertTriangle size={14} /> Let&apos;s try that again
+                      <AlertTriangle size={14} /> Validation check — please fix below
+                    </div>
+                  )}
+                  {t.autocorrections && t.autocorrections.length > 0 && (
+                    <div className="mb-1.5 flex flex-wrap gap-1">
+                      {t.autocorrections.map((ac, ai) => (
+                        <span
+                          key={ai}
+                          title={ac.note}
+                          className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800"
+                        >
+                          <Sparkles size={9} /> Corrected: &ldquo;{ac.original}&rdquo; → &ldquo;{ac.corrected}&rdquo;
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {t.rejectedFields && t.rejectedFields.length > 0 && (
+                    <div className="mb-2 space-y-1.5">
+                      {t.rejectedFields.map((rf, ri) => (
+                        <div
+                          key={ri}
+                          className="rounded-md border border-red-200 bg-red-50/90 px-2.5 py-1.5 text-[11px] text-red-900"
+                        >
+                          <p className="font-bold">
+                            Invalid {rf.label}: <span className="font-mono">&ldquo;{rf.submitted_value}&rdquo;</span>
+                          </p>
+                          <p className="text-red-800">{rf.reason}</p>
+                          <p className="mt-0.5 text-[10px] text-red-700">
+                            Expected: {rf.expected_format}
+                            {rf.example ? ` (e.g., ${rf.example})` : ''}
+                          </p>
+                        </div>
+                      ))}
                     </div>
                   )}
                   {t.status === 'recorded' && (
@@ -517,14 +675,7 @@ export default function WebsiteAssistantWidget() {
                     </div>
                   )}
                   {t.role === 'assistant' ? (
-                    <div className={MARKDOWN_CLASSES}>
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm, remarkMath]}
-                        rehypePlugins={[rehypeKatex]}
-                      >
-                        {normalizeMathDelimiters(t.content)}
-                      </ReactMarkdown>
-                    </div>
+                    <div>{renderAssistantMarkdown(t.content)}</div>
                   ) : (
                     t.content
                   )}
@@ -546,7 +697,7 @@ export default function WebsiteAssistantWidget() {
                               <div className="min-w-0">
                                 {opt.is_recommended && (
                                   <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                                    <Sparkles size={10} /> {opt.recommendation_label || 'UniEx Preferred Service'}
+                                    <Sparkles size={10} /> {opt.recommendation_label || 'ICMS-AUTOPILOT Preferred'}
                                   </span>
                                 )}
                                 <p className="truncate font-semibold text-gray-900">
@@ -581,22 +732,41 @@ export default function WebsiteAssistantWidget() {
                   )}
 
                   {/* Review Confirmation Actions */}
-                  {t.actionType === 'review' && i === turns.length - 1 && !sending && (
-                    <div className="mt-2.5 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => quickReply('Confirm booking')}
-                        className="flex items-center gap-1 rounded-full bg-[#1F7A3D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#19622f]"
-                      >
-                        <ThumbsUp size={12} /> Confirm & Pay
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => quickReply('Cancel booking')}
-                        className="flex items-center gap-1 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
-                      >
-                        <ThumbsDown size={12} /> Cancel
-                      </button>
+                  {t.actionType === 'review' && i === turns.length - 1 && (
+                    <div className="mt-2.5 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs space-y-2">
+                      <div className="flex items-center gap-1.5 font-bold text-amber-900">
+                        <ShieldAlert size={13} className="shrink-0 text-amber-600" />
+                        <span>Explicit Confirmation Required</span>
+                      </div>
+                      {(t.selectedCourier || t.finalPayable != null) && (
+                        <p className="text-[11px] text-amber-900/90">
+                          {t.selectedCourier ? `${t.selectedCourier}` : 'Selected courier'}
+                          {t.finalPayable != null ? ` · Total: INR ${t.finalPayable.toLocaleString('en-IN')}` : ''}
+                        </p>
+                      )}
+                      {tenantConfig?.payment_mock_mode && (
+                        <p className="text-[10px] font-semibold text-amber-800">
+                          Sandbox mode active — no real charge applied.
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={sending}
+                          onClick={() => quickReply('Confirm booking')}
+                          className="flex items-center gap-1 rounded-full bg-[#1F7A3D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#19622f] disabled:opacity-50"
+                        >
+                          <ThumbsUp size={12} /> Confirm &amp; Pay
+                        </button>
+                        <button
+                          type="button"
+                          disabled={sending}
+                          onClick={() => quickReply('Cancel booking')}
+                          className="flex items-center gap-1 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                        >
+                          <ThumbsDown size={12} /> Cancel
+                        </button>
+                      </div>
                     </div>
                   )}
 
@@ -676,40 +846,60 @@ export default function WebsiteAssistantWidget() {
                       ))}
                     </div>
                   )}
-                  {t.intent === 'booking' && t.status === 'needs_confirmation' && i === turns.length - 1 && !sending && (
-                    <div className="mt-2 flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => quickReply('Yes, please confirm and book it.')}
-                        className="flex items-center gap-1 rounded-full bg-[#1F7A3D] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#19622f]"
-                      >
-                        <ThumbsUp size={12} /> Confirm booking
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => quickReply('No, cancel this booking.')}
-                        className="flex items-center gap-1 rounded-full border border-gray-300 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50"
-                      >
-                        <ThumbsDown size={12} /> Cancel
-                      </button>
+                  {t.intent === 'booking' && t.status === 'needs_confirmation' && i === turns.length - 1 && (
+                    <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs space-y-2">
+                      <div className="flex items-center gap-1.5 font-bold text-amber-900">
+                        <ShieldAlert size={13} className="shrink-0 text-amber-600" />
+                        <span>Confirm Shipment Booking</span>
+                      </div>
+                      <p className="text-[11px] text-amber-900/90">Review shipment details above before creating booking.</p>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={sending}
+                          onClick={() => quickReply('Yes, please confirm and book it.')}
+                          className="flex items-center gap-1 rounded-full bg-[#1F7A3D] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#19622f] disabled:opacity-50"
+                        >
+                          <ThumbsUp size={12} /> Confirm booking
+                        </button>
+                        <button
+                          type="button"
+                          disabled={sending}
+                          onClick={() => quickReply('No, cancel this booking.')}
+                          className="flex items-center gap-1 rounded-full border border-gray-300 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                        >
+                          <ThumbsDown size={12} /> Cancel
+                        </button>
+                      </div>
                     </div>
                   )}
-                  {t.intent === 'payment' && t.status === 'needs_confirmation' && i === turns.length - 1 && !sending && (
-                    <div className="mt-2 flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => quickReply('Yes, confirm.')}
-                        className="flex items-center gap-1 rounded-full bg-[#1F7A3D] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#19622f]"
-                      >
-                        <ThumbsUp size={12} /> Start payment
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => quickReply('No, cancel.')}
-                        className="flex items-center gap-1 rounded-full border border-gray-300 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50"
-                      >
-                        <ThumbsDown size={12} /> Cancel
-                      </button>
+                  {t.intent === 'payment' && t.status === 'needs_confirmation' && i === turns.length - 1 && (
+                    <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs space-y-2">
+                      <div className="flex items-center gap-1.5 font-bold text-amber-900">
+                        <ShieldAlert size={13} className="shrink-0 text-amber-600" />
+                        <span>Confirm Payment Start</span>
+                      </div>
+                      {tenantConfig?.payment_mock_mode && (
+                        <p className="text-[10px] font-semibold text-amber-800">Simulated payment mode active.</p>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={sending}
+                          onClick={() => quickReply('Yes, confirm.')}
+                          className="flex items-center gap-1 rounded-full bg-[#1F7A3D] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#19622f] disabled:opacity-50"
+                        >
+                          <ThumbsUp size={12} /> Start payment
+                        </button>
+                        <button
+                          type="button"
+                          disabled={sending}
+                          onClick={() => quickReply('No, cancel.')}
+                          className="flex items-center gap-1 rounded-full border border-gray-300 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                        >
+                          <ThumbsDown size={12} /> Cancel
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -723,11 +913,82 @@ export default function WebsiteAssistantWidget() {
               </div>
             )}
             {loadError && (
-              <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                <AlertTriangle size={14} /> {loadError}
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <AlertTriangle size={14} className="shrink-0" />
+                  <span className="break-words">{loadError}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoadError(null);
+                    if (lastFailedMessageRef.current) void sendMessage(lastFailedMessageRef.current);
+                  }}
+                  className="shrink-0 rounded border border-red-300 bg-white px-2 py-0.5 font-semibold text-red-800 hover:bg-red-100"
+                >
+                  {lastFailedMessageRef.current ? 'Retry' : 'Dismiss'}
+                </button>
               </div>
             )}
           </div>
+
+          {/* Guided quick-action pills for optional/weight-pending slots when actively booking */}
+          {bookingSession && !bookingSession.shipment_id && (pathname?.startsWith('/book') || turns.length > 0) && (() => {
+            const p = bookingSession.package_data || {};
+            const s = bookingSession.sender_data || {};
+            const r = bookingSession.receiver_data || {};
+            const miss = bookingSession.missing_fields || [];
+            const top = miss[0] || '';
+            const showSkipAddr2 = !s.address_pending && s.address_line1 && !s.address_line2 && !s.address_line2_skipped && (!top || !top.startsWith('sender.') || top === 'sender.city' || top === 'sender.state');
+            const showSkipRcvEmail = !r.address_pending && r.phone && !r.email && !r.email_skipped && top.startsWith('receiver.');
+            const showWeightEst = top === 'package.actual_weight' && !p.weight_pending;
+            const showSkipDims = miss.length === 0 && !p.weight_pending && p.actual_weight && !p.dimensions_skipped && !(p.length && p.width && p.height) && p.category !== 'Document & Parcels';
+            if (!showSkipAddr2 && !showSkipRcvEmail && !showWeightEst && !showSkipDims) return null;
+            return (
+              <div className="flex flex-wrap gap-1.5 border-t border-gray-100 bg-gray-50 px-3 py-1.5">
+                {showSkipAddr2 && (
+                  <button
+                    type="button"
+                    disabled={sending}
+                    onClick={() => quickReply('skip')}
+                    className="rounded-full border border-gray-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-gray-700 hover:bg-gray-100"
+                  >
+                    Skip Address Line 2
+                  </button>
+                )}
+                {showSkipRcvEmail && (
+                  <button
+                    type="button"
+                    disabled={sending}
+                    onClick={() => quickReply('skip')}
+                    className="rounded-full border border-gray-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-gray-700 hover:bg-gray-100"
+                  >
+                    Skip Receiver Email
+                  </button>
+                )}
+                {showWeightEst && (
+                  <button
+                    type="button"
+                    disabled={sending}
+                    onClick={() => quickReply("don't know weight")}
+                    className="rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                  >
+                    Don&apos;t know weight (1 kg estimate)
+                  </button>
+                )}
+                {showSkipDims && (
+                  <button
+                    type="button"
+                    disabled={sending}
+                    onClick={() => quickReply('skip')}
+                    className="rounded-full border border-gray-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-gray-700 hover:bg-gray-100"
+                  >
+                    Skip L×W×H Dimensions
+                  </button>
+                )}
+              </div>
+            );
+          })()}
 
           <form
             onSubmit={(e) => {
@@ -759,7 +1020,7 @@ export default function WebsiteAssistantWidget() {
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? 'Close assistant' : 'Open assistant'}
-        className="flex h-14 w-14 items-center justify-center rounded-full bg-[#1F7A3D] text-white shadow-xl transition-transform hover:scale-105"
+        className={`pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#1F7A3D] text-white shadow-xl transition-transform hover:scale-105 ${!open ? 'mr-16 sm:mr-0' : ''}`}
       >
         {open ? <X size={22} /> : <MessageCircle size={22} />}
       </button>

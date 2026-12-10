@@ -1,0 +1,46 @@
+- generic [active] [ref=f2e1]:
+  - generic [ref=f2e7]:
+    - generic [ref=f2e8]:
+      - link "UniEx home" [ref=f2e9] [cursor=pointer]:
+        - /url: /
+        - generic "ICMS-AUTOPILOT — International Express & Cargo" [ref=f2e10]:
+          - generic [ref=f2e17]:
+            - generic [ref=f2e18]:
+              - generic [ref=f2e19]: ICMS
+              - generic [ref=f2e20]: AUTOPILOT
+            - generic [ref=f2e21]: International Express
+      - paragraph [ref=f2e22]: Join UniEx
+      - heading "Create account" [level=1] [ref=f2e23]
+      - paragraph [ref=f2e24]: Ship to 220 countries with rates from DHL, FedEx, UPS and Aramex.
+    - generic [ref=f2e25]:
+      - generic [ref=f2e26]:
+        - generic [ref=f2e27]:
+          - generic [ref=f2e28]: Full name *
+          - textbox "Full name" [ref=f2e30]:
+            - /placeholder: As it appears on your ID
+        - generic [ref=f2e31]:
+          - generic [ref=f2e32]:
+            - generic [ref=f2e33]: Email *
+            - textbox "Email" [ref=f2e35]:
+              - /placeholder: you@email.com
+          - generic [ref=f2e36]:
+            - generic [ref=f2e37]: Phone
+            - textbox "Phone" [ref=f2e39]:
+              - /placeholder: +91 98765 43210
+        - paragraph [ref=f2e40]: No password to remember. We will email you a one-time code to verify your address, and you can sign in the same way any time.
+        - generic [ref=f2e41] [cursor=pointer]:
+          - checkbox "I agree to the Terms of Service and Privacy Policy." [ref=f2e42]
+          - generic [ref=f2e43]:
+            - text: I agree to the
+            - link "Terms of Service" [ref=f2e44]:
+              - /url: /terms/
+            - text: and
+            - link "Privacy Policy" [ref=f2e45]:
+              - /url: /privacy/
+            - text: .
+        - button "Create account" [disabled] [ref=f2e46]
+      - paragraph [ref=f2e47]:
+        - text: Already have an account?
+        - link "Sign in" [ref=f2e48] [cursor=pointer]:
+          - /url: /login/?redirect=%2Fbook
+  - button "Open Next.js Dev Tools" [ref=f2e56] [cursor=pointer]

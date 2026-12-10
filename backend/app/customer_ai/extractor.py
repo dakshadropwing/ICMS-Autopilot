@@ -13,6 +13,10 @@ from typing import Any, Dict, List, Optional
 
 from app.ai.llm_client import llm_client
 from app.core.country_registry import RESTRICTED_SANCTIONED_COUNTRIES, normalize_country_pair
+from app.customer_ai.autocorrect import (
+    autocorrect_item_description,
+    normalize_extracted_fields,
+)
 from app.customer_ai.validation import (
     COUNTRY_ALIASES,
     CANONICAL_CATEGORIES,
@@ -31,7 +35,7 @@ _CANCEL_RE = re.compile(
     re.I,
 )
 _CHANGE_COURIER_RE = re.compile(
-    r"\b(?:change(?:\s+the)?\s+courier|other\s+couriers?|switch\s+(?:courier|carrier)|use\s+(dhl|fedex|ups|aramex|atlantic)|select\s+(dhl|fedex|ups|aramex|atlantic)|choose\s+(dhl|fedex|ups|aramex|atlantic))\b",
+    r"\b(?:change(?:\s+the)?\s+(?:courier|carrier)|other\s+couriers?|switch\s+(?:to\s+)?(?:the\s+)?(?:courier|carrier|dhl|fedex|ups|aramex|atlantic|uniex)|(?:use|select|choose)\s+(?:dhl|fedex|ups|aramex|atlantic|uniex))\b",
     re.I,
 )
 _TRACK_RE = re.compile(
@@ -64,7 +68,9 @@ def classify_customer_turn(message: str, session_state: str) -> str:
     txt = (message or "").strip()
     if _CANCEL_RE.match(txt):
         return "cancel"
-    if session_state in ("BOOKING_REVIEW", "BOOKING_CONFIRMED", "COURIER_SELECTED", "QUOTED") and _CONFIRM_RE.match(txt):
+    # Strict approval gate: never interpret ambiguous 'ok'/'fine'/'thanks' as confirmation,
+    # and only permit confirmation once the complete Booking Review summary has been reached.
+    if session_state in ("BOOKING_REVIEW", "BOOKING_CONFIRMED", "COURIER_SELECTED") and _CONFIRM_RE.match(txt):
         return "confirm"
     if _TRACK_RE.search(txt):
         return "tracking"
@@ -183,7 +189,8 @@ def _extract_route_from_to(text: str, missing_fields: Optional[List[str]] = None
             if cw == "in":
                 continue
             if re.search(rf"\b(?:to|destination(?:\s+country)?|country|deliver\s+to|ship\s+to)\s*(?:is|:)?\s*{re.escape(cw)}\b", text, re.I) or (
-                top_missing == "package.destination_country" and re.fullmatch(rf"\s*{re.escape(cw)}\s*[.!]*", text, re.I)
+                top_missing in ("", "package.destination_country", "sender.address_line2", "receiver.email")
+                and re.fullmatch(rf"\s*{re.escape(cw)}\s*[.!]*", text, re.I)
             ):
                 dc, dn = normalize_country_pair(cw)
                 out["destination_country"] = dn or normalize_country_name(cw)
@@ -230,10 +237,26 @@ def extract_deterministic_fields(
     route = _extract_route_from_to(text, missing_fields=missing_fields)
     pkg.update(route)
 
-    # Category & item description heuristic
-    cat_code, _ = resolve_category(text, CANONICAL_CATEGORIES)
+    # Category & item description heuristic (run token-typo pass first so "documnts"/"clths" resolve too)
+    # Scrub field-label phone fragments so "phone +1415..." is never misread as item "phone" (Electronics)
+    cat_probe = re.sub(r"\b(?:phone|mobile|tel|contact(?:\s+number)?)\s*(?:no\.?|is|:)?\s*[+\d][\d\s\-()]{1,22}", " ", text, flags=re.I)
+    normalized_text, _ = autocorrect_item_description(cat_probe, field_name="package.item_description")
+    cat_code, _ = resolve_category(cat_probe, CANONICAL_CATEGORIES)
+    if not cat_code and normalized_text != cat_probe:
+        cat_code, _ = resolve_category(normalized_text, CANONICAL_CATEGORIES)
     if cat_code:
         pkg["category"] = cat_code
+
+    if re.search(r"\b(?:documents?|docs?|documnts|letters?|papers?|passport)\b", normalized_text, re.I) and not re.search(r"\b(?:goods|parcel|merchandise|electronics|clothes)\b", normalized_text, re.I):
+        pkg.setdefault("shipment_type", "document")
+        pkg.setdefault("category", "Document & Parcels")
+    elif re.search(r"\b(?:goods(?:\s*/\s*parcel)?|parcel|merchandise|box(?:es)?)\b", normalized_text, re.I):
+        pkg.setdefault("shipment_type", "parcel")
+
+    # Unknown weight / conservative estimate toggle
+    if re.search(r"\b(?:don'?t\s+know\s+(?:the\s+)?weight|weight\s+(?:is\s+)?unknown|not\s+sure\s+(?:about\s+)?(?:the\s+)?weight|weigh\s+later|estimate\s+weight|approximate\s+weight|skip\s+weight)\b", low):
+        pkg["weight_pending"] = True
+
     # Check prohibited item words or explicit contents phrase
     item_m = re.search(
         r"\b(?:send(?:ing)?|ship(?:ping)?|contents?(?:\s+is|\s+are|:)?|parcel\s+contains?)\s+([A-Za-z0-9 ,&-]{2,50}?)(?:\s+from\b|\s+to\b|\s+weigh|\.|,|;|$)",
@@ -244,9 +267,14 @@ def extract_deterministic_fields(
         candidate = item_m.group(1).strip(" ,.")
         if not any(candidate.lower() == cw for cw in _KNOWN_COUNTRY_WORDS):
             pkg["item_description"] = candidate
-    for kw in ("perfume", "perfumes", "aerosol", "battery", "batteries", "lithium", "power bank", "flammable", "liquids", "clothes", "medicines", "laptop", "spices", "books", "documents", "cotton shirts"):
-        if re.search(rf"\b{re.escape(kw)}\b", low):
-            pkg.setdefault("item_description", kw)
+    for kw in (
+        "lithium battery", "lithium batteries", "loose battery", "loose batteries",
+        "perfume", "perfumes", "aerosol", "power bank", "flammable", "liquids",
+        "battery", "batteries", "lithium", "clothes", "medicines", "laptop",
+        "spices", "books", "documents", "cotton shirts",
+    ):
+        if re.search(rf"\b{re.escape(kw)}\b", normalized_text, re.I):
+            pkg.setdefault("item_description", normalized_text if (missing_fields and missing_fields[0] == "package.item_description") else kw)
             break
 
     # Weight ("5 kg", "-2 kg", "make the weight 7 kg")
@@ -306,8 +334,10 @@ def extract_deterministic_fields(
     if cp_m and cp_m.group(1).upper() not in ("CODE", "PROMO", "COUPON", "POSTAL", "ZIP"):
         misc["coupon_code"] = cp_m.group(1).upper()
 
-    # Email & Phone
+    # Email & Phone (capture loose email tokens with '@' too so typo domains/invalid emails are explicitly rejected)
     email_m = re.search(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b", text)
+    if not email_m:
+        email_m = re.search(r"\S+@\S+", text)
     phone_m = re.search(r"(?:\+\d{1,3}[\s-]?)?(?:\(?\d{2,4}\)?[\s-]?)?\d[\d\s-]{6,13}\d", text)
 
     target_side = expected_side
@@ -330,6 +360,14 @@ def extract_deterministic_fields(
                 receiver["phone"] = cand_phone
             else:
                 sender["phone"] = cand_phone
+    else:
+        explicit_phone_m = re.search(r"\b(?:phone|mobile|contact(?:\s+number)?|tel)\s*(?:is|:)?\s*([+\d][\d\s-]{2,18})", text, re.I)
+        if explicit_phone_m:
+            cand_short = explicit_phone_m.group(1).strip(" ,.")
+            if target_side == "receiver":
+                receiver["phone"] = cand_short
+            else:
+                sender["phone"] = cand_short
 
     # Explicit Name ("my name is Virat Kohli" / "Sender: Aarav Mehta" / "Receiver: Priya Nair")
     name_m = re.search(
@@ -348,7 +386,7 @@ def extract_deterministic_fields(
 
     # Explicit Street Address ("address 42 MG Road Pune Maharashtra 411001" / "address: 221B Baker Street...")
     addr_m = re.search(
-        r"\b(?:address|street|deliver(?:y)?\s+address)\s*(?:is|:)?\s+([^;\n]{5,140}?)(?=$|[;\n]|\b(?:pickup\s+date|pickup\s+slot|phone|email|mobile|receiver|sender|purpose|declaration)\b|\b(?:city|state)\s*[:=])",
+        r"\b(?:address|street|deliver(?:y)?\s+address)\s*(?:is|:)?\s+([^;\n]{5,140}?)(?=$|[;\n]|,\s*(?:city|state|postal|zip|pin\s*code|pincode)\b|\b(?:pickup\s+date|pickup\s+slot|phone|email|mobile|receiver|sender|purpose|declaration)\b|\b(?:city|state)\s*[:=])",
         text,
         re.I,
     )
@@ -404,31 +442,48 @@ def extract_deterministic_fields(
 
     # Standalone postal code extraction (UK alphanumeric / US/DE/AU/IN numeric)
     uk_pc = re.search(r"\b([A-Z]{1,2}[0-9][A-Z0-9]?\s?[0-9][A-Z]{2})\b", text, re.I)
-    in_or_5_pc = re.search(r"(?:pin\s*code|pincode|postal\s*code|zip(?:\s*code)?|postcode)?\s*(?:is|:)?\s*\b(\d{5,6}(?:-\d{4})?)\b", text, re.I)
+    pc_pattern = re.compile(r"(?:(pin\s*code|pincode|postal\s*code|zip(?:\s*code)?|postcode)\s*(?:is|:)?\s*)?\b(\d{5,6}(?:-\d{4})?)\b", re.I)
+    phone_digits_all = (re.sub(r"\D", "", phone_m.group(0)) if phone_m else "") + "|" + re.sub(r"\D", "", str(sender.get("phone") or receiver.get("phone") or ""))
+    chosen_pc: Optional[str] = None
+    for pm_pc in pc_pattern.finditer(text):
+        has_label = bool(pm_pc.group(1))
+        cand_pc = pm_pc.group(2)
+        if not has_label and any(cand_pc in pd for pd in phone_digits_all.split("|") if pd):
+            continue
+        if has_label:
+            chosen_pc = cand_pc
+            break
+        if chosen_pc is None:
+            chosen_pc = cand_pc
+
     if uk_pc:
         code_val = uk_pc.group(1).upper()
         if target_side == "receiver" or (missing_fields and any("receiver.postal_code" in f for f in missing_fields)):
             receiver["postal_code"] = code_val
-        if target_side in ("package", "receiver") or (missing_fields and "package.destination_pincode" in missing_fields):
+        if target_side in ("package", "receiver") or pkg.get("destination_country") or (missing_fields and "package.destination_pincode" in missing_fields):
             pkg["destination_pincode"] = code_val
-    elif in_or_5_pc:
-        code_val = in_or_5_pc.group(1)
-        # Do not mistake a phone substring for a postcode
-        if not (phone_m and code_val in re.sub(r"\D", "", phone_m.group(0))):
-            if missing_fields:
-                top_m = missing_fields[0]
-                if "destination_pincode" in top_m:
-                    pkg["destination_pincode"] = code_val
-                elif "sender.pincode" in top_m or target_side == "sender":
-                    sender["pincode"] = code_val
-                elif "receiver.postal_code" in top_m or target_side == "receiver":
-                    receiver["postal_code"] = code_val
-            elif target_side == "sender":
+    elif chosen_pc:
+        code_val = chosen_pc
+        explicit_rcv = any(k in low for k in ("receiver", "recipient", "consignee", "deliver to", "delivery address", "zip"))
+        explicit_snd = any(k in low for k in ("sender", "pickup", "origin"))
+        if explicit_rcv or target_side == "receiver":
+            receiver["postal_code"] = code_val
+        elif explicit_snd:
+            sender["pincode"] = code_val
+        elif missing_fields:
+            top_m = missing_fields[0]
+            if "sender.pincode" in top_m or target_side == "sender":
                 sender["pincode"] = code_val
-            elif target_side == "receiver":
+            elif "destination_pincode" in top_m:
+                pkg["destination_pincode"] = code_val
+            elif "receiver.postal_code" in top_m:
                 receiver["postal_code"] = code_val
             else:
                 pkg["destination_pincode"] = code_val
+        elif target_side == "sender":
+            sender["pincode"] = code_val
+        else:
+            pkg["destination_pincode"] = code_val
 
     return {
         "package_data": pkg,
@@ -445,6 +500,7 @@ async def extract_fields_with_llm_fallback(
     current_step: int,
     missing_fields: List[str],
     existing_summary: Dict[str, Any],
+    allow_llm: bool = True,
 ) -> Dict[str, Any]:
     """Run deterministic parser first, then optionally invoke LLM JSON extractor for rich natural utterances."""
     top_missing = missing_fields[0] if missing_fields else ""
@@ -462,29 +518,67 @@ async def extract_fields_with_llm_fallback(
         missing_fields=missing_fields,
     )
 
-    # Check if customer answered the single prompt directly (e.g., an address string or single name/city)
     clean = (message or "").strip()
+    clean_low = clean.lower()
+
+    # Explicit skip handling for optional conversational slots
+    if re.fullmatch(r"\s*(?:skip|none|no|na|n/a|not\s+applicable|pass)\s*[.!]*", clean_low):
+        if top_missing == "sender.address_line2":
+            det["sender_data"]["address_line2_skipped"] = True
+        elif top_missing == "receiver.email":
+            det["receiver_data"]["email_skipped"] = True
+        elif top_missing == "package.dimensions":
+            det["package_data"]["dimensions_skipped"] = True
+
+    # Explicit answer fallback routed to awaited slot so validator can either autocorrect or explicitly reject
     if clean and len(clean.split()) <= 16 and not any([det["package_data"], det["sender_data"], det["receiver_data"], det["customs_data"]]):
-        if top_missing == "sender.full_name" and len(clean) >= 2 and "@" not in clean:
+        if top_missing == "sender.full_name":
             det["sender_data"]["full_name"] = clean
-        elif top_missing == "receiver.full_name" and len(clean) >= 2 and "@" not in clean:
+        elif top_missing == "receiver.full_name":
             det["receiver_data"]["full_name"] = clean
+        elif top_missing == "sender.phone":
+            det["sender_data"]["phone"] = clean
+        elif top_missing == "receiver.phone":
+            det["receiver_data"]["phone"] = clean
+        elif top_missing == "sender.email":
+            det["sender_data"]["email"] = clean
+        elif top_missing == "receiver.email":
+            det["receiver_data"]["email"] = clean
+        elif top_missing == "sender.pincode":
+            det["sender_data"]["pincode"] = clean.upper()
         elif top_missing == "sender.address_line1":
             det["sender_data"]["address_line1"] = clean
+        elif top_missing == "sender.address_line2":
+            det["sender_data"]["address_line2"] = clean
         elif top_missing == "receiver.address":
             det["receiver_data"]["address"] = clean
         elif top_missing == "sender.city":
             det["sender_data"]["city"] = clean
+        elif top_missing == "sender.state":
+            det["sender_data"]["state"] = clean
         elif top_missing == "receiver.city":
             det["receiver_data"]["city"] = clean
         elif top_missing == "receiver.state":
             det["receiver_data"]["state"] = clean
         elif top_missing == "package.item_description":
             det["package_data"]["item_description"] = clean
+        elif top_missing == "package.destination_country":
+            det["package_data"]["destination_country"] = clean
         elif top_missing == "package.destination_pincode":
             det["package_data"]["destination_pincode"] = clean.upper()
         elif top_missing == "receiver.postal_code":
             det["receiver_data"]["postal_code"] = clean.upper()
+        elif top_missing == "package.actual_weight":
+            num_m = re.search(r"(-?\d+(?:\.\d+)?)", clean)
+            if num_m:
+                det["package_data"]["actual_weight"] = float(num_m.group(1))
+            else:
+                det["package_data"]["actual_weight"] = clean
+        elif top_missing == "package.declared_value":
+            num_m = re.search(r"(-?\d+(?:\.\d+)?)", clean)
+            det["package_data"]["declared_value"] = float(num_m.group(1)) if num_m else clean
+        elif top_missing == "package.category":
+            det["package_data"]["category"] = clean
 
     # For complex multi-sentence inputs, optionally enrich via LLM structured JSON if configured
     has_llm_key = bool(
@@ -493,12 +587,12 @@ async def extract_fields_with_llm_fallback(
         or getattr(llm_client, "anthropic_key", None)
         or getattr(llm_client, "provider", "").lower() == "mock"
     )
-    if len(clean.split()) >= 6 and has_llm_key:
+    if allow_llm and len(clean.split()) >= 6 and has_llm_key:
         prompt = (
             "Extract ONLY explicitly stated shipping fields from the user message as valid JSON (no markdown).\n"
             f"Current step: {current_step}, currently awaiting: {top_missing or 'general'}\n"
             f"Already known summary: {json.dumps(existing_summary)}\n"
-            "Return JSON with optional keys: package_data {origin_city, origin_country, origin_pincode, destination_country, destination_city, destination_pincode, category, actual_weight, length, width, height, num_packages, item_description, declared_value}, "
+            "Return JSON with optional keys: package_data {origin_city, origin_country, origin_pincode, destination_country, destination_city, destination_pincode, category, shipment_type, weight_pending, actual_weight, length, width, height, num_packages, item_description, declared_value}, "
             "sender_data {full_name, phone, email, address_line1, address_line2, city, state, pincode, landmark}, "
             "receiver_data {full_name, phone, email, address, city, state, postal_code, landmark}, "
             "customs_data {shipment_purpose, hs_code, goods_description}.\n"
@@ -524,4 +618,11 @@ async def extract_fields_with_llm_fallback(
         except Exception as exc:
             logger.debug("LLM structured extraction skipped/fallback (%s)", exc)
 
+    pkg_ctx = existing_summary.get("package") or {}
+    det, autocorrections = normalize_extracted_fields(
+        det,
+        origin_country=pkg_ctx.get("origin_country") or "India",
+        destination_country=pkg_ctx.get("destination_country"),
+    )
+    det["autocorrections"] = autocorrections
     return det

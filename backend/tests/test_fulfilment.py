@@ -235,6 +235,23 @@ def test_cash_otp_flow_and_reconciliation(client, make_user, monkeypatch):
                       headers=customer["headers"]).json()
     assert gate["is_payment_verified"] is True
 
+    # Enable MOD-FIN (branch_cod_reconciliation) for Cash Desk reconciliation flow
+    from app.database import SessionLocal
+    from app.models.tenant import TenantFeature
+    _fdb = SessionLocal()
+    try:
+        tf = _fdb.query(TenantFeature).filter(
+            TenantFeature.tenant_id == 1,
+            TenantFeature.feature_key == "branch_cod_reconciliation",
+        ).first()
+        if tf is None:
+            _fdb.add(TenantFeature(tenant_id=1, feature_key="branch_cod_reconciliation", is_enabled=True))
+        else:
+            tf.is_enabled = True
+        _fdb.commit()
+    finally:
+        _fdb.close()
+
     # Spec 7.3: unreconciled cash automatically creates an exception.
     swept = client.post("/api/cash/sweep-unreconciled?older_than_hours=0",
                         headers=finance["headers"]).json()

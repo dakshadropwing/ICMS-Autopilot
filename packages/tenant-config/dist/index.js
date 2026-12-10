@@ -4,6 +4,6 @@
  * Shared tenant configuration and metadata.
  * Fetched from backend and cached by all apps.
  */
-export { getTenantConfig, resolveTenant, extractTenantSubdomain, cacheTenantConfig, getCachedTenantConfig, applyBrandingToDocument, } from './utils';
+export { getTenantConfig, resolveTenant, extractTenantSubdomain, cacheTenantConfig, getCachedTenantConfig, sanitizeThemeCss, applyBrandingToDocument, } from './utils';
 export { TenantProvider, useTenant, useTenantConfig, } from './provider';
 //# sourceMappingURL=index.js.map

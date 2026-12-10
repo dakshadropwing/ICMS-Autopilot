@@ -84,6 +84,10 @@ def test_quotation_tools(db):
 
 
 def test_discount_above_threshold_needs_manager_approval(db):
+    from app.ai.governance.approvals import ApprovalManager
+    from app.schemas.ai import ActionType, AISeverityLevel
+
+    ApprovalManager.clear()
     quote_no = _new_quote(db)["quote_number"]
     over = DISCOUNT_APPROVAL_THRESHOLD_PCT + 5
 
@@ -91,9 +95,29 @@ def test_discount_above_threshold_needs_manager_approval(db):
     assert refused["success"] is False
     assert "approval_code" in refused["error"]
 
-    approved = apply_quotation_discount(quote_no, over, "APR-100", "Asha (manager)", db)
+    # Fake / unapproved code must be rejected
+    fake_refused = apply_quotation_discount(quote_no, over, "APR-FAKE", "Fake Mgr", db)
+    assert fake_refused["success"] is False
+
+    # Real finance human approval (distinct from requester) succeeds and logs audit
+    req = ApprovalManager.create_approval_request(
+        action_type=ActionType.PRICE_OVERRIDE,
+        proposed_payload={"quote_number": quote_no, "discount_pct": over},
+        reason="Strategic corporate volume discount",
+        requester_agent="quotation_agent",
+        entity_id=quote_no,
+        severity=AISeverityLevel.HIGH,
+        requester_user_id=999,
+        tenant_id=1,
+    )
+    ApprovalManager.approve_request(req.request_id, approver_id=1, approver_role="finance", db=db)
+    approved = apply_quotation_discount(quote_no, over, req.request_id, "Asha (finance)", db, tenant_id=1)
     assert approved["success"] is True
-    assert "APR-100" in approved["data"]["notes"]
+    assert req.request_id in approved["data"]["notes"]
+
+    # Consumed approval cannot be reused
+    reused = apply_quotation_discount(_new_quote(db)["quote_number"], over, req.request_id, "Asha (finance)", db, tenant_id=1)
+    assert reused["success"] is False
 
     # At or below the threshold no approval is needed.
     ok = apply_quotation_discount(_new_quote(db)["quote_number"], DISCOUNT_APPROVAL_THRESHOLD_PCT, None, None, db)

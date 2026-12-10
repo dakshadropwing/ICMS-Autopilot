@@ -1,0 +1,336 @@
+- generic [ref=f1e11]:
+  - button "Open Next.js Dev Tools" [ref=f1e6] [cursor=pointer]
+  - alert [ref=f1e10]
+  - generic [ref=f1e12]:
+    - complementary [ref=f1e13]:
+      - button "Collapse sidebar" [ref=f1e14] [cursor=pointer]
+      - generic [ref=f1e19]:
+        - link "UniEx Tenant Admin" [ref=f1e20] [cursor=pointer]:
+          - /url: /
+          - generic [ref=f1e24]:
+            - generic [ref=f1e25]: UniEx
+            - generic [ref=f1e26]: Tenant Admin
+        - button "Switch to dark mode" [ref=f1e28]
+      - navigation [ref=f1e32]:
+        - generic [ref=f1e33]:
+          - button "Operations & Logistics" [expanded] [ref=f1e34] [cursor=pointer]
+          - generic [ref=f1e42]:
+            - link "Overview" [ref=f1e43] [cursor=pointer]:
+              - /url: /
+            - link "Shipments" [ref=f1e51] [cursor=pointer]:
+              - /url: /shipments/
+            - link "New Booking" [ref=f1e58] [cursor=pointer]:
+              - /url: /booking/
+            - link "Manifest & Bags" [ref=f1e63] [cursor=pointer]:
+              - /url: /manifest/
+            - link "Fleet & Executives" [ref=f1e69] [cursor=pointer]:
+              - /url: /pickup-executives/
+            - link "Day-End Report" [ref=f1e77] [cursor=pointer]:
+              - /url: /reports/day-end/
+            - link "Claims & Disputes" [ref=f1e83] [cursor=pointer]:
+              - /url: /claims/
+        - generic [ref=f1e88]:
+          - button "Hub Operations" [expanded] [ref=f1e89] [cursor=pointer]
+          - generic [ref=f1e98]:
+            - link "Hub Workspaces" [ref=f1e99] [cursor=pointer]:
+              - /url: /hubs/
+            - link "Hub Reports" [ref=f1e106] [cursor=pointer]:
+              - /url: /hub-reports/
+        - generic [ref=f1e111]:
+          - button "Sales & CRM" [expanded] [ref=f1e112] [cursor=pointer]
+          - generic [ref=f1e121]:
+            - link "Leads & Pipeline" [ref=f1e122] [cursor=pointer]:
+              - /url: /crm/
+            - link "Leads List" [ref=f1e130] [cursor=pointer]:
+              - /url: /crm/leads/
+            - link "Quotations" [ref=f1e137] [cursor=pointer]:
+              - /url: /crm/quotes/
+            - link "Customers" [ref=f1e143] [cursor=pointer]:
+              - /url: /customers/
+            - link "Analytics" [ref=f1e151] [cursor=pointer]:
+              - /url: /analytics/
+        - generic [ref=f1e156]:
+          - button "Finance & Pricing" [expanded] [ref=f1e157] [cursor=pointer]
+          - generic [ref=f1e166]:
+            - link "Overview" [ref=f1e167] [cursor=pointer]:
+              - /url: /finance/
+            - link "Proforma Invoices" [ref=f1e175] [cursor=pointer]:
+              - /url: /invoices/
+            - link "Payments" [ref=f1e181] [cursor=pointer]:
+              - /url: /payments/
+            - link "Vendor Bills" [ref=f1e186] [cursor=pointer]:
+              - /url: /vendor-bills/
+            - link "Pricing Console" [ref=f1e191] [cursor=pointer]:
+              - /url: /pricing/
+            - link "Incentives" [ref=f1e198] [cursor=pointer]:
+              - /url: /incentives/
+            - link "Wallet Lookup" [ref=f1e204] [cursor=pointer]:
+              - /url: /wallet/
+        - generic [ref=f1e210]:
+          - button "AI & Automation" [expanded] [ref=f1e211] [cursor=pointer]
+          - generic [ref=f1e220]:
+            - link "AI Command Center" [ref=f1e221] [cursor=pointer]:
+              - /url: /ai-assistant/
+            - link "AI Conversation Queue" [ref=f1e227] [cursor=pointer]:
+              - /url: /ai-assistant-console/
+        - generic [ref=f1e232]:
+          - button "Administration & Tools" [expanded] [ref=f1e233] [cursor=pointer]
+          - generic [ref=f1e241]:
+            - link "Staff Management" [ref=f1e242] [cursor=pointer]:
+              - /url: /staff/
+            - link "KYC Verification" [ref=f1e249] [cursor=pointer]:
+              - /url: /kyc/
+            - link "Promo Coupons" [ref=f1e255] [cursor=pointer]:
+              - /url: /coupons/
+            - link "Support Helpdesk" [ref=f1e261] [cursor=pointer]:
+              - /url: /support/
+            - link "Settings" [ref=f1e271] [cursor=pointer]:
+              - /url: /settings/
+            - link "Plan & Billing" [ref=f1e277] [cursor=pointer]:
+              - /url: /subscription/
+            - link "Plugins & Add-ons" [ref=f1e282] [cursor=pointer]:
+              - /url: /plugins/
+      - generic [ref=f1e296] [cursor=pointer]:
+        - generic [ref=f1e297]: A
+        - generic [ref=f1e298]:
+          - generic [ref=f1e299]: Arun Prakash
+          - generic [ref=f1e300]: admin@uniex.in
+        - button "Sign out" [ref=f1e301]
+    - generic [ref=f1e305]:
+      - banner [ref=f1e306]:
+        - generic [ref=f1e307]:
+          - 'generic "Tenant: UniEx" [ref=f1e308]':
+            - generic [ref=f1e313]: UniEx
+            - generic [ref=f1e314]: T-1
+          - generic [ref=f1e316]:
+            - textbox "Search..." [ref=f1e317]
+            - button "⌘K" [ref=f1e318] [cursor=pointer]
+        - generic [ref=f1e319]:
+          - link "Open ICMS-AUTOPILOT Command Center" [ref=f1e320] [cursor=pointer]:
+            - /url: /ai-assistant/
+            - generic [ref=f1e324]: AI Copilot
+          - button "Notifications" [ref=f1e326] [cursor=pointer]
+          - button "User profile menu" [ref=f1e332] [cursor=pointer]:
+            - generic [ref=f1e333]: A
+            - generic [ref=f1e334]:
+              - generic [ref=f1e335]: Arun Prakash
+              - generic [ref=f1e336]: Tenant Admin
+      - status [ref=f1e340]:
+        - generic [ref=f1e344]: Verify your business to keep your account in good standing
+        - link "Start verification" [ref=f1e345] [cursor=pointer]:
+          - /url: /business-kyc/
+        - button "Dismiss verification reminder" [ref=f1e346]
+      - main [ref=f1e350]:
+        - generic [ref=f1e352]:
+          - generic [ref=f1e356]:
+            - heading "ICMS AUTOPILOT — Plugins, AI Agents & Automations" [level=1] [ref=f1e358]
+            - paragraph [ref=f1e359]: Enable or disable governed AI copilots, automated 16-workflow rules, and deterministic logistics software modules per organization.
+          - generic [ref=f1e360]:
+            - generic [ref=f1e366]:
+              - generic [ref=f1e367]:
+                - generic [ref=f1e368]: ICMS AUTOPILOT Architecture
+                - generic [ref=f1e369]: Governed AI + Deterministic Core
+              - paragraph [ref=f1e370]: Every toggle enforces real runtime control across UI navigation, API endpoints, AI tool execution, and background schedulers—backed by tenant isolation, cost budgets, and human approval gates.
+            - link [ref=f1e371] [cursor=pointer]:
+              - /url: /subscription/
+              - button "View Subscription Quotas" [ref=f1e372]
+          - generic [ref=f1e377]:
+            - generic [ref=f1e378]:
+              - generic [ref=f1e379]: Active Modules
+              - paragraph [ref=f1e391]:
+                - text: "7"
+                - generic [ref=f1e392]: / 15 active
+            - generic [ref=f1e395]:
+              - generic [ref=f1e396]: Add-On Billing
+              - paragraph [ref=f1e401]: ₹4,999 / month
+              - paragraph [ref=f1e402]: Billed on your regular consolidated monthly cycle.
+            - generic [ref=f1e403]:
+              - generic [ref=f1e404]: Platform Edition
+              - paragraph [ref=f1e408]: v3.0 ICMS AUTOPILOT
+              - paragraph [ref=f1e409]: Governed AI copilots, automated workflows & microsecond ZPL rendering.
+          - generic [ref=f1e410]:
+            - button "all" [ref=f1e411]
+            - button "ai" [active] [ref=f1e412]
+            - button "automation" [ref=f1e413]
+            - button "operations" [ref=f1e414]
+            - button "crm" [ref=f1e415]
+            - button "messaging" [ref=f1e416]
+            - button "branding" [ref=f1e417]
+            - button "finance" [ref=f1e418]
+            - button "developer" [ref=f1e419]
+          - generic [ref=f1e420]:
+            - generic [ref=f1e788]:
+              - generic [ref=f1e789]:
+                - generic [ref=f1e790]:
+                  - generic [ref=f1e796]:
+                    - generic [ref=f1e797]:
+                      - generic [ref=f1e798]: AI-CORE
+                      - generic [ref=f1e799]: Add-on Module
+                    - heading "ICMS AUTOPILOT AI Suite (Master Engine)" [level=3] [ref=f1e800]
+                  - checkbox "Disable ICMS AUTOPILOT AI Suite (Master Engine)" [checked] [ref=f1e802]
+                - paragraph [ref=f1e804]: Governs LLM orchestrators, multi-tenant cost budgets, circuit breakers, human-approval gates, and AI controls.
+                - generic [ref=f1e805]:
+                  - generic [ref=f1e806]: Master tenant switch for all AI copilots & agents
+                  - generic [ref=f1e810]: Per-tenant daily LLM token budget & circuit breaker guards
+                  - generic [ref=f1e814]: Mandatory human approval gates on financial & booking writes
+                  - generic [ref=f1e818]: Tenant-isolated telemetry & Prometheus AI metrics
+                  - generic [ref=f1e822]: Instant platform kill-switch & pilot allowlist compliance
+              - generic [ref=f1e826]:
+                - generic [ref=f1e827]:
+                  - generic [ref=f1e828]: Monthly Add-on Rate
+                  - generic [ref=f1e829]: ₹4,999/mo
+                - generic [ref=f1e830]:
+                  - button "Config" [ref=f1e831]
+                  - link [ref=f1e834] [cursor=pointer]:
+                    - /url: /ai-assistant/
+                    - button "Open Module Workspace" [ref=f1e835]
+            - generic [ref=f1e840]:
+              - generic [ref=f1e841]:
+                - generic [ref=f1e842]:
+                  - generic [ref=f1e848]:
+                    - generic [ref=f1e849]:
+                      - generic [ref=f1e850]: AI-ADMIN
+                      - generic [ref=f1e851]: AI Sub-Module
+                    - heading "Admin AI Command Center & Work Sessions" [level=3] [ref=f1e852]
+                  - checkbox "Disable Admin AI Command Center & Work Sessions" [checked] [ref=f1e854]
+                - paragraph [ref=f1e856]: Full-screen executive AI workspace with daily BI briefs, prioritized pending work queue, guided tasks & profit agent.
+                - generic [ref=f1e857]:
+                  - generic [ref=f1e858]: Daily & comparative Business Intelligence reports
+                  - generic [ref=f1e862]: Cross-department prioritized pending work queue
+                  - generic [ref=f1e866]: Guided work sessions with single-use action confirmations
+                  - generic [ref=f1e870]: Proactive operational insights & anomaly alerts
+                  - generic [ref=f1e874]: Profit & routing decision copilot (read-only finance)
+              - generic [ref=f1e878]:
+                - generic [ref=f1e879]:
+                  - generic [ref=f1e880]: Monthly Add-on Rate
+                  - generic [ref=f1e881]: Bundled in AI-CORE
+                - generic [ref=f1e882]:
+                  - button "Config" [ref=f1e883]
+                  - link [ref=f1e886] [cursor=pointer]:
+                    - /url: /ai-assistant/
+                    - button "Open Module Workspace" [ref=f1e887]
+            - generic [ref=f1e892]:
+              - generic [ref=f1e893]:
+                - generic [ref=f1e894]:
+                  - generic [ref=f1e899]:
+                    - generic [ref=f1e900]:
+                      - generic [ref=f1e901]: AI-CONCIERGE
+                      - generic [ref=f1e902]: AI Sub-Module
+                    - heading "Customer AI Concierge & Synchronized Booking" [level=3] [ref=f1e903]
+                  - checkbox "Disable Customer AI Concierge & Synchronized Booking" [checked] [ref=f1e905]
+                - paragraph [ref=f1e907]: Public website assistant, synchronized two-way booking AI, quotation & support triage, and staff live-takeover queue.
+                - generic [ref=f1e908]:
+                  - generic [ref=f1e909]: Public website assistant widget with rate & tracking tools
+                  - generic [ref=f1e913]: Real-time synchronized AI <-> /book shipment form state
+                  - generic [ref=f1e917]: Sticky multi-turn lead, quote, support & payment concierge
+                  - generic [ref=f1e921]: Human staff claim, transfer, reply & stale-reclaim console
+                  - generic [ref=f1e925]: Strict signed-in scoping on booking & payment flows
+              - generic [ref=f1e929]:
+                - generic [ref=f1e930]:
+                  - generic [ref=f1e931]: Monthly Add-on Rate
+                  - generic [ref=f1e932]: Bundled in AI-CORE
+                - generic [ref=f1e933]:
+                  - button "Config" [ref=f1e934]
+                  - link [ref=f1e937] [cursor=pointer]:
+                    - /url: /ai-assistant-console/
+                    - button "Open Module Workspace" [ref=f1e938]
+            - generic [ref=f1e943]:
+              - generic [ref=f1e944]:
+                - generic [ref=f1e945]:
+                  - generic [ref=f1e951]:
+                    - generic [ref=f1e952]:
+                      - generic [ref=f1e953]: AI-OPS
+                      - generic [ref=f1e954]: AI Sub-Module
+                    - heading "Operations, Pickup, Hub & Vendor AI Copilot" [level=3] [ref=f1e955]
+                  - checkbox "Disable Operations, Pickup, Hub & Vendor AI Copilot" [checked] [ref=f1e957]
+                - paragraph [ref=f1e959]: Staff operations orchestrator covering dynamic pricing, pickup routing, hub status, vendor SLA audits, QA & KYC triage.
+                - generic [ref=f1e960]:
+                  - generic [ref=f1e961]: Ops Concierge unified router for operations & hub teams
+                  - generic [ref=f1e965]: Pickup failure analysis & assignment recommendations
+                  - generic [ref=f1e969]: Courier vendor SLA compliance & tariff reconciliation copilot
+                  - generic [ref=f1e973]: QA exception triage & stuck-shipment anomaly detection
+                  - generic [ref=f1e977]: Role-gated AI tool registry with confirmation previews
+              - generic [ref=f1e981]:
+                - generic [ref=f1e982]:
+                  - generic [ref=f1e983]: Monthly Add-on Rate
+                  - generic [ref=f1e984]: Bundled in AI-CORE
+                - generic [ref=f1e985]:
+                  - button "Config" [ref=f1e986]
+                  - link [ref=f1e989] [cursor=pointer]:
+                    - /url: /ai-assistant/
+                    - button "Open Module Workspace" [ref=f1e990]
+            - generic [ref=f1e995]:
+              - generic [ref=f1e996]:
+                - generic [ref=f1e997]:
+                  - generic [ref=f1e1003]:
+                    - generic [ref=f1e1004]:
+                      - generic [ref=f1e1005]: AI-FIN
+                      - generic [ref=f1e1006]: AI Sub-Module
+                    - heading "Finance, Ledger Dunning & Payment AI Agent" [level=3] [ref=f1e1007]
+                  - checkbox "Disable Finance, Ledger Dunning & Payment AI Agent" [checked] [ref=f1e1009]
+                - paragraph [ref=f1e1011]: Finance-scoped copilot for invoice status, payment link previews, accounts aging audits & COD cash verification.
+                - generic [ref=f1e1012]:
+                  - generic [ref=f1e1013]: Accounts ledger aging & overdue dunning drafts
+                  - generic [ref=f1e1017]: Customer invoice & payment status verification
+                  - generic [ref=f1e1021]: COD cash handover summary copilot
+                  - generic [ref=f1e1025]: Finance-only RBAC isolation (hidden from non-finance roles)
+                  - generic [ref=f1e1029]: Approval-gated payment link & financial actions
+              - generic [ref=f1e1033]:
+                - generic [ref=f1e1034]:
+                  - generic [ref=f1e1035]: Monthly Add-on Rate
+                  - generic [ref=f1e1036]: Bundled in AI-CORE
+                - generic [ref=f1e1037]:
+                  - button "Config" [ref=f1e1038]
+                  - link [ref=f1e1041] [cursor=pointer]:
+                    - /url: /finance/
+                    - button "Open Module Workspace" [ref=f1e1042]
+            - generic [ref=f1e1047]:
+              - generic [ref=f1e1048]:
+                - generic [ref=f1e1049]:
+                  - generic [ref=f1e1055]:
+                    - generic [ref=f1e1056]:
+                      - generic [ref=f1e1057]: AI-GROWTH
+                      - generic [ref=f1e1058]: AI Sub-Module
+                    - heading "CRM, Marketing, Coupons & Retention AI Suite" [level=3] [ref=f1e1059]
+                  - checkbox "Disable CRM, Marketing, Coupons & Retention AI Suite" [checked] [ref=f1e1061]
+                - paragraph [ref=f1e1063]: Automated lead qualification, churn prediction scans, quotation follow-up sweeps, campaign batching & promo CMS drafts.
+                - generic [ref=f1e1064]:
+                  - generic [ref=f1e1065]: AI lead scoring & CRM pipeline follow-up copilot
+                  - generic [ref=f1e1069]: Scheduled daily customer churn & retention assessment
+                  - generic [ref=f1e1073]: Automated pending quotation follow-up scan
+                  - generic [ref=f1e1077]: Approved marketing campaign batch dispatcher
+                  - generic [ref=f1e1081]: AI promo coupon & landing page CMS copy assistant
+              - generic [ref=f1e1085]:
+                - generic [ref=f1e1086]:
+                  - generic [ref=f1e1087]: Monthly Add-on Rate
+                  - generic [ref=f1e1088]: Bundled in AI-CORE
+                - generic [ref=f1e1089]:
+                  - button "Config" [ref=f1e1090]
+                  - link [ref=f1e1093] [cursor=pointer]:
+                    - /url: /crm/
+                    - button "Open Module Workspace" [ref=f1e1094]
+            - generic [ref=f1e1099]:
+              - generic [ref=f1e1100]:
+                - generic [ref=f1e1101]:
+                  - generic [ref=f1e1111]:
+                    - generic [ref=f1e1112]:
+                      - generic [ref=f1e1113]: AI-DOC-RAG
+                      - generic [ref=f1e1114]: AI Sub-Module
+                    - heading "Document AI (OCR/KYC) & Tenant RAG KB" [level=3] [ref=f1e1115]
+                  - checkbox "Disable Document AI (OCR/KYC) & Tenant RAG KB" [checked] [ref=f1e1117]
+                - paragraph [ref=f1e1119]: Automated OCR classification & field extraction for invoices/Aadhaar/Passport/GSTIN plus tenant-scoped vector knowledge search.
+                - generic [ref=f1e1120]:
+                  - generic [ref=f1e1121]: Multi-format PDF & image OCR text extraction
+                  - generic [ref=f1e1125]: Commercial invoice & KYC document classification
+                  - generic [ref=f1e1129]: Confidence threshold gating with needs-review guardrails
+                  - generic [ref=f1e1133]: Tenant-isolated RAG vector store ingestion & retrieval
+                  - generic [ref=f1e1137]: Gated document & policy Q&A grounding
+              - generic [ref=f1e1141]:
+                - generic [ref=f1e1142]:
+                  - generic [ref=f1e1143]: Monthly Add-on Rate
+                  - generic [ref=f1e1144]: Bundled in AI-CORE
+                - generic [ref=f1e1145]:
+                  - button "Config" [ref=f1e1146]
+                  - link [ref=f1e1149] [cursor=pointer]:
+                    - /url: /kyc/
+                    - button "Open Module Workspace" [ref=f1e1150]
