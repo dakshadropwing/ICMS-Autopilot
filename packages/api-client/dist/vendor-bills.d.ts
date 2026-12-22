@@ -64,6 +64,95 @@ export interface VendorBillReconciliationResponse {
     discrepancies: ReconciliationItem[];
     all_items: ReconciliationItem[];
 }
+export interface CarrierRecord {
+    id: number;
+    tenant_id: number;
+    partner_id: number | null;
+    code: string;
+    name: string;
+    carrier_type: string;
+    contact_person: string;
+    phone: string;
+    email: string;
+    registered_address: string;
+    operating_regions: string[];
+    services_provided: string[];
+    transport_modes: string[];
+    tax_id: string | null;
+    registration_number: string | null;
+    bank_account_name: string | null;
+    bank_account_number: string | null;
+    bank_ifsc_swift: string | null;
+    bank_name: string | null;
+    sensitive_masked: boolean;
+    contract_ref: string | null;
+    contract_start_date: string | null;
+    contract_end_date: string | null;
+    default_payment_terms: string;
+    documents: Array<{
+        doc_type: string;
+        file_name: string;
+        file_url: string;
+        expiry_date?: string | null;
+        verified: boolean;
+    }>;
+    checklist: Record<string, boolean>;
+    pending_requirements: string[];
+    onboarding_status: string;
+    status: string;
+    is_active: boolean;
+    rejection_reason?: string | null;
+    notes?: string | null;
+}
+export interface CarrierProfileResponse {
+    carrier: CarrierRecord;
+    rate_sheet: {
+        partner_code: string;
+        zone_count: number;
+        slab_count: number;
+    };
+    financial_summary: {
+        total_bills: number;
+        total_billed_inr: number;
+        total_paid_inr: number;
+        total_outstanding_inr: number;
+    };
+    vendor_bills: Array<{
+        id: number;
+        bill_number: string;
+        bill_date: string;
+        due_date?: string | null;
+        total_amount: number;
+        paid_amount: number;
+        balance_amount: number;
+        payment_status: string;
+        workflow_status: string;
+    }>;
+    payment_history: Array<{
+        id: number;
+        vendor_bill_id: number;
+        amount_paid: number;
+        payment_method: string;
+        transaction_reference?: string | null;
+        payment_date: string;
+    }>;
+    audit_logs: Array<{
+        timestamp: string | null;
+        action: string;
+        actor: string;
+        details: string | null;
+    }>;
+}
+export interface CarrierAutomationAlert {
+    id?: number;
+    alert_type: string;
+    severity: string;
+    entity_type: string;
+    entity_id: number;
+    title: string;
+    message: string;
+    notified_at?: string | null;
+}
 export interface VendorBill {
     id: number;
     tenant_id: number;
@@ -84,6 +173,16 @@ export interface VendorBill {
     paid_amount: number;
     balance_amount: number;
     payment_status: 'unpaid' | 'partially_paid' | 'paid' | 'overdue' | 'disputed' | string;
+    workflow_status?: string;
+    approval_status?: string;
+    verification_status?: string;
+    is_flagged?: boolean;
+    verification_flags?: string[];
+    carrier_id?: number | null;
+    carrier_name?: string | null;
+    service_reference?: string | null;
+    scheduled_payment_date?: string | null;
+    rejection_reason?: string | null;
     payment_method?: string | null;
     payment_reference?: string | null;
     paid_at?: string | null;
@@ -122,6 +221,10 @@ export interface VendorBillCreate {
     awb_count?: number;
     awb_list?: string | null;
     awbs?: VendorBillAwbItem[];
+    workflow_status?: string;
+    carrier_id?: number | null;
+    carrier_name?: string | null;
+    service_reference?: string | null;
 }
 export interface VendorBillUpdate {
     vendor_code?: string;
@@ -162,6 +265,12 @@ export interface VendorBillSummary {
     partially_paid_count: number;
     paid_count: number;
     overdue_count: number;
+    draft_count?: number;
+    pending_review_count?: number;
+    pending_approval_count?: number;
+    approved_count?: number;
+    scheduled_payment_count?: number;
+    rejected_count?: number;
     vendor_breakdown: VendorSummaryItem[];
 }
 export interface VendorBillListResponse {
@@ -245,5 +354,48 @@ export declare const vendorBillsApi: {
      * Upload carrier invoice CSV and generate a persistent Vendor Bill
      */
     uploadCarrierCsv: (file: File, vendor_code: string, vendor_name?: string, bill_number?: string) => Promise<VendorBill>;
+    parseDocument: (file: File) => Promise<{
+        parser_method: string;
+        file_url: string;
+        file_name: string;
+        extracted: Record<string, any>;
+        warnings: string[];
+    }>;
+    verify: (billId: number) => Promise<{
+        valid: boolean;
+        verification_status: string;
+        flags: string[];
+        warnings: string[];
+    }>;
+    transitionWorkflow: (billId: number, action: "submit_review" | "submit_approval" | "approve" | "schedule_payment" | "reject", reason?: string, scheduled_payment_date?: string) => Promise<VendorBill>;
+    getAuditHistory: (billId: number) => Promise<{
+        items: Array<{
+            timestamp: string | null;
+            action: string;
+            actor: string;
+            details: string | null;
+        }>;
+    }>;
+    exportServerCsv: () => Promise<Blob>;
+    listCarriers: (params?: {
+        search?: string;
+        status?: string;
+        onboarding_status?: string;
+    }) => Promise<CarrierRecord[]>;
+    createCarrier: (payload: Record<string, any>) => Promise<CarrierRecord>;
+    getCarrier: (carrierId: number) => Promise<CarrierProfileResponse>;
+    updateCarrier: (carrierId: number, payload: Record<string, any>) => Promise<CarrierRecord>;
+    addCarrierDocument: (carrierId: number, payload: {
+        doc_type: string;
+        file_name: string;
+        file_url: string;
+        expiry_date?: string;
+    }) => Promise<CarrierRecord>;
+    advanceCarrierOnboarding: (carrierId: number, step: string, reason?: string) => Promise<CarrierRecord>;
+    getAutomationAlerts: () => Promise<CarrierAutomationAlert[]>;
+    runAutomation: () => Promise<{
+        alerts_count: number;
+        alerts: CarrierAutomationAlert[];
+    }>;
 };
 //# sourceMappingURL=vendor-bills.d.ts.map

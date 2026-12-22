@@ -1,18 +1,14 @@
 /**
- * Customer wallet management APIs
+ * Customer/Staff wallet lookup, filtered ledger, and budget management APIs
  */
 import type { WalletTransaction, WalletSummary, AdminWalletLookup } from './types';
 export declare const walletApi: {
     getBalance: () => Promise<WalletSummary>;
-    /** Admin/finance lookup of any user's wallet by id, email, or phone. */
-    adminLookup: (q: string) => Promise<AdminWalletLookup>;
+    /** Admin/finance lookup by wallet ID (W-x), employee badge (E-10x), user ID, email, or phone. */
+    adminLookup: (q: string, filters?: Record<string, unknown>) => Promise<AdminWalletLookup>;
+    listWallets: (q?: string, wallet_type?: string) => Promise<any[]>;
+    exportTransactionsCsv: (userId: number, filters?: Record<string, unknown>) => Promise<string>;
     getTransactions: (limit?: number) => Promise<WalletTransaction[]>;
-    /**
-     * Razorpay wallet top-up flow — create the order, drive Razorpay Checkout
-     * client-side with the returned order_id/key_id, then verifyTopup().
-     * `amount` is rupees in the request; the response's `amount` is paise
-     * (as Razorpay expects it), matching create_wallet_topup_order().
-     */
     createTopupOrder: (amount: number) => Promise<{
         order_id: string;
         amount: number;
@@ -26,10 +22,6 @@ export declare const walletApi: {
         razorpay_signature: string;
         amount?: number;
     }) => Promise<WalletSummary>;
-    /**
-     * Pay (all or part of) a shipment from the wallet. Pass an `idempotencyKey`
-     * so a retried request replays the first result instead of debiting twice.
-     */
     payWithWallet: (shipment_id: number, amount: number, idempotencyKey?: string) => Promise<{
         success: boolean;
         shipment_id: number;
@@ -38,5 +30,34 @@ export declare const walletApi: {
         wallet_balance_after: number;
         payment_status: string;
     }>;
+    listBudgets: (params?: {
+        fiscal_period?: string;
+        category?: string;
+    }) => Promise<any[]>;
+    upsertBudget: (payload: Record<string, unknown>) => Promise<any>;
+    recordBudgetSpend: (budgetId: number, payload: {
+        amount: number;
+        reference?: string;
+        notes?: string;
+    }) => Promise<any>;
+    listBudgetRequests: () => Promise<any[]>;
+    requestBudgetChange: (payload: {
+        budget_id: number;
+        request_type: "increase" | "transfer";
+        amount: number;
+        reason: string;
+        target_budget_id?: number | null;
+    }) => Promise<any>;
+    decideBudgetRequest: (requestId: number, action: "approve" | "reject", review_notes?: string) => Promise<any>;
+    scanBudgetControls: () => Promise<{
+        alerts_created: number;
+        scanned_at: string;
+    }>;
+    listBudgetAlerts: (includeResolved?: boolean) => Promise<any[]>;
+    resolveBudgetAlert: (alertId: number) => Promise<{
+        id: number;
+        is_resolved: boolean;
+    }>;
+    getAuditTrail: (limit?: number) => Promise<any[]>;
 };
 //# sourceMappingURL=wallet.d.ts.map

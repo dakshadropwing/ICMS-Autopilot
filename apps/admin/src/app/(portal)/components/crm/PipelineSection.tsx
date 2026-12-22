@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, RefreshCw, X } from "lucide-react";
 import { Button } from "@uniex/shared-ui";
 import { crmApi } from "@/lib/api";
+import SectionCrmAIAssistant from "@/components/sales-crm/SectionCrmAIAssistant";
 import { leadErrorMessage, type ScoreFilter } from "./leadModel";
 import { STAGE_ORDER } from "./crmMetrics";
 import {
@@ -200,6 +201,7 @@ export default function PipelineSection({
         </div>
       ) : (
         <>
+          <SectionCrmAIAssistant section="pipeline" onActionCompleted={refresh} />
           <PipelineSummary leads={leads} onScope={filterSummary} />
           <PipelineWorkspace
             leads={leads}

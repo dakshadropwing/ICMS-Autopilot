@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   BadgeCheck,
   ChevronLeft,
@@ -183,6 +184,7 @@ function PipelineOpportunity({
   onMove: (stage: string) => void;
   onNode: (node: HTMLLIElement | null) => void;
 }) {
+  const router = useRouter();
   const rank = STAGE_ORDER.indexOf(lead.pipeline_stage);
   const previous = STAGE_ORDER[rank - 1];
   const next = STAGE_ORDER[rank + 1];
@@ -203,9 +205,13 @@ function PipelineOpportunity({
       <div className="flex items-start gap-2.5">
         <Avatar name={lead.full_name} />
         <div className="min-w-0 flex-1">
-          <p className="break-words text-[13px] font-semibold leading-snug text-[var(--text-primary)]">
+          <button
+            type="button"
+            onClick={() => router.push(`/crm/leads?leadId=${lead.id}`)}
+            className="break-words text-left text-[13px] font-semibold leading-snug text-[var(--text-primary)] hover:text-[var(--brand-primary)] hover:underline cursor-pointer"
+          >
             {lead.full_name}
-          </p>
+          </button>
           <p
             className="mt-0.5 truncate text-xs text-[var(--text-subtle)]"
             title={lead.company_name ?? undefined}

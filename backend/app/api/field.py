@@ -486,6 +486,18 @@ def mark_hub_inward(
         description=desc,
         timestamp=datetime.datetime.utcnow(),
     ))
+    if target_hub_id:
+        from app.services import hub_inventory_service
+        hub_inventory_service.record_inward_custody(
+            db,
+            tenant_id=shipment.tenant_id,
+            hub_id=target_hub_id,
+            shipment=shipment,
+            scanner=current_user,
+            notes=req.hub_notes,
+            scan_type="inward",
+            commit=False,
+        )
     db.commit()
 
     # Audit log

@@ -166,5 +166,62 @@ export const vendorBillsApi = {
         }
         return res.json();
     },
+    parseDocument: async (file) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        const res = await fetch(`${getApiBaseUrl()}/api/vendor-bills/parse-document`, {
+            method: 'POST',
+            body: formData,
+        });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({ detail: 'Failed to extract document fields' }));
+            throw new Error(err.detail || 'Failed to extract document fields');
+        }
+        return res.json();
+    },
+    verify: (billId) => request(`/api/vendor-bills/${billId}/verify`, { method: 'POST' }),
+    transitionWorkflow: (billId, action, reason, scheduled_payment_date) => request(`/api/vendor-bills/${billId}/workflow`, {
+        method: 'POST',
+        body: JSON.stringify({ action, reason, scheduled_payment_date }),
+    }),
+    getAuditHistory: (billId) => request(`/api/vendor-bills/${billId}/audit-history`),
+    exportServerCsv: async () => {
+        const res = await fetch(`${getApiBaseUrl()}/api/vendor-bills/export/csv`);
+        if (!res.ok)
+            throw new Error('Failed to export vendor bills CSV');
+        return res.blob();
+    },
+    listCarriers: (params) => {
+        const sp = new URLSearchParams();
+        if (params?.search)
+            sp.set('search', params.search);
+        if (params?.status && params.status !== 'all')
+            sp.set('status', params.status);
+        if (params?.onboarding_status && params.onboarding_status !== 'all')
+            sp.set('onboarding_status', params.onboarding_status);
+        const qs = sp.toString();
+        return request(`/api/vendor-bills/carriers${qs ? `?${qs}` : ''}`);
+    },
+    createCarrier: (payload) => request('/api/vendor-bills/carriers', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+    }),
+    getCarrier: (carrierId) => request(`/api/vendor-bills/carriers/${carrierId}`),
+    updateCarrier: (carrierId, payload) => request(`/api/vendor-bills/carriers/${carrierId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+    }),
+    addCarrierDocument: (carrierId, payload) => request(`/api/vendor-bills/carriers/${carrierId}/documents`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+    }),
+    advanceCarrierOnboarding: (carrierId, step, reason) => request(`/api/vendor-bills/carriers/${carrierId}/onboarding`, {
+        method: 'POST',
+        body: JSON.stringify({ step, reason }),
+    }),
+    getAutomationAlerts: () => request('/api/vendor-bills/automation/alerts'),
+    runAutomation: () => request('/api/vendor-bills/automation/run', {
+        method: 'POST',
+    }),
 };
 //# sourceMappingURL=vendor-bills.js.map

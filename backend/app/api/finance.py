@@ -5,12 +5,15 @@ from sqlalchemy import func
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from app.core.deps import get_db, get_tenant_id, require_role
 from app.models.shipment import Shipment
 from app.models.cash import CashTransaction
 from app.models.delivery_partner import DeliveryPartner
+from app.models.finance_budget import FinanceBudget, FinanceBudgetAllocation
+from app.models.user import User
+from app.services import finance_overview_service, audit_service
 from app.core.timeutils import ist_now
 from app.schemas.vendor_profit import VendorProfitAnalysisOut
 from app.schemas.profit_decision import ProfitDecisionOut
@@ -23,6 +26,8 @@ from app.ai.agents.profit_decision_agent import profit_decision_agent
 router = APIRouter(prefix="/finance", tags=["finance"])
 
 FINANCE_ROLES = ("superadmin", "admin", "finance")
+FINANCE_VIEW_ROLES = ("superadmin", "admin", "finance", "hub_manager")
+
 
 class InvoiceWidgetOut(BaseModel):
     id: int
@@ -33,6 +38,7 @@ class InvoiceWidgetOut(BaseModel):
     status: str
     created_at: datetime.datetime
 
+
 class PaymentWidgetOut(BaseModel):
     id: int
     transaction_ref: str
@@ -41,10 +47,28 @@ class PaymentWidgetOut(BaseModel):
     collected_at: datetime.datetime
     is_reconciled: bool
 
+
 class PartnerAlertOut(BaseModel):
     code: str
     name: str
     issue: str
+
+
+class FinanceAlertOut(BaseModel):
+    severity: str
+    category: str
+    title: str
+    detail: str
+    target_route: str
+
+
+class FinanceTimelineItemOut(BaseModel):
+    timestamp: str
+    type: str
+    title: str
+    description: str
+    actor: str
+
 
 class FinanceDashboardOut(BaseModel):
     total_revenue: float
@@ -54,100 +78,160 @@ class FinanceDashboardOut(BaseModel):
     recent_invoices: List[InvoiceWidgetOut]
     recent_payments: List[PaymentWidgetOut]
     alerts: List[PartnerAlertOut]
+    total_revenue_received: float = 0.0
+    total_payments_received: float = 0.0
+    total_pending_receivables: float = 0.0
+    total_overdue_payments: float = 0.0
+    total_vendor_liabilities: float = 0.0
+    total_paid_vendor_bills: float = 0.0
+    outstanding_vendor_bills: float = 0.0
+    total_approved_proforma_invoices: int = 0
+    approved_proforma_value_inr: float = 0.0
+    total_wallet_balances: float = 0.0
+    allocated_budget: float = 0.0
+    available_budget: float = 0.0
+    accrued_staff_incentives: float = 0.0
+    monthly_payment_collection_trend: List[Dict[str, Any]] = []
+    paid_vs_unpaid_distribution: List[Dict[str, Any]] = []
+    receivables_ageing: List[Dict[str, Any]] = []
+    vendor_payment_trend: List[Dict[str, Any]] = []
+    revenue_vs_expenses: List[Dict[str, Any]] = []
+    outstanding_vendor_liabilities_by_vendor: List[Dict[str, Any]] = []
+    budget_utilisation: List[Dict[str, Any]] = []
+    financial_activity_timeline: List[FinanceTimelineItemOut] = []
+    finance_alerts: List[FinanceAlertOut] = []
+
+
+class BudgetCreateIn(BaseModel):
+    category: str = "general"
+    fiscal_period: str
+    allocated_amount: float
+    warning_threshold_pct: float = 80.0
+    hub_id: Optional[int] = None
+    notes: Optional[str] = None
 
 
 @router.get("/dashboard", response_model=FinanceDashboardOut)
 def get_finance_dashboard(
+    from_date: Optional[str] = Query(None, description="Start date YYYY-MM-DD"),
+    to_date: Optional[str] = Query(None, description="End date YYYY-MM-DD"),
+    payment_status: Optional[str] = Query(None, description="paid | unpaid | partially_paid | pending | failed | overdue | all"),
+    vendor_code: Optional[str] = Query(None, description="Carrier/vendor code filter"),
+    customer_id: Optional[int] = Query(None, description="Customer ID filter"),
+    category: Optional[str] = Query(None, description="Budget/expense category filter"),
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
-    current_user = Depends(require_role(*FINANCE_ROLES)),
+    current_user=Depends(require_role(*FINANCE_VIEW_ROLES)),
 ):
-    """Aggregated stats and widgets for the Finance Dashboard."""
-    
-    # 1. Total Revenue (Delivered, In Transit, Dispatched, etc.)
-    revenue_agg = db.query(
-        func.sum(Shipment.total_price),
-        func.sum(func.coalesce(Shipment.base_price, 0.0) + func.coalesce(Shipment.fuel_surcharge, 0.0))
-    ).filter(
-        Shipment.tenant_id == tenant_id,
-        Shipment.status.in_(["delivered", "in_transit", "dispatched", "received_hub", "picked_up", "booked"])
-    ).first()
-    
-    total_revenue = float(revenue_agg[0] or 0.0)
-    carrier_cost = float(revenue_agg[1] or 0.0)
-    
-    # 2. Pending Receivables
-    pending_agg = db.query(func.sum(Shipment.total_price)).filter(
-        Shipment.tenant_id == tenant_id,
-        Shipment.payment_status.in_(["pending", "failed"]),
-        Shipment.status != "cancelled"
-    ).first()
-    pending_receivables = float(pending_agg[0] or 0.0)
-
-    # Margin calculation
-    gross_margin_percentage = 0.0
-    if total_revenue > 0:
-        margin_val = total_revenue - carrier_cost
-        gross_margin_percentage = round((margin_val / total_revenue) * 100, 2)
-
-    # 3. Recent Invoices
-    recent_shipments = db.query(Shipment).filter(
-        Shipment.tenant_id == tenant_id,
-        Shipment.invoice_number.isnot(None)
-    ).order_by(Shipment.created_at.desc()).limit(10).all()
-    
-    invoices = []
-    for s in recent_shipments:
-        invoices.append(InvoiceWidgetOut(
-            id=s.id,
-            booking_number=s.booking_number or "",
-            invoice_number=s.invoice_number or "",
-            customer_name=s.sender_name or "Walk-in",
-            amount=s.total_price or 0.0,
-            status=s.payment_status or "pending",
-            created_at=s.created_at
-        ))
-
-    # 4. Recent Payments
-    recent_txns = db.query(CashTransaction).join(Shipment).filter(
-        Shipment.tenant_id == tenant_id
-    ).order_by(CashTransaction.collected_at.desc()).limit(10).all()
-    
-    payments = []
-    for tx in recent_txns:
-        customer_name = "Unknown"
-        if tx.customer:
-            customer_name = tx.customer.full_name or tx.customer.email
-        elif tx.shipment and tx.shipment.sender_name:
-            customer_name = tx.shipment.sender_name
-
-        payments.append(PaymentWidgetOut(
-            id=tx.id,
-            transaction_ref=tx.transaction_ref,
-            amount=tx.amount,
-            customer_name=customer_name,
-            collected_at=tx.collected_at,
-            is_reconciled=tx.is_reconciled
-        ))
-
-    # 5. Alerts
-    partners = db.query(DeliveryPartner).all()
-    alerts = []
-    for p in partners:
-        if not p.is_active:
-            alerts.append(PartnerAlertOut(code=p.code, name=p.name, issue="Inactive partner configuration"))
-        elif (p.margin_percentage or 0.0) < 5.0 and (p.margin_flat_inr or 0.0) == 0:
-            alerts.append(PartnerAlertOut(code=p.code, name=p.name, issue="Margin < 5% configured"))
-
-    return FinanceDashboardOut(
-        total_revenue=total_revenue,
-        pending_receivables=pending_receivables,
-        gross_margin_percentage=gross_margin_percentage,
-        carrier_cost_accrued=carrier_cost,
-        recent_invoices=invoices,
-        recent_payments=payments,
-        alerts=alerts
+    """Aggregated stats, charts, alerts, and timeline for the Finance Overview dashboard."""
+    data = finance_overview_service.build_finance_dashboard(
+        db,
+        tenant_id=tenant_id,
+        from_date=from_date,
+        to_date=to_date,
+        payment_status=payment_status,
+        vendor_code=vendor_code,
+        customer_id=customer_id,
+        category=category,
     )
+    return FinanceDashboardOut(**data)
+
+
+@router.get("/budgets")
+def list_finance_budgets(
+    fiscal_period: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role(*FINANCE_VIEW_ROLES)),
+):
+    """List tenant finance budgets and utilisation."""
+    q = db.query(FinanceBudget).filter(FinanceBudget.tenant_id == tenant_id)
+    if fiscal_period:
+        q = q.filter(FinanceBudget.fiscal_period == fiscal_period)
+    rows = q.order_by(FinanceBudget.fiscal_period.desc(), FinanceBudget.category.asc()).all()
+    return [
+        {
+            "id": b.id,
+            "category": b.category,
+            "fiscal_period": b.fiscal_period,
+            "allocated_amount": round(float(b.allocated_amount or 0.0), 2),
+            "spent_amount": round(float(b.spent_amount or 0.0), 2),
+            "committed_amount": round(float(b.committed_amount or 0.0), 2),
+            "available_amount": round(max(0.0, float(b.allocated_amount or 0.0) - float(b.spent_amount or 0.0) - float(b.committed_amount or 0.0)), 2),
+            "warning_threshold_pct": b.warning_threshold_pct,
+            "status": b.status,
+            "notes": b.notes,
+        }
+        for b in rows
+    ]
+
+
+@router.post("/budgets", status_code=201)
+def upsert_finance_budget(
+    req: BudgetCreateIn,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role(*FINANCE_ROLES)),
+):
+    """Create or update a finance budget allocation (superadmin/admin/finance)."""
+    if req.allocated_amount < 0:
+        raise HTTPException(status_code=400, detail="Allocated budget amount cannot be negative.")
+    existing = (
+        db.query(FinanceBudget)
+        .filter(
+            FinanceBudget.tenant_id == tenant_id,
+            FinanceBudget.hub_id == req.hub_id,
+            FinanceBudget.category == req.category,
+            FinanceBudget.fiscal_period == req.fiscal_period,
+        )
+        .first()
+    )
+    if existing:
+        existing.allocated_amount = round(float(req.allocated_amount), 2)
+        existing.warning_threshold_pct = req.warning_threshold_pct
+        if req.notes is not None:
+            existing.notes = req.notes
+        budget = existing
+    else:
+        budget = FinanceBudget(
+            tenant_id=tenant_id,
+            hub_id=req.hub_id,
+            category=req.category,
+            fiscal_period=req.fiscal_period,
+            allocated_amount=round(float(req.allocated_amount), 2),
+            warning_threshold_pct=req.warning_threshold_pct,
+            notes=req.notes,
+            owner_user_id=current_user.id,
+        )
+        db.add(budget)
+        db.flush()
+
+    db.add(FinanceBudgetAllocation(
+        tenant_id=tenant_id,
+        budget_id=budget.id,
+        action_type="allocate",
+        amount=round(float(req.allocated_amount), 2),
+        notes=req.notes or f"Budget set via Finance Console by {current_user.email}",
+        actor_user_id=current_user.id,
+    ))
+    audit_service.record(
+        db,
+        action="finance.budget_updated",
+        actor=current_user,
+        entity_type="FinanceBudget",
+        entity_id=budget.id,
+        new_value={"category": budget.category, "fiscal_period": budget.fiscal_period, "allocated_amount": budget.allocated_amount},
+        tenant_id=tenant_id,
+    )
+    db.commit()
+    db.refresh(budget)
+    return {
+        "id": budget.id,
+        "category": budget.category,
+        "fiscal_period": budget.fiscal_period,
+        "allocated_amount": budget.allocated_amount,
+        "status": budget.status,
+    }
 
 
 _MAX_COUNTRIES = 25

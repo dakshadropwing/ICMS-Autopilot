@@ -88,10 +88,19 @@ def evaluate_coupon(db: Session, code: str, subtotal: float, tenant_id: Optional
     coupon = q.first()
     if not coupon:
         raise HTTPException(status_code=422, detail="Invalid coupon code.")
-    if coupon.valid_until and coupon.valid_until < datetime.datetime.utcnow():
+    if getattr(coupon, "archived_at", None) is not None or (getattr(coupon, "lifecycle_status", None) or "").lower() in ("draft", "pending_approval", "disabled", "archived"):
+        raise HTTPException(status_code=422, detail="This promo campaign is not currently active.")
+    now = datetime.datetime.utcnow()
+    if coupon.valid_from and coupon.valid_from.replace(tzinfo=None) > now:
+        raise HTTPException(status_code=422, detail="This coupon is not valid yet.")
+    if coupon.valid_until and coupon.valid_until.replace(tzinfo=None) < now:
         raise HTTPException(status_code=422, detail="This coupon has expired.")
     if coupon.max_uses and coupon.usage_count >= coupon.max_uses:
         raise HTTPException(status_code=422, detail="This coupon is fully redeemed.")
+    budget_cap = getattr(coupon, "campaign_budget", None)
+    budget_used = float(getattr(coupon, "budget_spent", 0.0) or 0.0)
+    if budget_cap is not None and budget_used >= float(budget_cap):
+        raise HTTPException(status_code=422, detail="This campaign budget has been exhausted.")
     if coupon.min_order_amount and subtotal < coupon.min_order_amount:
         raise HTTPException(
             status_code=422,
@@ -134,6 +143,8 @@ def evaluate_coupon(db: Session, code: str, subtotal: float, tenant_id: Optional
         discount = coupon.discount_value
     if coupon.max_discount_amount:
         discount = min(discount, coupon.max_discount_amount)
+    if budget_cap is not None:
+        discount = min(discount, max(0.0, float(budget_cap) - budget_used))
     discount = round(min(discount, subtotal), 2)
     return coupon, discount
 
@@ -152,6 +163,8 @@ def _redeem_coupon(db: Session, code: str, subtotal: float, tenant_id: Optional[
     if coupon is None:
         return None, 0.0, None
     coupon.usage_count = (coupon.usage_count or 0) + 1
+    if hasattr(coupon, "budget_spent"):
+        coupon.budget_spent = round(float(getattr(coupon, "budget_spent", 0.0) or 0.0) + float(discount or 0.0), 2)
     return coupon.code, discount, coupon.id
 
 
@@ -204,6 +217,8 @@ def release_coupon_for_shipment(db: Session, shipment) -> None:
     coupon = db.query(Coupon).filter(Coupon.id == red.coupon_id).with_for_update().first()
     if coupon and coupon.usage_count:
         coupon.usage_count = max(0, (coupon.usage_count or 0) - 1)
+    if coupon and hasattr(coupon, "budget_spent"):
+        coupon.budget_spent = round(max(0.0, float(getattr(coupon, "budget_spent", 0.0) or 0.0) - float(red.discount_amount or 0.0)), 2)
     db.delete(red)
 
 
@@ -890,6 +905,7 @@ def create_shipment(
     customer_id: int,
     tenant_id: int,
     allow_admin_carrier_override: bool = False,
+    auto_assign: bool = True,
 ) -> ShipmentOut:
     # Price, surcharges, and weights are computed server-side — never taken from
     # the client. `build_pricing_request` (used by _resolve_pricing) is the single
@@ -1073,7 +1089,8 @@ def create_shipment(
             timestamp=datetime.datetime.utcnow(),
         )
         db.add(event)
-        auto_assign_pickup(db, shipment)
+        if auto_assign:
+            auto_assign_pickup(db, shipment)
 
         notif = Notification(
             user_id=customer_id,
@@ -1095,7 +1112,8 @@ def create_shipment(
             timestamp=datetime.datetime.utcnow(),
         )
         db.add(event)
-        auto_assign_pickup(db, shipment)
+        if auto_assign:
+            auto_assign_pickup(db, shipment)
 
         # In-app notification
         notif = Notification(

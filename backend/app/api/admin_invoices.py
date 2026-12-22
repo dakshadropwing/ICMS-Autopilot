@@ -5,12 +5,15 @@ Provides endpoints for viewing, in-place partial editing, confirming, reopening,
 and downloading official Performa Invoices for operations and admin personnel.
 Downloads are strictly blocked while the invoice is in 'draft' status.
 """
+import csv
 import datetime
+import io
 import json
 import logging
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from pydantic import BaseModel
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, desc
 
@@ -18,9 +21,11 @@ from app.core.deps import get_current_user, get_db, get_tenant_id, require_role
 from app.core.tenant import require_tenant_feature
 from app.models.invoice import Invoice
 from app.models.shipment import Shipment
+from app.models.tenant import Tenant, TenantBranding
 from app.models.user import User
 from app.models.audit_log import AuditLog
 from app.services.document_service import generate_proforma_invoice_pdf, num_to_words_inr
+from app.services import proforma_invoice_service
 
 logger = logging.getLogger("icms.admin.invoices")
 router = APIRouter(
@@ -82,7 +87,7 @@ class InvoiceListItemOut(BaseModel):
 
 class InvoiceDetailOut(BaseModel):
     id: int
-    shipment_id: int
+    shipment_id: Optional[int] = None
     invoice_number: str
     invoice_date: str
     status: str  # draft, confirmed
@@ -490,6 +495,358 @@ def _to_detail_out(inv: Invoice) -> InvoiceDetailOut:
     )
 
 
+# ── Commercial Proforma Management Schemas & Static Routes (MUST stay above /{identifier}) ──
+
+class ProformaLineItemIn(BaseModel):
+    description: str
+    hsn_code: Optional[str] = "996812"
+    quantity: float = Field(1.0, gt=0)
+    unit: Optional[str] = "SHPT"
+    unit_value: float = Field(..., ge=0)
+
+
+class ProformaCreateIn(BaseModel):
+    customer_id: Optional[int] = None
+    lead_id: Optional[int] = None
+    quotation_id: Optional[int] = None
+    invoice_number: Optional[str] = None
+    invoice_date: Optional[datetime.date] = None
+    due_date: Optional[datetime.date] = None
+    customer_name: Optional[str] = None
+    customer_email: Optional[str] = None
+    customer_phone: Optional[str] = None
+    customer_address: Optional[str] = None
+    origin: Optional[str] = "India"
+    destination: Optional[str] = "International"
+    carrier_code: Optional[str] = None
+    carrier_service: Optional[str] = None
+    service_description: Optional[str] = None
+    items: List[ProformaLineItemIn] = []
+    subtotal: Optional[float] = None
+    additional_charges: float = Field(0.0, ge=0)
+    discount_amount: float = Field(0.0, ge=0)
+    tax_rate: float = Field(18.0, ge=0)
+    tax_amount: Optional[float] = None
+    currency: str = "INR"
+    payment_terms: Optional[str] = "Net 15 Days"
+    commercial_conditions: Optional[str] = None
+    bank_details: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class PricingLookupIn(BaseModel):
+    origin_country: str = "India"
+    destination_country: str
+    postal_code: Optional[str] = None
+    actual_weight: float = Field(1.0, gt=0)
+    length: float = 20.0
+    width: float = 15.0
+    height: float = 10.0
+    category: str = "Commercial"
+
+
+class WorkflowActionIn(BaseModel):
+    action: str  # submit_review | submit_approval | approve | request_corrections | reject | mark_sent | revise | cancel
+    reason: Optional[str] = None
+
+
+@router.get("/management")
+def get_proforma_management(
+    search: Optional[str] = Query(None),
+    workflow_status: str = Query("all"),
+    payment_status: str = Query("all"),
+    customer_id: Optional[int] = Query(None),
+    sort_by: str = Query("created_at"),
+    sort_dir: str = Query("desc"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ALLOWED_INVOICE_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Complete Proforma Invoice dashboard counts, financial totals, and paginated table."""
+    return proforma_invoice_service.list_proforma_dashboard_and_items(
+        db,
+        tenant_id=tenant_id,
+        search=search,
+        workflow_filter=workflow_status,
+        payment_filter=payment_status,
+        customer_id=customer_id,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/management/export")
+def export_proforma_management_csv(
+    search: Optional[str] = Query(None),
+    workflow_status: str = Query("all"),
+    payment_status: str = Query("all"),
+    customer_id: Optional[int] = Query(None),
+    sort_by: str = Query("created_at"),
+    sort_dir: str = Query("desc"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ALLOWED_INVOICE_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Export filtered Proforma Invoices as CSV."""
+    res = proforma_invoice_service.list_proforma_dashboard_and_items(
+        db,
+        tenant_id=tenant_id,
+        search=search,
+        workflow_filter=workflow_status,
+        payment_filter=payment_status,
+        customer_id=customer_id,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        page=1,
+        page_size=5000,
+    )
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow([
+        "Proforma Invoice #", "Customer Name", "Customer ID", "Quotation ID", "Lead ID",
+        "Invoice Date", "Due Date", "Service Description", "Subtotal", "Tax",
+        "Additional Charges", "Total Amount", "Paid Amount", "Outstanding", "Currency",
+        "Workflow Status", "Approval Status", "Payment Status",
+    ])
+    for r in res["items"]:
+        w.writerow([
+            r.get("invoice_number"),
+            r.get("customer_name"),
+            r.get("customer_id") or "",
+            r.get("quotation_id") or "",
+            r.get("lead_id") or "",
+            r.get("invoice_date") or "",
+            r.get("due_date") or "",
+            r.get("service_description") or "",
+            r.get("subtotal", 0.0),
+            r.get("tax_amount", 0.0),
+            r.get("additional_charges", 0.0),
+            r.get("grand_total", 0.0),
+            r.get("paid_amount", 0.0),
+            r.get("outstanding_amount", 0.0),
+            r.get("currency", "INR"),
+            r.get("workflow_status"),
+            r.get("approval_status"),
+            r.get("payment_status"),
+        ])
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="proforma_invoices.csv"'},
+    )
+
+
+@router.get("/references")
+def get_invoice_creation_references(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ALLOWED_INVOICE_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Fetch existing tenant customers & quotations for proforma invoice creation."""
+    return proforma_invoice_service.get_invoice_references(db, tenant_id=tenant_id)
+
+
+@router.post("/pricing-lookup")
+def lookup_pricing_for_invoice(
+    req: PricingLookupIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ALLOWED_INVOICE_ROLES)),
+):
+    """Query authoritative Pricing Console tariffs — never invents rates."""
+    return proforma_invoice_service.lookup_authoritative_pricing(
+        db,
+        destination_country=req.destination_country,
+        actual_weight=req.actual_weight,
+        length=req.length,
+        width=req.width,
+        height=req.height,
+        category=req.category,
+        origin_country=req.origin_country,
+        postal_code=req.postal_code,
+    )
+
+
+@router.post("", status_code=201)
+def create_commercial_proforma_endpoint(
+    req: ProformaCreateIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ALLOWED_INVOICE_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Create a commercial Proforma Invoice from customer/quotation/Pricing Console data."""
+    return proforma_invoice_service.create_commercial_proforma(
+        db,
+        tenant_id=tenant_id,
+        actor=current_user,
+        customer_id=req.customer_id,
+        lead_id=req.lead_id,
+        quotation_id=req.quotation_id,
+        invoice_number=req.invoice_number,
+        invoice_date=req.invoice_date,
+        due_date=req.due_date,
+        customer_name=req.customer_name,
+        customer_email=req.customer_email,
+        customer_phone=req.customer_phone,
+        customer_address=req.customer_address,
+        origin=req.origin,
+        destination=req.destination,
+        carrier_code=req.carrier_code,
+        carrier_service=req.carrier_service,
+        service_description=req.service_description,
+        items=[it.model_dump() for it in req.items],
+        subtotal=req.subtotal,
+        additional_charges=req.additional_charges,
+        discount_amount=req.discount_amount,
+        tax_rate=req.tax_rate,
+        tax_amount=req.tax_amount,
+        currency=req.currency,
+        payment_terms=req.payment_terms,
+        commercial_conditions=req.commercial_conditions,
+        bank_details=req.bank_details,
+        notes=req.notes,
+    )
+
+
+@router.post("/{invoice_id}/validate")
+def validate_proforma_endpoint(
+    invoice_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ALLOWED_INVOICE_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Run review validation checks on an invoice (math, duplicates, quotation consistency, mandatory fields)."""
+    inv = proforma_invoice_service._get_tenant_invoice(db, tenant_id=tenant_id, invoice_id=invoice_id)
+    return proforma_invoice_service.validate_invoice_record(db, tenant_id=tenant_id, inv=inv)
+
+
+@router.post("/{invoice_id}/workflow")
+def transition_proforma_workflow_endpoint(
+    invoice_id: int,
+    req: WorkflowActionIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ALLOWED_INVOICE_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Advance/reject/revise/cancel a Proforma Invoice with RBAC, validation & AuditLog."""
+    return proforma_invoice_service.transition_invoice_workflow(
+        db,
+        tenant_id=tenant_id,
+        invoice_id=invoice_id,
+        actor=current_user,
+        action=req.action,
+        reason=req.reason,
+    )
+
+
+@router.get("/{invoice_id}/history")
+def get_proforma_history_endpoint(
+    invoice_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ALLOWED_INVOICE_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Retrieve version revision snapshots, linked payments, and AuditLog timeline."""
+    return proforma_invoice_service.get_invoice_audit_and_revisions(db, tenant_id=tenant_id, invoice_id=invoice_id)
+
+
+@router.patch("/{invoice_id}/commercial")
+def update_commercial_proforma_endpoint(
+    invoice_id: int,
+    req: ProformaCreateIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ALLOWED_INVOICE_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Edit a draft / corrections_requested commercial Proforma Invoice and recompute totals."""
+    return proforma_invoice_service.update_commercial_proforma(
+        db,
+        tenant_id=tenant_id,
+        invoice_id=invoice_id,
+        actor=current_user,
+        customer_name=req.customer_name,
+        due_date=req.due_date,
+        service_description=req.service_description,
+        origin=req.origin,
+        destination=req.destination,
+        items=[it.model_dump() for it in req.items] if req.items else None,
+        subtotal=req.subtotal,
+        additional_charges=req.additional_charges,
+        discount_amount=req.discount_amount,
+        tax_rate=req.tax_rate,
+        tax_amount=req.tax_amount,
+        currency=req.currency,
+        payment_terms=req.payment_terms,
+        commercial_conditions=req.commercial_conditions,
+        bank_details=req.bank_details,
+        notes=req.notes,
+    )
+
+
+def _resolve_legacy_invoice(
+    db: Session,
+    *,
+    tenant_id: int,
+    identifier: str,
+    create_from_shipment: bool = True,
+) -> Optional[Invoice]:
+    """Resolve an invoice prioritizing shipment_id on numeric IDs so commercial invoices never shadow shipments."""
+    invoice: Optional[Invoice] = None
+    if identifier.isdigit():
+        num_id = int(identifier)
+        invoice = db.query(Invoice).filter(Invoice.shipment_id == num_id, Invoice.tenant_id == tenant_id).first()
+        if not invoice and create_from_shipment:
+            shipment = db.query(Shipment).filter(Shipment.id == num_id, Shipment.tenant_id == tenant_id).first()
+            if shipment:
+                invoice = _get_or_create_invoice(shipment, db, tenant_id)
+        if not invoice:
+            invoice = db.query(Invoice).filter(Invoice.id == num_id, Invoice.tenant_id == tenant_id).first()
+    if not invoice:
+        invoice = db.query(Invoice).filter(Invoice.invoice_number == identifier, Invoice.tenant_id == tenant_id).first()
+    if not invoice:
+        shipment = db.query(Shipment).filter(
+            or_(Shipment.booking_number == identifier, Shipment.awb_number == identifier, Shipment.invoice_number == identifier),
+            Shipment.tenant_id == tenant_id,
+        ).first()
+        if shipment:
+            invoice = (
+                _get_or_create_invoice(shipment, db, tenant_id)
+                if create_from_shipment
+                else db.query(Invoice).filter(Invoice.shipment_id == shipment.id).first()
+            )
+    return invoice
+
+
+@router.get("/commercial/{invoice_id}/pdf")
+def download_commercial_invoice_pdf(
+    invoice_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ALLOWED_INVOICE_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    """Download PDF specifically for an Invoice.id (blocked 403 unless approved/confirmed/sent)."""
+    invoice = proforma_invoice_service._get_tenant_invoice(db, tenant_id=tenant_id, invoice_id=invoice_id)
+    if invoice.status != "confirmed" and getattr(invoice, "workflow_status", None) not in ("approved", "sent"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invoice must be approved or confirmed before PDF download.",
+        )
+    shipment = db.query(Shipment).filter(Shipment.id == invoice.shipment_id).first() if invoice.shipment_id else None
+    branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == tenant_id).first()
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    pdf_bytes = generate_proforma_invoice_pdf(shipment, branding=branding, invoice_record=invoice, tenant=tenant)
+    filename = f"Proforma_Invoice_{invoice.invoice_number}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 # ── Endpoints ────────────────────────────────────────────────────────────────
 
 @router.get("", response_model=List[InvoiceListItemOut])
@@ -585,33 +942,10 @@ def get_invoice(
     current_user: User = Depends(require_role(*ALLOWED_INVOICE_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
-    """Retrieve full Invoice details by invoice_id, shipment_id, booking_number, or invoice_number."""
-    invoice: Optional[Invoice] = None
-
-    if identifier.isdigit():
-        num_id = int(identifier)
-        # Try direct invoice ID first
-        invoice = db.query(Invoice).filter(Invoice.id == num_id, Invoice.tenant_id == tenant_id).first()
-        if not invoice:
-            # Try shipment ID
-            shipment = db.query(Shipment).filter(Shipment.id == num_id, Shipment.tenant_id == tenant_id).first()
-            if shipment:
-                invoice = _get_or_create_invoice(shipment, db, tenant_id)
-
-    if not invoice:
-        # Try by invoice_number or booking_number
-        invoice = db.query(Invoice).filter(Invoice.invoice_number == identifier, Invoice.tenant_id == tenant_id).first()
-        if not invoice:
-            shipment = db.query(Shipment).filter(
-                or_(Shipment.booking_number == identifier, Shipment.awb_number == identifier, Shipment.invoice_number == identifier),
-                Shipment.tenant_id == tenant_id
-            ).first()
-            if shipment:
-                invoice = _get_or_create_invoice(shipment, db, tenant_id)
-
+    """Retrieve full Invoice details by shipment_id, invoice_id, booking_number, or invoice_number."""
+    invoice = _resolve_legacy_invoice(db, tenant_id=tenant_id, identifier=identifier, create_from_shipment=True)
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice or associated shipment not found.")
-
     return _to_detail_out(invoice)
 
 
@@ -624,19 +958,7 @@ def patch_invoice(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Partially update an invoice in draft status. Recomputes totals server-side."""
-    # Find invoice
-    invoice: Optional[Invoice] = None
-    if identifier.isdigit():
-        num_id = int(identifier)
-        invoice = db.query(Invoice).filter(Invoice.id == num_id, Invoice.tenant_id == tenant_id).first()
-        if not invoice:
-            shipment = db.query(Shipment).filter(Shipment.id == num_id, Shipment.tenant_id == tenant_id).first()
-            if shipment:
-                invoice = _get_or_create_invoice(shipment, db, tenant_id)
-
-    if not invoice:
-        invoice = db.query(Invoice).filter(Invoice.invoice_number == identifier, Invoice.tenant_id == tenant_id).first()
-
+    invoice = _resolve_legacy_invoice(db, tenant_id=tenant_id, identifier=identifier, create_from_shipment=True)
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found.")
 
@@ -818,18 +1140,7 @@ def confirm_invoice(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Validate and confirm a Performa Invoice, locking it for downloads."""
-    invoice: Optional[Invoice] = None
-    if identifier.isdigit():
-        num_id = int(identifier)
-        invoice = db.query(Invoice).filter(Invoice.id == num_id, Invoice.tenant_id == tenant_id).first()
-        if not invoice:
-            shipment = db.query(Shipment).filter(Shipment.id == num_id, Shipment.tenant_id == tenant_id).first()
-            if shipment:
-                invoice = _get_or_create_invoice(shipment, db, tenant_id)
-
-    if not invoice:
-        invoice = db.query(Invoice).filter(Invoice.invoice_number == identifier, Invoice.tenant_id == tenant_id).first()
-
+    invoice = _resolve_legacy_invoice(db, tenant_id=tenant_id, identifier=identifier, create_from_shipment=True)
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found.")
 
@@ -938,24 +1249,7 @@ def reopen_invoice(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Reopen a confirmed invoice back to draft status for adjustments (Admin role only)."""
-    invoice: Optional[Invoice] = None
-    if identifier.isdigit():
-        num_id = int(identifier)
-        invoice = db.query(Invoice).filter(Invoice.id == num_id, Invoice.tenant_id == tenant_id).first()
-        if not invoice:
-            invoice = db.query(Invoice).filter(Invoice.shipment_id == num_id, Invoice.tenant_id == tenant_id).first()
-
-    if not invoice:
-        invoice = db.query(Invoice).filter(Invoice.invoice_number == identifier, Invoice.tenant_id == tenant_id).first()
-
-    if not invoice:
-        shipment = db.query(Shipment).filter(
-            or_(Shipment.booking_number == identifier, Shipment.awb_number == identifier),
-            Shipment.tenant_id == tenant_id
-        ).first()
-        if shipment:
-            invoice = db.query(Invoice).filter(Invoice.shipment_id == shipment.id).first()
-
+    invoice = _resolve_legacy_invoice(db, tenant_id=tenant_id, identifier=identifier, create_from_shipment=False)
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found.")
 
@@ -992,32 +1286,21 @@ def download_invoice_pdf(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Generate and stream the Performa Invoice PDF. Blocked (403) if status != 'confirmed'."""
-    invoice: Optional[Invoice] = None
-    if identifier.isdigit():
-        num_id = int(identifier)
-        invoice = db.query(Invoice).filter(Invoice.id == num_id, Invoice.tenant_id == tenant_id).first()
-        if not invoice:
-            shipment = db.query(Shipment).filter(Shipment.id == num_id, Shipment.tenant_id == tenant_id).first()
-            if shipment:
-                invoice = _get_or_create_invoice(shipment, db, tenant_id)
-
-    if not invoice:
-        invoice = db.query(Invoice).filter(Invoice.invoice_number == identifier, Invoice.tenant_id == tenant_id).first()
-
+    invoice = _resolve_legacy_invoice(db, tenant_id=tenant_id, identifier=identifier, create_from_shipment=True)
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found.")
 
-    if invoice.status != "confirmed":
+    if invoice.status != "confirmed" and getattr(invoice, "workflow_status", None) not in ("approved", "sent"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Invoice must be confirmed before download. Please review and confirm the Performa Invoice first.",
         )
 
-    shipment = db.query(Shipment).filter(Shipment.id == invoice.shipment_id).first()
-    from app.models.tenant import TenantBranding
+    shipment = db.query(Shipment).filter(Shipment.id == invoice.shipment_id).first() if invoice.shipment_id else None
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == tenant_id).first()
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
 
-    pdf_bytes = generate_proforma_invoice_pdf(shipment, branding=branding, invoice_record=invoice)
+    pdf_bytes = generate_proforma_invoice_pdf(shipment, branding=branding, invoice_record=invoice, tenant=tenant)
     filename = f"Performa_Invoice_{invoice.airwaybill_no or invoice.invoice_number}.pdf"
 
     return Response(

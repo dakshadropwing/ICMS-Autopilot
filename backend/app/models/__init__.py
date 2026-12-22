@@ -24,7 +24,7 @@ from app.models.refresh_token import RefreshToken
 from app.models.idempotency import IdempotencyRecord
 from app.models.carrier import CarrierShipment, CarrierIntegrationConfig
 from app.models.wallet import WalletAccount, WalletTransaction
-from app.models.incentive import StaffIncentive
+from app.models.incentive import StaffIncentive, IncentivePolicy
 from app.models.rbac import Role, Permission
 from app.models.live_support import SupportConversation, SupportMessage
 from app.models.superadmin import SuperAdminSession
@@ -36,9 +36,34 @@ from app.models.device import DeviceToken
 from app.models.legal_consent import UserPolicyConsent
 from app.models.blog import BlogPost
 from app.models.vendor_bill import VendorBill, VendorBillPayment
+from app.models.carrier_onboarding import Carrier, CarrierAutomationAlert
+from app.models.pricing_console import (  # noqa: F401
+    RateSheetVersion,
+    PricingRateRecord,
+    PricingAutomationPolicy,
+    PricingAutomationAlert,
+)
 from app.models.shipment_balance_payment import ShipmentBalancePayment
 from app.models.hub import Hub
-from app.models.invoice import Invoice
+from app.models.hub_operations import (  # noqa: F401
+    HubBag,
+    HubDispatchHall,
+    HubDispatchLane,
+    HubHandover,
+    HubHandoverItem,
+    HubInventoryRecord,
+    HubInventoryScan,
+    HubMergeLog,
+    HubStaffShift,
+)
+from app.models.invoice import Invoice, InvoiceRevision
+from app.models.payment import Payment
+from app.models.finance_budget import (
+    FinanceBudget,
+    FinanceBudgetAllocation,
+    BudgetChangeRequest,
+    BudgetAutomationAlert,
+)
 from app.models.manifest import Manifest, ManifestItem
 from app.models.claim import Claim
 from app.models.api_key import ApiKey
@@ -114,9 +139,15 @@ __all__ = [
     "BlogPost",
     "VendorBill",
     "VendorBillPayment",
+    "Carrier",
+    "CarrierAutomationAlert",
     "ShipmentBalancePayment",
     "Hub",
     "Invoice",
+    "InvoiceRevision",
+    "Payment",
+    "FinanceBudget",
+    "FinanceBudgetAllocation",
     "Manifest",
     "ManifestItem",
     "Claim",

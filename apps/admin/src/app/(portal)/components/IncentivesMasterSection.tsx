@@ -5,14 +5,24 @@ import { incentivesApi, StaffIncentiveItem, StaffIncentiveSummary } from '@/lib/
 import { useAuth } from '@/contexts/AuthContext';
 import {
   Award, Search, RotateCcw, CheckCircle2, Clock, TrendingUp, Loader2, RefreshCw, UserCheck, User,
+  Calculator, Sliders, Bot, Check, X,
 } from 'lucide-react';
 import PageIntro from './PageIntro';
 import { IconChip, Tone } from './crm/CrmDashboardPanels';
+import {
+  IncentivesCalculationPanel,
+  IncentivesPolicyPanel,
+  IncentivesAgentPanel,
+} from './IncentivesAdminSubpanels';
 
 const STATUS_LABELS: Record<string, string> = {
+  calculated: 'Calculated',
   accrued: 'Accrued',
+  pending_approval: 'Pending Approval',
   approved: 'Approved',
+  scheduled_for_payment: 'Scheduled',
   paid: 'Paid',
+  rejected: 'Rejected',
 };
 
 function getStatusBadge(status: string) {
@@ -46,6 +56,7 @@ export default function IncentivesMasterSection({ initialTab = 'team' }: Incenti
     if (!canManageTeam) return 'mine';
     return 'team';
   });
+  const [adminSubTab, setAdminSubTab] = useState<'overview' | 'calculate' | 'policies' | 'agent'>('overview');
 
   // Team state
   const [teamSummary, setTeamSummary] = useState<StaffIncentiveSummary | null>(null);
@@ -113,6 +124,18 @@ export default function IncentivesMasterSection({ initialTab = 'team' }: Incenti
     }
   };
 
+  const handleWorkflow = async (id: number, action: string) => {
+    setSettlingId(id);
+    try {
+      await incentivesApi.transitionWorkflow(id, action);
+      await loadTeamData(true);
+    } catch (err: any) {
+      alert(err?.message || `Failed to ${action} incentive`);
+    } finally {
+      setSettlingId(null);
+    }
+  };
+
   const filteredTeamItems = useMemo(() => {
     const items = teamSummary?.items || [];
     return items.filter((it) => {
@@ -131,9 +154,9 @@ export default function IncentivesMasterSection({ initialTab = 'team' }: Incenti
   }, [teamSummary, statusFilter, searchQuery]);
 
   const teamKpis = [
-    { label: 'Total Accrued', value: `₹${(teamSummary?.total_accrued ?? 0).toLocaleString('en-IN')}`, note: 'Earned, not yet settled', icon: TrendingUp, tone: 'indigo' as Tone },
-    { label: 'Pending Approval', value: `₹${(teamSummary?.total_pending ?? 0).toLocaleString('en-IN')}`, note: 'Awaiting manager sign-off', icon: Clock, tone: 'amber' as Tone },
-    { label: 'Total Paid Out', value: `₹${(teamSummary?.total_paid ?? 0).toLocaleString('en-IN')}`, note: 'Settled to field staff', icon: CheckCircle2, tone: 'brand' as Tone },
+    { label: 'Total Accrued', value: `₹${(teamSummary?.total_accrued ?? 0).toLocaleString('en-IN')}`, note: `Pickups ₹${(teamSummary?.pickup_bonus_total ?? 0).toLocaleString('en-IN')} · Deliv ₹${(teamSummary?.delivery_bonus_total ?? 0).toLocaleString('en-IN')}`, icon: TrendingUp, tone: 'indigo' as Tone },
+    { label: 'Pending Approval', value: `₹${(teamSummary?.total_pending ?? 0).toLocaleString('en-IN')}`, note: `Approved unpaid ₹${(teamSummary?.total_approved ?? 0).toLocaleString('en-IN')}`, icon: Clock, tone: 'amber' as Tone },
+    { label: 'Total Paid Out', value: `₹${(teamSummary?.total_paid ?? 0).toLocaleString('en-IN')}`, note: 'Settled to Wallet & Payments', icon: CheckCircle2, tone: 'brand' as Tone },
     { label: 'Incentive Records', value: `${teamSummary?.total_incentives_count ?? 0}`, note: `${teamSummary?.total_pickups ?? 0} pickups · ${teamSummary?.total_deliveries ?? 0} deliveries`, icon: Award, tone: 'sky' as Tone },
   ];
 
@@ -209,12 +232,53 @@ export default function IncentivesMasterSection({ initialTab = 'team' }: Incenti
       {/* TAB 1: TEAM SETTLEMENT VIEW */}
       {viewTab === 'team' && canManageTeam && (
         <div className="flex flex-col gap-6">
-          {teamError && (
+          {/* Prompt 6 In-Page Workspace Pills */}
+          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-soft)] self-start">
+            {[
+              { id: 'overview' as const, label: 'Overview & Settlements', icon: Award },
+              { id: 'calculate' as const, label: 'Calculate & Metrics', icon: Calculator },
+              { id: 'policies' as const, label: 'Bonus Policies', icon: Sliders },
+              { id: 'agent' as const, label: 'Incentives Agent', icon: Bot },
+            ].map((sub) => {
+              const Icon = sub.icon;
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => setAdminSubTab(sub.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-all ${
+                    adminSubTab === sub.id
+                      ? 'bg-[var(--bg-card)] text-[var(--brand-primary)] font-bold shadow-xs'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Icon size={13} />
+                  <span>{sub.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {adminSubTab === 'calculate' && (
+            <IncentivesCalculationPanel onAccrued={() => loadTeamData(true)} />
+          )}
+
+          {adminSubTab === 'policies' && (
+            <IncentivesPolicyPanel />
+          )}
+
+          {adminSubTab === 'agent' && (
+            <IncentivesAgentPanel />
+          )}
+
+          {adminSubTab === 'overview' && teamError && (
             <div className="p-4 rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-400 text-xs font-semibold">
               {teamError}
             </div>
           )}
 
+          {adminSubTab === 'overview' && (
+            <>
           <div className="@container">
             <ul className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
               {teamKpis.map((kpi) => (
@@ -326,22 +390,46 @@ export default function IncentivesMasterSection({ initialTab = 'team' }: Incenti
                         <td className="py-3.5 px-4 text-right font-semibold tabular-nums text-[var(--text-primary)]">₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                         <td className="py-3.5 px-4 text-center">{getStatusBadge(item.status)}</td>
                         <td className="py-3.5 px-4 text-[var(--text-secondary)] text-xs tabular-nums">{item.created_at ? new Date(item.created_at).toLocaleDateString('en-IN') : '—'}</td>
-                        <td className="py-3.5 px-4 text-right">
-                          {item.status !== 'paid' ? (
-                            <button
-                              type="button"
-                              onClick={() => handleSettle(item)}
-                              disabled={settlingId === item.id}
-                              className="px-2.5 py-1.5 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-[11px] font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50 inline-flex items-center gap-1"
-                            >
-                              {settlingId === item.id ? <Loader2 size={11} className="animate-spin" /> : null}
-                              <span>Settle Payout</span>
-                            </button>
-                          ) : (
+                        <td className="py-3.5 px-4 text-right space-x-1">
+                          {item.status === 'paid' ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20 text-[11px] font-semibold">
                               <CheckCircle2 size={12} />
-                              <span>Completed</span>
+                              <span>Paid</span>
                             </span>
+                          ) : item.status === 'rejected' ? (
+                            <span className="inline-flex items-center px-2 py-1 rounded text-[11px] font-semibold bg-rose-50 text-rose-700">Rejected</span>
+                          ) : (
+                            <div className="inline-flex items-center gap-1">
+                              {(item.status === 'accrued' || item.status === 'pending_approval') && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleWorkflow(item.id, 'approve')}
+                                  disabled={settlingId === item.id}
+                                  className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                                  title="Approve"
+                                >
+                                  <Check size={12} />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleSettle(item)}
+                                disabled={settlingId === item.id}
+                                className="px-2.5 py-1.5 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-[11px] font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50 inline-flex items-center gap-1"
+                              >
+                                {settlingId === item.id ? <Loader2 size={11} className="animate-spin" /> : null}
+                                <span>Settle Payout</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleWorkflow(item.id, 'reject')}
+                                disabled={settlingId === item.id}
+                                className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer"
+                                title="Reject"
+                              >
+                                <X size={12} />
+                              </button>
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -351,6 +439,8 @@ export default function IncentivesMasterSection({ initialTab = 'team' }: Incenti
               </div>
             )}
           </div>
+            </>
+          )}
         </div>
       )}
 

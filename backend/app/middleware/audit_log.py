@@ -80,7 +80,7 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
         except Exception:
             pass
 
-        tenant_ctx = request_context.begin_request()
+        tenant_ctx = request_context.begin_request(request_id=request_id)
         request.state.tenant_ctx = tenant_ctx  # also reachable from exception handlers (outside this middleware)
         start = time.perf_counter()
         try:

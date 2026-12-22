@@ -52,6 +52,13 @@ class VendorBillCreate(BaseModel):
     awb_count: int = Field(0, ge=0)
     awb_list: Optional[str] = None
     manifest_no: Optional[str] = None
+    carrier_id: Optional[int] = None
+    carrier_name: Optional[str] = None
+    service_reference: Optional[str] = None
+    tax_rate: float = 18.0
+    supporting_docs_json: Optional[str] = None
+    extracted_fields_json: Optional[str] = None
+    workflow_status: Optional[str] = None  # optional override ('draft' | 'approved')
 
 
 class VendorBillUpdate(BaseModel):
@@ -79,6 +86,12 @@ class VendorBillUpdate(BaseModel):
     awb_count: Optional[int] = None
     awb_list: Optional[str] = None
     manifest_no: Optional[str] = None
+    carrier_id: Optional[int] = None
+    carrier_name: Optional[str] = None
+    service_reference: Optional[str] = None
+    tax_rate: Optional[float] = None
+    supporting_docs_json: Optional[str] = None
+    scheduled_payment_date: Optional[datetime.date] = None
 
 
 class VendorBillOut(BaseModel):
@@ -101,6 +114,20 @@ class VendorBillOut(BaseModel):
     paid_amount: float
     balance_amount: float
     payment_status: str
+    workflow_status: str = "approved"
+    approval_status: str = "approved"
+    verification_status: str = "unverified"
+    is_flagged: bool = False
+    verification_flags_json: Optional[str] = None
+    verification_flags: List[str] = []
+    carrier_id: Optional[int] = None
+    carrier_name: Optional[str] = None
+    service_reference: Optional[str] = None
+    tax_rate: float = 18.0
+    scheduled_payment_date: Optional[datetime.date] = None
+    rejection_reason: Optional[str] = None
+    supporting_docs_json: Optional[str] = None
+    supporting_docs: List[dict] = []
 
     payment_method: Optional[str] = None
     payment_reference: Optional[str] = None
@@ -122,12 +149,26 @@ class VendorBillOut(BaseModel):
     model_config = {"from_attributes": True}
 
     def model_post_init(self, __context):
+        import json
         if self.awb_list and not self.awbs:
             try:
-                import json
                 parsed = json.loads(self.awb_list)
                 if isinstance(parsed, list):
                     self.awbs = parsed
+            except Exception:
+                pass
+        if self.verification_flags_json and not self.verification_flags:
+            try:
+                parsed_f = json.loads(self.verification_flags_json)
+                if isinstance(parsed_f, list):
+                    self.verification_flags = parsed_f
+            except Exception:
+                pass
+        if self.supporting_docs_json and not self.supporting_docs:
+            try:
+                parsed_d = json.loads(self.supporting_docs_json)
+                if isinstance(parsed_d, list):
+                    self.supporting_docs = parsed_d
             except Exception:
                 pass
 
@@ -151,6 +192,12 @@ class VendorBillSummaryOut(BaseModel):
     partially_paid_count: int
     paid_count: int
     overdue_count: int
+    draft_count: int = 0
+    pending_review_count: int = 0
+    pending_approval_count: int = 0
+    approved_count: int = 0
+    scheduled_payment_count: int = 0
+    rejected_count: int = 0
     vendor_breakdown: List[VendorSummaryItem]
 
 

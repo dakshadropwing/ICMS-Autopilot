@@ -6,15 +6,18 @@ POST /api/payments/verify        — verifies payment signature and marks paid
 POST /api/payments/webhook       — Razorpay server-side webhook (async capture)
 GET  /api/payments/{shipment_id} — returns payment status for a shipment
 """
+import csv
 import datetime
 import hashlib
 import hmac
+import io
 import logging
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
 from app.core.config import settings
 from app.core.deps import get_db, get_current_user, require_role
@@ -22,7 +25,7 @@ from app.core.idempotency import get_cached_idempotency_response, save_idempoten
 from app.models.user import User
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
-from app.services import payment_service, notification_service, shipment_service, cash_service
+from app.services import payment_service, notification_service, shipment_service, cash_service, finance_payment_service, audit_service
 from app.services.email_service import send_payment_confirmation as send_payment_email
 
 # Staff roles permitted to record a manual cash balance payment — same set
@@ -31,6 +34,8 @@ BALANCE_CASH_ROLES = (
     "superadmin", "admin", "pickup_executive", "operations", "driver",
     "staff", "crm", "finance", "manager", "branch_admin", "tenant_admin",
 )
+PAYMENT_READ_ROLES = ("superadmin", "admin", "finance", "hub_manager")
+PAYMENT_WRITE_ROLES = ("superadmin", "admin", "finance")
 
 logger = logging.getLogger("icms.payments")
 
@@ -229,6 +234,244 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
     return {"status": "ok"}
 
 
+class RecordPaymentRequest(BaseModel):
+    direction: str = "incoming"
+    amount: float = Field(..., gt=0)
+    paid_amount: Optional[float] = Field(None, ge=0)
+    shipment_id: Optional[int] = None
+    invoice_id: Optional[int] = None
+    vendor_bill_id: Optional[int] = None
+    customer_id: Optional[int] = None
+    counterparty_name: Optional[str] = None
+    invoice_number: Optional[str] = None
+    booking_number: Optional[str] = None
+    payment_method: str = "bank_transfer"
+    transaction_reference: Optional[str] = None
+    due_date: Optional[datetime.date] = None
+    evidence_note: Optional[str] = None
+    attachment_url: Optional[str] = None
+    failure_reason: Optional[str] = None
+    status: str = "pending"
+    notes: Optional[str] = None
+
+
+class UpdatePaymentRequest(BaseModel):
+    add_paid_amount: Optional[float] = Field(None, ge=0)
+    status: Optional[str] = None
+    payment_method: Optional[str] = None
+    transaction_reference: Optional[str] = None
+    due_date: Optional[datetime.date] = None
+    evidence_note: Optional[str] = None
+    attachment_url: Optional[str] = None
+    failure_reason: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class ReconcilePaymentRequest(BaseModel):
+    expected_reference: Optional[str] = None
+
+
+@router.get("/ledger")
+def get_payments_ledger(
+    q: Optional[str] = Query(None),
+    direction: str = Query("all"),
+    status: str = Query("all"),
+    method: str = Query("all"),
+    customer_id: Optional[int] = Query(None),
+    vendor_code: Optional[str] = Query(None),
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
+    sort_by: str = Query("created_at"),
+    sort_dir: str = Query("desc"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*PAYMENT_READ_ROLES)),
+):
+    """Unified incoming & outgoing payments ledger with KPIs, filtering, sorting, and pagination."""
+    return finance_payment_service.list_payment_ledger(
+        db,
+        tenant_id=current_user.tenant_id,
+        query=q,
+        direction=direction,
+        status_filter=status,
+        method_filter=method,
+        customer_id=customer_id,
+        vendor_code=vendor_code,
+        from_date=from_date,
+        to_date=to_date,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/ledger/export")
+def export_payments_ledger(
+    q: Optional[str] = Query(None),
+    direction: str = Query("all"),
+    status: str = Query("all"),
+    method: str = Query("all"),
+    customer_id: Optional[int] = Query(None),
+    vendor_code: Optional[str] = Query(None),
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
+    sort_by: str = Query("created_at"),
+    sort_dir: str = Query("desc"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*PAYMENT_READ_ROLES)),
+):
+    """Export filtered payment ledger rows as CSV."""
+    res = finance_payment_service.list_payment_ledger(
+        db,
+        tenant_id=current_user.tenant_id,
+        query=q,
+        direction=direction,
+        status_filter=status,
+        method_filter=method,
+        customer_id=customer_id,
+        vendor_code=vendor_code,
+        from_date=from_date,
+        to_date=to_date,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        page=1,
+        page_size=5000,
+    )
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow([
+        "Payment ID", "Invoice Ref", "Booking / Manifest", "Counterparty", "Direction",
+        "Amount (INR)", "Paid (INR)", "Outstanding (INR)", "Currency", "Method",
+        "Transaction Ref", "Payment Date", "Due Date", "Status", "Overdue",
+        "Reconciliation Status", "Recorded By", "Failure Reason",
+    ])
+    for item in res["items"]:
+        writer.writerow([
+            item.get("payment_id_code", ""),
+            item.get("invoice_number") or "",
+            item.get("booking_number") or "",
+            item.get("counterparty_name") or "",
+            item.get("direction") or "",
+            item.get("amount", 0.0),
+            item.get("paid_amount", 0.0),
+            item.get("outstanding_amount", 0.0),
+            item.get("currency") or "INR",
+            item.get("payment_method") or "",
+            item.get("transaction_reference") or "",
+            item.get("payment_date") or "",
+            item.get("due_date") or "",
+            item.get("status") or "",
+            "Yes" if item.get("is_overdue") else "No",
+            item.get("reconciliation_status") or "",
+            item.get("recorded_by_name") or "",
+            item.get("failure_reason") or "",
+        ])
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="payments_ledger.csv"'},
+    )
+
+
+@router.post("/record", status_code=201)
+def record_payment_endpoint(
+    req: RecordPaymentRequest,
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*PAYMENT_WRITE_ROLES)),
+):
+    """Record a full, partial, pending, or failed payment with duplicate-ref & evidence validation."""
+    endpoint = "POST:/api/payments/record"
+    body_bytes = req.model_dump_json().encode("utf-8")
+    if idempotency_key:
+        cached = get_cached_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes)
+        if cached is not None:
+            _, data = cached
+            return data
+
+    result = finance_payment_service.record_ledger_payment(
+        db,
+        tenant_id=current_user.tenant_id,
+        actor=current_user,
+        direction=req.direction,
+        amount=req.amount,
+        paid_amount=req.paid_amount,
+        shipment_id=req.shipment_id,
+        invoice_id=req.invoice_id,
+        vendor_bill_id=req.vendor_bill_id,
+        customer_id=req.customer_id,
+        counterparty_name=req.counterparty_name,
+        invoice_number=req.invoice_number,
+        booking_number=req.booking_number,
+        payment_method=req.payment_method,
+        transaction_reference=req.transaction_reference,
+        due_date=req.due_date,
+        evidence_note=req.evidence_note,
+        attachment_url=req.attachment_url,
+        failure_reason=req.failure_reason,
+        status=req.status,
+        notes=req.notes,
+    )
+    if idempotency_key:
+        save_idempotency_response(db, current_user.id, endpoint, idempotency_key, body_bytes, 201, result)
+    return result
+
+
+@router.patch("/{payment_id}")
+def update_payment_endpoint(
+    payment_id: int,
+    req: UpdatePaymentRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*PAYMENT_WRITE_ROLES)),
+):
+    """Update payment details, record an incremental partial settlement, or log failure/evidence."""
+    return finance_payment_service.update_ledger_payment(
+        db,
+        tenant_id=current_user.tenant_id,
+        payment_id=payment_id,
+        actor=current_user,
+        add_paid_amount=req.add_paid_amount,
+        status=req.status,
+        payment_method=req.payment_method,
+        transaction_reference=req.transaction_reference,
+        due_date=req.due_date,
+        evidence_note=req.evidence_note,
+        attachment_url=req.attachment_url,
+        failure_reason=req.failure_reason,
+        notes=req.notes,
+    )
+
+
+@router.get("/{payment_id}/history")
+def get_payment_history_endpoint(
+    payment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*PAYMENT_READ_ROLES)),
+):
+    """Audit trail for a ledger Payment record."""
+    return {"items": finance_payment_service.get_payment_history(db, tenant_id=current_user.tenant_id, payment_id=payment_id)}
+
+
+@router.post("/{payment_id}/reconcile")
+def reconcile_payment_endpoint(
+    payment_id: int,
+    req: ReconcilePaymentRequest = ReconcilePaymentRequest(),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*PAYMENT_WRITE_ROLES)),
+):
+    """Reconcile a Payment row against shipment total, duplicate refs, and gateway status."""
+    return finance_payment_service.reconcile_payment(
+        db,
+        tenant_id=current_user.tenant_id,
+        payment_id=payment_id,
+        actor=current_user,
+        expected_reference=req.expected_reference,
+    )
+
+
 @router.get("/{shipment_id}", response_model=PaymentStatusOut)
 def get_payment_status(
     shipment_id: int,
@@ -360,13 +603,16 @@ def mark_shipment_paid_manual(
     if shipment.payment_status == "paid":
         return {"message": "Shipment is already paid", "shipment_id": shipment.id}
 
+    if "cash" not in (req.payment_mode or "").lower() and not (req.payment_reference or "").strip():
+        raise HTTPException(status_code=400, detail="Transaction reference is required for non-cash settlement.")
+
     shipment.payment_status = "paid"
     shipment.payment_mode = req.payment_mode
     shipment.payment_reference = req.payment_reference
     # Cash taken at the counter / on the road belongs in the cash ledger for reconciliation.
     cash_service.record_cod_collection(db, shipment, current_user.id, f"Recorded by manual mark-paid ({req.payment_mode})")
-    
-    # Also log a tracking event
+
+    # Also log a tracking event and audit record
     db.add(TrackingEvent(
         shipment_id=shipment.id,
         status=shipment.status,
@@ -374,6 +620,15 @@ def mark_shipment_paid_manual(
         description=f"Payment received manually via {req.payment_mode}. {req.notes or ''}".strip(),
         timestamp=datetime.datetime.utcnow(),
     ))
-    
+    audit_service.record(
+        db,
+        action="finance.shipment_marked_paid",
+        actor=current_user,
+        entity_type="Shipment",
+        entity_id=shipment.id,
+        new_value={"payment_mode": req.payment_mode, "payment_reference": req.payment_reference, "notes": req.notes},
+        tenant_id=shipment.tenant_id or current_user.tenant_id,
+    )
+
     db.commit()
     return {"message": "Shipment marked as paid successfully", "shipment_id": shipment.id}

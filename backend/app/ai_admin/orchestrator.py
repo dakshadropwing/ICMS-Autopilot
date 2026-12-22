@@ -9,6 +9,7 @@ Unifies:
 - Profit & Routing Decision Agent (read-only finance delegation)
 - All 14 existing Staff Tools domains via ops_orchestrator.route_and_dispatch()
 """
+
 import datetime
 import logging
 import re
@@ -61,7 +62,10 @@ logger = logging.getLogger("icms.ai_admin.orchestrator")
 
 ADMIN_COMMAND_AGENT_TYPE = "admin_command_center"
 
-_CONFIRM_RE = re.compile(r"^\s*(?:yes|yeah|yep|confirm(?:\s+the\s+proposed\s+action|\s+action)?|proceed|go\s+ahead|approve|ok|okay)\b", re.I)
+_CONFIRM_RE = re.compile(
+    r"^\s*(?:yes|yeah|yep|confirm(?:\s+the\s+proposed\s+action|\s+action)?|proceed|go\s+ahead|approve|ok|okay)\b",
+    re.I,
+)
 _CANCEL_RE = re.compile(r"^\s*(?:no|nope|cancel|abort|never\s*mind|stop)\b", re.I)
 
 
@@ -146,7 +150,9 @@ def _format_report_reply(report: DailyReportOut) -> str:
             f"{m.label}: {m.value}{(' ' + m.unit) if m.unit else ''}"
             for m in sec.metrics[:4]
         )
-        lines.append(f"- **{sec.label}** ({sec.pending_count} pending): {summary_metrics}")
+        lines.append(
+            f"- **{sec.label}** ({sec.pending_count} pending): {summary_metrics}"
+        )
     if report.comparison:
         deltas = report.comparison.get("deltas") or {}
         rev_d = deltas.get("finance.booked_revenue_inr", {})
@@ -159,13 +165,21 @@ def _format_report_reply(report: DailyReportOut) -> str:
             f"- Collected Payments: INR `{float(col_d.get('current', 0.0)):,.2f}` vs INR `{float(col_d.get('previous', 0.0)):,.2f}` (delta INR `{float(col_d.get('delta', 0.0)):+,.2f}`)"
         )
     if report.observations:
-        lines.append("\n**Key Observations:**\n" + "\n".join(f"- {o}" for o in report.observations[:4]))
+        lines.append(
+            "\n**Key Observations:**\n"
+            + "\n".join(f"- {o}" for o in report.observations[:4])
+        )
     if report.recommended_next_actions:
-        lines.append("\n**Recommended Next Actions:**\n" + "\n".join(f"- {a}" for a in report.recommended_next_actions[:3]))
+        lines.append(
+            "\n**Recommended Next Actions:**\n"
+            + "\n".join(f"- {a}" for a in report.recommended_next_actions[:3])
+        )
     return "\n".join(lines)
 
 
-def _format_pending_work_reply(pending: PendingWorkListOut, ws: Optional[WorkSessionOut] = None) -> str:
+def _format_pending_work_reply(
+    pending: PendingWorkListOut, ws: Optional[WorkSessionOut] = None
+) -> str:
     d = pending.priority_distribution
     lines = [
         f"I found **{pending.total}** actionable pending task(s) across your authorized departments:",
@@ -173,7 +187,14 @@ def _format_pending_work_reply(pending: PendingWorkListOut, ws: Optional[WorkSes
     ]
     if pending.total == 0:
         return "I found **0** matching actionable pending task(s) across your authorized departments right now."
-    if ws and ws.current_task and (not pending.items or ws.current_task.task_id in {t.task_id for t in pending.items}):
+    if (
+        ws
+        and ws.current_task
+        and (
+            not pending.items
+            or ws.current_task.task_id in {t.task_id for t in pending.items}
+        )
+    ):
         ct = ws.current_task
         lines.append(
             f"\n**Recommended Task #1 ({ct.priority}):** {ct.title} [{ct.department}]\n"
@@ -183,26 +204,44 @@ def _format_pending_work_reply(pending: PendingWorkListOut, ws: Optional[WorkSes
         )
     elif pending.items:
         top = pending.items[0]
-        lines.append(f"\nTop priority item: **[{top.priority}] {top.title}** — {top.recommended_action}")
+        lines.append(
+            f"\nTop priority item: **[{top.priority}] {top.title}** — {top.recommended_action}"
+        )
     return "\n".join(lines)
 
 
 def _format_insights_reply(insights: InsightsListOut) -> str:
     if not insights.items:
         return "No urgent operational risk alerts detected across your authorized departments right now."
-    lines = [f"### Proactive Operational Intelligence ({insights.total} alert group(s))"]
+    lines = [
+        f"### Proactive Operational Intelligence ({insights.total} alert group(s))"
+    ]
     for item in insights.items[:6]:
-        lines.append(f"- **[{item.severity}] {item.title}**: {item.detail} *(Next: {item.recommended_action})*")
+        lines.append(
+            f"- **[{item.severity}] {item.title}**: {item.detail} *(Next: {item.recommended_action})*"
+        )
     return "\n".join(lines)
 
 
 def _parse_knowledge_intent(text_l: str) -> bool:
-    if any(p in text_l for p in (
-        "how do i", "how does", "explain how", "what is the difference between",
-        "explain the difference between", "difference between gross", "gross margin and net margin",
-        "where can i find", "what does shipment status",
-        "what does status", "pricing engine work", "reconcile vendor bills", "generate a shipment manifest",
-    )):
+    if any(
+        p in text_l
+        for p in (
+            "how do i",
+            "how does",
+            "explain how",
+            "what is the difference between",
+            "explain the difference between",
+            "difference between gross",
+            "gross margin and net margin",
+            "where can i find",
+            "what does shipment status",
+            "what does status",
+            "pricing engine work",
+            "reconcile vendor bills",
+            "generate a shipment manifest",
+        )
+    ):
         return True
     return False
 
@@ -250,7 +289,9 @@ async def _dispatch_concierge_safely(
             last_status=last_status,
         )
     except LLMProviderError as exc:
-        logger.warning("Admin AI LLM provider unavailable during concierge delegation: %s", exc)
+        logger.warning(
+            "Admin AI LLM provider unavailable during concierge delegation: %s", exc
+        )
         audit_service.record(
             db,
             actor=user,
@@ -317,11 +358,118 @@ async def handle_admin_chat(
     session_id: Optional[str] = None,
     work_session_id: Optional[str] = None,
     idempotency_key: Optional[str] = None,
+    agent_mode: Optional[str] = None,
     ip_address: Optional[str] = None,
 ) -> AdminAIChatOut:
     """Route an administrator's message cleanly across Command Center engines or Staff Tools."""
     clean_msg, _ = guardrail_engine.sanitize_input(message or "")
-    conv = _get_or_create_conversation(db, session_id=session_id, tenant_id=tenant_id, user=user)
+
+    # Optional dedicated agent mode routing (e.g. "ops_logistics") while preserving zero change to default flow.
+    if (agent_mode or "").strip().lower() == "ops_logistics":
+        from app.core.tenant import has_tenant_feature
+        from app.services import ai_ops_logistics_service
+
+        if not has_tenant_feature(db, tenant_id, "ai_ops_copilot"):
+            return AdminAIChatOut(
+                reply="Operations & Logistics Agent (`ai_ops_copilot`) is currently disabled for this tenant in Plugins & Add-ons.",
+                session_id=session_id or uuid.uuid4().hex,
+                intent="ops_logistics",
+                department="Operations",
+                status="forbidden",
+            )
+        if (
+            getattr(user, "role", "") or ""
+        ).lower() not in ai_ops_logistics_service.OPS_LOGISTICS_ROLES:
+            denied = "Operations & Logistics Agent requires Operations, Hub Manager, Admin, or Superadmin access."
+            audit_service.record(
+                db,
+                actor=user,
+                tenant_id=tenant_id,
+                action="admin_ai.forbidden",
+                entity_type="ops_logistics",
+                ip_address=ip_address,
+            )
+            db.commit()
+            return AdminAIChatOut(
+                reply=denied,
+                session_id=session_id or uuid.uuid4().hex,
+                intent="ops_logistics",
+                department="Operations",
+                status="forbidden",
+            )
+        child_res = await ai_ops_logistics_service.handle_ops_logistics_message(
+            db,
+            message=clean_msg,
+            session_id=session_id,
+            tenant_id=tenant_id,
+            user=user,
+            idempotency_key=idempotency_key,
+            ip_address=ip_address,
+        )
+        return AdminAIChatOut(
+            reply=child_res.reply,
+            session_id=child_res.session_id,
+            intent=child_res.intent,
+            department="Operations",
+            status=child_res.status,
+            tool_results=[child_res.model_dump()],
+        )
+
+    if (agent_mode or "").strip().lower() == "hub_management":
+        from app.core.tenant import has_tenant_feature
+        from app.services import ai_hub_service
+
+        if not has_tenant_feature(db, tenant_id, "ai_agent"):
+            return AdminAIChatOut(
+                reply="Hub Management Agent (`ai_agent`) is currently disabled for this tenant in Plugins & Add-ons.",
+                session_id=session_id or uuid.uuid4().hex,
+                intent="hub_management",
+                department="Hub Operations",
+                status="forbidden",
+            )
+        if (
+            getattr(user, "role", "") or ""
+        ).lower() not in ai_hub_service.HUB_AGENT_ROLES:
+            denied = (
+                "Hub Management Agent requires authorized hub/operations staff access."
+            )
+            audit_service.record(
+                db,
+                actor=user,
+                tenant_id=tenant_id,
+                action="admin_ai.forbidden",
+                entity_type="hub_management",
+                ip_address=ip_address,
+            )
+            db.commit()
+            return AdminAIChatOut(
+                reply=denied,
+                session_id=session_id or uuid.uuid4().hex,
+                intent="hub_management",
+                department="Hub Operations",
+                status="forbidden",
+            )
+        child_res = await ai_hub_service.handle_hub_agent_message(
+            db,
+            message=clean_msg,
+            session_id=session_id,
+            tenant_id=tenant_id,
+            user=user,
+            idempotency_key=idempotency_key,
+            ip_address=ip_address,
+        )
+        return AdminAIChatOut(
+            reply=child_res.reply,
+            session_id=child_res.session_id,
+            intent=child_res.intent,
+            department="Hub Operations",
+            status=child_res.status,
+            tool_results=[child_res.model_dump()],
+        )
+
+    conv = _get_or_create_conversation(
+        db, session_id=session_id, tenant_id=tenant_id, user=user
+    )
     state = dict(conv.agent_state or {})
     child_sessions = dict(state.get("child_sessions") or {})
     last_intent = state.get("last_intent")
@@ -341,7 +489,9 @@ async def handle_admin_chat(
         .order_by(AdminAIPendingAction.created_at.desc())
         .first()
     )
-    if pending_act is not None and (_CONFIRM_RE.match(clean_msg) or _CANCEL_RE.match(clean_msg)):
+    if pending_act is not None and (
+        _CONFIRM_RE.match(clean_msg) or _CANCEL_RE.match(clean_msg)
+    ):
         if _CONFIRM_RE.match(clean_msg):
             res = confirm_pending_action(
                 db,
@@ -386,7 +536,10 @@ async def handle_admin_chat(
             )
 
     # If a sticky Staff Tools confirmation is active and user replies confirm/cancel, pass straight to ops_orchestrator
-    if last_status in ("needs_confirmation", "needs_more_info") and last_intent in ROLE_REQUIREMENTS:
+    if (
+        last_status in ("needs_confirmation", "needs_more_info")
+        and last_intent in ROLE_REQUIREMENTS
+    ):
         if _CONFIRM_RE.match(clean_msg) or _CANCEL_RE.match(clean_msg):
             return await _dispatch_concierge_safely(
                 db,
@@ -402,7 +555,9 @@ async def handle_admin_chat(
             )
 
     # 1. Capabilities, Departments & Limitations (Phase 1)
-    cap_res = handle_capability_question(text_l, db=db, conv_sid=conv.session_id, tenant_id=tenant_id, user=user)
+    cap_res = handle_capability_question(
+        text_l, db=db, conv_sid=conv.session_id, tenant_id=tenant_id, user=user
+    )
     if cap_res is not None:
         return _finalize_helper_reply(db, conv, state, clean_msg, cap_res)
 
@@ -420,7 +575,9 @@ async def handle_admin_chat(
             intent="knowledge",
             status="ok",
             knowledge_sources=ka.sources,
-            tool_results=[{"routes": ka.suggested_routes}] if ka.suggested_routes else [],
+            tool_results=[{"routes": ka.suggested_routes}]
+            if ka.suggested_routes
+            else [],
         )
 
     # 3. Guided Work Session Conversation & Memory (Phases 5 & 9)
@@ -460,7 +617,13 @@ async def handle_admin_chat(
 
     # 6. Focused Department BI / Count Queries & Multi-turn Topic Continuity (Phases 2 & 10)
     bi_res = handle_focused_bi_or_topic(
-        clean_msg, text_l, state, db=db, tenant_id=tenant_id, user=user, conv_sid=conv.session_id
+        clean_msg,
+        text_l,
+        state,
+        db=db,
+        tenant_id=tenant_id,
+        user=user,
+        conv_sid=conv.session_id,
     )
     if bi_res is not None:
         return _finalize_helper_reply(db, conv, state, clean_msg, bi_res)
@@ -469,18 +632,40 @@ async def handle_admin_chat(
     wants_report = any(
         kw in text_l
         for kw in (
-            "today's report", "todays report", "daily report", "business report", "operational report",
-            "yesterday's report", "yesterdays report", "compare today", "week's performance", "weeks performance",
-            "this week", "this month", "finance summary", "operations summary", "most pending work",
-            "compare today's performance", "today's revenue with yesterday",
+            "today's report",
+            "todays report",
+            "daily report",
+            "business report",
+            "operational report",
+            "yesterday's report",
+            "yesterdays report",
+            "compare today",
+            "week's performance",
+            "weeks performance",
+            "this week",
+            "this month",
+            "finance summary",
+            "operations summary",
+            "most pending work",
+            "compare today's performance",
+            "today's revenue with yesterday",
         )
     )
     wants_pending = any(
         kw in text_l
         for kw in (
-            "pending work", "pending tasks", "what should i prioritize", "prioritize", "complete everything",
-            "complete today's pending", "guide me", "one by one", "work queue", "kyc applications pending",
-            "overdue crm", "payment discrepancies",
+            "pending work",
+            "pending tasks",
+            "what should i prioritize",
+            "prioritize",
+            "complete everything",
+            "complete today's pending",
+            "guide me",
+            "one by one",
+            "work queue",
+            "kyc applications pending",
+            "overdue crm",
+            "payment discrepancies",
         )
     )
 
@@ -500,7 +685,13 @@ async def handle_admin_chat(
         reply_chunks: List[str] = []
 
         if wants_report:
-            report_out = build_daily_report(db, tenant_id=tenant_id, user=user, period=period, compare_previous=compare)
+            report_out = build_daily_report(
+                db,
+                tenant_id=tenant_id,
+                user=user,
+                period=period,
+                compare_previous=compare,
+            )
             reply_chunks.append(_format_report_reply(report_out))
             state["last_topic"] = "daily_report"
 
@@ -513,7 +704,14 @@ async def handle_admin_chat(
             elif "payment" in text_l or "discrepanc" in text_l:
                 dept_filter = "payments"
 
-            pending_out = collect_pending_work(db, tenant_id=tenant_id, user=user, department=dept_filter, limit=50, offset=0)
+            pending_out = collect_pending_work(
+                db,
+                tenant_id=tenant_id,
+                user=user,
+                department=dept_filter,
+                limit=50,
+                offset=0,
+            )
             if dept_filter is None or pending_out.total > 0:
                 ws_out = create_or_get_work_session(
                     db,
@@ -529,7 +727,11 @@ async def handle_admin_chat(
                 state["last_topic"] = dept_filter or "pending_work"
 
         final_reply = "\n\n---\n\n".join(reply_chunks)
-        intent_name = "report_and_queue" if (wants_report and wants_pending) else ("daily_report" if wants_report else "pending_work")
+        intent_name = (
+            "report_and_queue"
+            if (wants_report and wants_pending)
+            else ("daily_report" if wants_report else "pending_work")
+        )
         state["last_intent"] = intent_name
         state["last_status"] = "ok"
         conv.agent_state = state
@@ -547,7 +749,10 @@ async def handle_admin_chat(
         )
 
     # 3. Proactive Insights ("what should I pay attention to right now", "risks", "alerts")
-    if any(kw in text_l for kw in ("pay attention", "proactive", "risks", "critical alerts", "insights")):
+    if any(
+        kw in text_l
+        for kw in ("pay attention", "proactive", "risks", "critical alerts", "insights")
+    ):
         ins = generate_proactive_insights(db, tenant_id=tenant_id, user=user)
         reply = _format_insights_reply(ins)
         state["last_intent"] = "insights"
@@ -563,16 +768,42 @@ async def handle_admin_chat(
         )
 
     # 4. Guided Queue Navigation in Chat (next task / resume / skip / defer / execute current task / verify)
-    if any(kw in text_l for kw in ("next task", "current task", "resume session", "start work", "execute current task", "resolve current task", "assign available riders to pending pickups", "verify current task")):
+    if any(
+        kw in text_l
+        for kw in (
+            "next task",
+            "current task",
+            "resume session",
+            "start work",
+            "execute current task",
+            "resolve current task",
+            "assign available riders to pending pickups",
+            "verify current task",
+        )
+    ):
         ws_out = (
-            resume_work_session(db, session_id=active_ws_id, tenant_id=tenant_id, user=user)
+            resume_work_session(
+                db, session_id=active_ws_id, tenant_id=tenant_id, user=user
+            )
             if active_ws_id
-            else create_or_get_work_session(db, tenant_id=tenant_id, user=user, conversation_session_id=conv.session_id)
+            else create_or_get_work_session(
+                db,
+                tenant_id=tenant_id,
+                user=user,
+                conversation_session_id=conv.session_id,
+            )
         )
         state["work_session_id"] = ws_out.session_id
 
         if "skip" in text_l and ws_out.current_task:
-            res = skip_task(db, task_id=ws_out.current_task.task_id, reason="Skipped via chat", work_session_id=ws_out.session_id, tenant_id=tenant_id, user=user)
+            res = skip_task(
+                db,
+                task_id=ws_out.current_task.task_id,
+                reason="Skipped via chat",
+                work_session_id=ws_out.session_id,
+                tenant_id=tenant_id,
+                user=user,
+            )
             _append_messages(db, conv, clean_msg, res.message, "task_execution")
             return AdminAIChatOut(
                 reply=res.message,
@@ -583,10 +814,28 @@ async def handle_admin_chat(
                 current_task=res.work_session.current_task,
             )
 
-        if any(k in text_l for k in ("execute current", "resolve current", "assign available riders")) and ws_out.current_task:
+        if (
+            any(
+                k in text_l
+                for k in (
+                    "execute current",
+                    "resolve current",
+                    "assign available riders",
+                )
+            )
+            and ws_out.current_task
+        ):
             target_task = ws_out.current_task
             if "assign available riders" in text_l:
-                pickup_task = next((t for t in ws_out.tasks if t.source_module == "pickup" and t.status in ("pending", "in_progress")), None)
+                pickup_task = next(
+                    (
+                        t
+                        for t in ws_out.tasks
+                        if t.source_module == "pickup"
+                        and t.status in ("pending", "in_progress")
+                    ),
+                    None,
+                )
                 if pickup_task:
                     target_task = pickup_task
             res = request_task_execution(
@@ -616,7 +865,13 @@ async def handle_admin_chat(
             )
 
         if "verify" in text_l and ws_out.current_task:
-            res = verify_task_completion(db, task_id=ws_out.current_task.task_id, work_session_id=ws_out.session_id, tenant_id=tenant_id, user=user)
+            res = verify_task_completion(
+                db,
+                task_id=ws_out.current_task.task_id,
+                work_session_id=ws_out.session_id,
+                tenant_id=tenant_id,
+                user=user,
+            )
             _append_messages(db, conv, clean_msg, res.message, "task_execution")
             return AdminAIChatOut(
                 reply=res.message,
@@ -646,15 +901,39 @@ async def handle_admin_chat(
         )
 
     # 5. Profit & Routing Decision Agent read-only bridge (finance / admin / superadmin only)
-    if any(kw in text_l for kw in ("most profitable vendor", "profit decision", "risk-adjusted profit", "rto loss", "carrier profit", "expected net profit")):
+    if any(
+        kw in text_l
+        for kw in (
+            "most profitable vendor",
+            "profit decision",
+            "risk-adjusted profit",
+            "rto loss",
+            "carrier profit",
+            "expected net profit",
+        )
+    ):
         if user.role not in ("superadmin", "admin", "finance"):
             denied = "Profit & Routing Decision insights require Finance, Admin, or Superadmin authorization."
-            audit_service.record(db, actor=user, tenant_id=tenant_id, action="admin_ai.forbidden", entity_type="profit_decision")
+            audit_service.record(
+                db,
+                actor=user,
+                tenant_id=tenant_id,
+                action="admin_ai.forbidden",
+                entity_type="profit_decision",
+            )
             db.commit()
             _append_messages(db, conv, clean_msg, denied, "profit_decision")
-            return AdminAIChatOut(reply=denied, session_id=conv.session_id, intent="profit_decision", status="forbidden")
+            return AdminAIChatOut(
+                reply=denied,
+                session_id=conv.session_id,
+                intent="profit_decision",
+                status="forbidden",
+            )
         from app.ai.agents.profit_decision_agent import profit_decision_agent
-        pd_reply, pd_out = profit_decision_agent.handle_staff_query(db, tenant_id=tenant_id, message=clean_msg)
+
+        pd_reply, pd_out = profit_decision_agent.handle_staff_query(
+            db, tenant_id=tenant_id, message=clean_msg
+        )
         state["last_intent"] = "profit_decision"
         state["last_status"] = "ok"
         conv.agent_state = state

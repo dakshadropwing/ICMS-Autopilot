@@ -1,503 +1,346 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from "react";
-import { couponsApi, Coupon } from "@/lib/api";
-import PageIntro from "./PageIntro";
-import PortalModal from "./PortalModal";
-import { IconChip, Tone } from "./crm/CrmDashboardPanels";
-import { Plus, Save, Tag, X, Check, Copy, Percent, CheckCircle2, XCircle, TrendingUp } from "lucide-react";
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  BarChart3,
+  Bot,
+  Download,
+  Plus,
+  RefreshCw,
+  Search,
+  Tag,
+} from 'lucide-react';
+import {
+  getApiBaseUrl,
+  promoAdminApi,
+  type PromoCampaignItem,
+  type PromoOverviewMetrics,
+} from '@uniex/api-client';
+import PageIntro from './PageIntro';
+import {
+  PromoAnalyticsAndValidatorPanel,
+  PromoCampaignDetailDrawer,
+  PromoCodeGenerationAgentPanel,
+  PromoCreateCampaignModal,
+  PromoOverviewRibbon,
+  PromoStatusBadge,
+} from './PromoCouponsPanels';
 
 export default function CouponsAdminSection() {
-  const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [activeTab, setActiveTab] = useState<'directory' | 'analytics' | 'agent'>('directory');
+  const [overview, setOverview] = useState<PromoOverviewMetrics | null>(null);
+  const [items, setItems] = useState<PromoCampaignItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 20;
   const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
-  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [error, setError] = useState('');
 
-  const [code, setCode] = useState('');
-  const [description, setDescription] = useState('');
-  const [discountType, setDiscountType] = useState('percentage');
-  const [discountValue, setDiscountValue] = useState(10);
-  const [minOrder, setMinOrder] = useState(0);
-  const [maxDiscount, setMaxDiscount] = useState<number | ''>('');
-  const [maxUses, setMaxUses] = useState<number | ''>('');
-  const [maxUsesPerUser, setMaxUsesPerUser] = useState<number | ''>('');
-  const [validFrom, setValidFrom] = useState('');
-  const [validUntil, setValidUntil] = useState('');
-  const [creating, setCreating] = useState(false);
-  const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
+  const [q, setQ] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [discountFilter, setDiscountFilter] = useState('all');
+  const [serviceFilter, setServiceFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('created_at');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
-  const loadCoupons = useCallback(() => {
+  const [showCreate, setShowCreate] = useState(false);
+  const [detailId, setDetailId] = useState<number | null>(null);
+
+  const load = useCallback(() => {
     setLoading(true);
-    couponsApi.adminList()
-      .then(data => setCoupons(data))
-      .catch(e => setMsg({ type: 'error', text: e.message }))
+    setError('');
+    Promise.all([
+      promoAdminApi.getOverview(),
+      promoAdminApi.listDirectory({
+        q: q.trim() || undefined,
+        status: statusFilter,
+        discount_type: discountFilter,
+        applicable_service: serviceFilter,
+        sort_by: sortBy,
+        sort_order: sortOrder,
+        skip: page * PAGE_SIZE,
+        limit: PAGE_SIZE,
+      }),
+    ])
+      .then(([ov, dir]) => {
+        setOverview(ov);
+        setItems(dir.items || []);
+        setTotal(dir.total || 0);
+      })
+      .catch((e) => setError(e?.message || 'Failed to load promo coupons'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [q, statusFilter, discountFilter, serviceFilter, sortBy, sortOrder, page]);
 
   useEffect(() => {
-    loadCoupons();
-  }, [loadCoupons]);
+    load();
+  }, [load]);
 
-  const openCreateModal = () => {
-    setEditingCoupon(null);
-    setCode('');
-    setDescription('');
-    setDiscountType('percentage');
-    setDiscountValue(10);
-    setMinOrder(0);
-    setMaxDiscount('');
-    setMaxUses('');
-    setMaxUsesPerUser('');
-    setValidFrom('');
-    setValidUntil('');
-    setShowModal(true);
-  };
-
-  const openEditModal = (coupon: Coupon) => {
-    setEditingCoupon(coupon);
-    setCode(coupon.code);
-    setDescription(coupon.description ?? '');
-    setDiscountType(coupon.discount_type);
-    setDiscountValue(coupon.discount_value);
-    setMinOrder(coupon.min_order_amount ?? 0);
-    setMaxDiscount(coupon.max_discount_amount ?? '');
-    setMaxUses(coupon.max_uses ?? '');
-    setMaxUsesPerUser(coupon.max_uses_per_user ?? '');
-    setValidFrom(coupon.valid_from ? coupon.valid_from.split('T')[0] : '');
-    setValidUntil(coupon.valid_until ? coupon.valid_until.split('T')[0] : '');
-    setMsg(null);
-    setShowModal(true);
-  };
-
-  const handleCreateCoupon = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!code.trim()) {
-      setMsg({ type: 'error', text: 'Coupon code is required.' });
-      return;
+  const toggleSort = (col: string) => {
+    if (sortBy === col) {
+      setSortOrder((o) => (o === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(col);
+      setSortOrder('desc');
     }
-    if (discountValue <= 0) {
-      setMsg({ type: 'error', text: 'Discount value must be greater than 0.' });
-      return;
-    }
-    if (minOrder < 0) {
-      setMsg({ type: 'error', text: 'Min order cannot be negative.' });
-      return;
-    }
-    if (maxDiscount !== '' && Number(maxDiscount) < 0) {
-      setMsg({ type: 'error', text: 'Max cap cannot be negative.' });
-      return;
-    }
-    setCreating(true);
-    setMsg(null);
-    try {
-      const payload: any = {
-        description,
-        discount_type: discountType,
-        discount_value: Number(discountValue),
-        min_order_amount: Math.max(0, Number(minOrder)),
-        max_discount_amount: maxDiscount !== '' ? Math.max(0, Number(maxDiscount)) : null,
-        max_uses: maxUses !== '' ? Math.max(1, Number(maxUses)) : null,
-        max_uses_per_user: maxUsesPerUser !== '' ? Math.max(1, Number(maxUsesPerUser)) : null,
-        valid_from: validFrom ? new Date(validFrom).toISOString() : null,
-        valid_until: validUntil ? new Date(validUntil).toISOString() : null,
-      };
-
-      if (editingCoupon) {
-        await couponsApi.adminUpdate(editingCoupon.id, payload);
-        setMsg({ type: 'success', text: `Promo code ${editingCoupon.code} updated.` });
-      } else {
-        await couponsApi.adminCreate({
-          code: code.trim().toUpperCase(),
-          ...payload,
-        });
-        setMsg({ type: 'success', text: `Promo code ${code.toUpperCase()} created successfully!` });
-      }
-      setEditingCoupon(null);
-      setShowModal(false);
-      setCode('');
-      setDescription('');
-      setMinOrder(0);
-      setMaxDiscount('');
-      setMaxUses('');
-      setMaxUsesPerUser('');
-      setValidFrom('');
-      setValidUntil('');
-      loadCoupons();
-    } catch (err: any) {
-      setMsg({ type: 'error', text: err.message || 'Failed to create coupon.' });
-    } finally {
-      setCreating(false);
-    }
-  };
-
-  const handleToggleActive = async (coupon: Coupon) => {
-    try {
-      await couponsApi.adminUpdate(coupon.id, { is_active: !coupon.is_active });
-      loadCoupons();
-    } catch (err: any) {
-      setMsg({ type: 'error', text: err.message });
-    }
-  };
-
-  const handleDelete = async (id: number) => {
-    try {
-      await couponsApi.adminDelete(id);
-      setDeletingId(null);
-      loadCoupons();
-    } catch (err: any) {
-      setMsg({ type: 'error', text: err.message });
-      setDeletingId(null);
-    }
+    setPage(0);
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="crm-smooth flex flex-col gap-6">
       <PageIntro
         icon={Tag}
-        title="Coupons & Promo Codes"
-        description="Create and manage promotional discount codes for marketing campaigns and referral offers, and toggle them active or inactive."
-        stat={`${coupons.length} promo codes`}
+        title="Promo Coupons & Campaigns"
+        description="Configure promotional codes, budget caps, customer eligibility, server-side validation, analytics, and AI campaign generation inside /coupons."
+        stat={`${total} promo campaigns`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={`${getApiBaseUrl()}${promoAdminApi.exportCsvUrl(statusFilter)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="btn-outline"
+            >
+              <Download size={14} />
+              <span>Export CSV</span>
+            </a>
+            <button type="button" onClick={load} className="btn-outline">
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              <span>Refresh</span>
+            </button>
+            <button type="button" onClick={() => setShowCreate(true)} className="btn-primary">
+              <Plus size={14} />
+              <span>Create Promo Code</span>
+            </button>
+          </div>
+        }
       />
 
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-[var(--text-primary)]">Coupons & Promo Codes Manager</h2>
-          <p className="text-xs text-[var(--text-muted)] mt-1">Manage promotional discount codes for marketing campaigns and referral offers.</p>
+      {error && (
+        <div className="p-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
+          <AlertCircle size={14} />
+          <span>{error}</span>
         </div>
+      )}
+
+      <PromoOverviewRibbon metrics={overview} loading={loading} />
+
+      {/* In-Page Workspace Mode Switcher */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-soft)] pb-1">
         <button
-          onClick={openCreateModal}
-          className="inline-flex items-center gap-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all"
+          type="button"
+          onClick={() => setActiveTab('directory')}
+          className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            activeTab === 'directory'
+              ? 'bg-[var(--brand-primary)] text-white'
+              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]'
+          }`}
         >
-          <Plus size={16} /> Create Promo Code
+          <Tag size={14} />
+          <span>Promo Campaigns ({total})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('analytics')}
+          className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            activeTab === 'analytics'
+              ? 'bg-[var(--brand-primary)] text-white'
+              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]'
+          }`}
+        >
+          <BarChart3 size={14} />
+          <span>Analytics & Validator</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('agent')}
+          className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            activeTab === 'agent'
+              ? 'bg-[var(--brand-primary)] text-white'
+              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]'
+          }`}
+        >
+          <Bot size={14} />
+          <span>Promo Code Generation Agent</span>
         </button>
       </div>
 
-      <div className="@container">
-        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)] @3xl:grid-cols-4">
-          <li className="bg-[var(--bg-card)]">
-            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-gradient-to-br from-fuchsia-800 to-fuchsia-700">
-              <span className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-white/80">Total Promo Codes</span>
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white">
-                  <Tag size={16} aria-hidden="true" />
+      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-[0_2px_12px_rgba(0,0,0,0.02)]">
+        {activeTab === 'analytics' ? (
+          <PromoAnalyticsAndValidatorPanel />
+        ) : activeTab === 'agent' ? (
+          <PromoCodeGenerationAgentPanel onCreated={load} />
+        ) : (
+          <>
+            {/* Filters */}
+            <div className="p-4 border-b border-[var(--border-soft)] flex flex-wrap items-center gap-3">
+              <div className="relative">
+                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+                <input
+                  type="text"
+                  value={q}
+                  onChange={(e) => { setQ(e.target.value); setPage(0); }}
+                  placeholder="Search code, campaign, eligibility..."
+                  className="pl-8 pr-3 py-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] w-60"
+                />
+              </div>
+              <select
+                value={statusFilter}
+                onChange={(e) => { setStatusFilter(e.target.value); setPage(0); }}
+                className="px-2.5 py-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-xs"
+              >
+                <option value="all">All Statuses</option>
+                <option value="active">Active</option>
+                <option value="draft">Draft</option>
+                <option value="pending_approval">Pending Approval</option>
+                <option value="scheduled">Scheduled</option>
+                <option value="expired">Expired</option>
+                <option value="exhausted">Exhausted</option>
+                <option value="inactive">Inactive / Archived</option>
+              </select>
+              <select
+                value={discountFilter}
+                onChange={(e) => { setDiscountFilter(e.target.value); setPage(0); }}
+                className="px-2.5 py-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-xs"
+              >
+                <option value="all">All Types</option>
+                <option value="percentage">Percentage</option>
+                <option value="fixed">Fixed</option>
+              </select>
+              <select
+                value={serviceFilter}
+                onChange={(e) => { setServiceFilter(e.target.value); setPage(0); }}
+                className="px-2.5 py-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-xs"
+              >
+                <option value="all">All Services</option>
+                <option value="domestic">Domestic</option>
+                <option value="international">International</option>
+                <option value="express">Express</option>
+                <option value="standard">Standard</option>
+                <option value="freight">Freight</option>
+              </select>
+            </div>
+
+            {loading ? (
+              <div className="p-14 flex flex-col items-center justify-center gap-2 text-[var(--text-muted)]">
+                <RefreshCw size={22} className="animate-spin text-[var(--brand-primary)]" />
+                <span className="text-xs">Loading promo campaigns...</span>
+              </div>
+            ) : items.length === 0 ? (
+              <div className="p-14 text-center text-xs text-[var(--text-muted)]">
+                No promo codes match the selected criteria.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[72rem] text-left text-[13px]">
+                  <thead className="border-b border-[var(--border-soft)] bg-[var(--bg-surface)] text-xs text-[var(--text-subtle)]">
+                    <tr>
+                      <th onClick={() => toggleSort('code')} className="px-3 py-3 font-medium cursor-pointer">Promo Code</th>
+                      <th onClick={() => toggleSort('campaign_name')} className="px-3 py-3 font-medium cursor-pointer">Campaign Name</th>
+                      <th onClick={() => toggleSort('discount_value')} className="px-3 py-3 font-medium cursor-pointer">Discount & Cap</th>
+                      <th className="px-3 py-3 font-medium">Min Order & Eligibility</th>
+                      <th className="px-3 py-3 font-medium">Service</th>
+                      <th onClick={() => toggleSort('valid_until')} className="px-3 py-3 font-medium cursor-pointer">Start → Expiry</th>
+                      <th onClick={() => toggleSort('usage_count')} className="px-3 py-3 font-medium cursor-pointer">Usage / Limits</th>
+                      <th onClick={() => toggleSort('status')} className="px-3 py-3 font-medium cursor-pointer">Status</th>
+                      <th className="px-3 py-3 font-medium">Created By</th>
+                      <th className="px-4 py-3 font-medium text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-soft)]">
+                    {items.map((it) => (
+                      <tr key={it.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
+                        <td className="px-3 py-3 font-mono text-xs font-bold text-[var(--brand-primary)] whitespace-nowrap">
+                          {it.code}
+                        </td>
+                        <td className="px-3 py-3 text-xs">
+                          <div className="font-semibold text-[var(--text-primary)]">{it.campaign_name}</div>
+                          {it.description && (
+                            <div className="text-[11px] text-[var(--text-muted)] truncate max-w-[200px]">{it.description}</div>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 text-xs tabular-nums whitespace-nowrap">
+                          <div className="font-semibold text-[var(--text-primary)]">
+                            {it.discount_type === 'percentage' ? `${it.discount_value}%` : `${it.currency} ${it.discount_value}`}
+                          </div>
+                          <div className="text-[11px] text-[var(--text-muted)]">
+                            Max: {it.max_discount_amount ? `₹${it.max_discount_amount}` : 'Uncapped'}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 text-xs">
+                          <div>Min ₹{it.min_order_amount}</div>
+                          <div className="text-[11px] text-[var(--text-muted)]">
+                            {it.customer_eligibility_type.replace(/_/g, ' ')}
+                            {it.eligible_for ? ` · ${it.eligible_for}` : ''}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 text-xs capitalize">{it.applicable_service}</td>
+                        <td className="px-3 py-3 text-xs text-[var(--text-muted)] whitespace-nowrap">
+                          <div>{it.valid_from ? new Date(it.valid_from).toLocaleDateString() : 'Now'}</div>
+                          <div>→ {it.valid_until ? new Date(it.valid_until).toLocaleDateString() : 'No expiry'}</div>
+                        </td>
+                        <td className="px-3 py-3 text-xs tabular-nums whitespace-nowrap">
+                          <div className="font-semibold text-[var(--text-primary)]">
+                            {it.usage_count} / {it.max_uses ?? '∞'}
+                          </div>
+                          <div className="text-[11px] text-[var(--text-muted)]">
+                            Per user: {it.max_uses_per_user ?? '∞'}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          <PromoStatusBadge status={it.status} />
+                        </td>
+                        <td className="px-3 py-3 text-xs text-[var(--text-secondary)]">
+                          {it.created_by_name}
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => setDetailId(it.id)}
+                            className="px-3 py-1 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-xs font-semibold"
+                          >
+                            Manage
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {!loading && total > 0 && (
+              <div className="flex items-center justify-between border-t border-[var(--border-soft)] px-4 py-3 text-xs text-[var(--text-subtle)]">
+                <span>
+                  Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, total)} of {total} promo campaigns
                 </span>
-              </span>
-              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-white">
-                {loading ? '—' : coupons.length}
-              </span>
-              <span className="mt-2 text-xs font-medium text-white/80">All discount codes</span>
-            </div>
-          </li>
-          <li className="bg-[var(--bg-card)]">
-            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-emerald-50 dark:bg-emerald-500/10">
-              <span className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Active</span>
-                <IconChip icon={CheckCircle2} tone="brand" />
-              </span>
-              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
-                {loading ? '—' : coupons.filter((c) => c.is_active).length}
-              </span>
-              <span className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">Usable at checkout</span>
-            </div>
-          </li>
-          <li className="bg-[var(--bg-card)]">
-            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-slate-50 dark:bg-slate-500/15 dark:bg-white/5">
-              <span className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Disabled</span>
-                <IconChip icon={XCircle} tone="slate" />
-              </span>
-              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
-                {loading ? '—' : coupons.filter((c) => !c.is_active).length}
-              </span>
-              <span className="mt-2 text-xs font-medium text-[var(--text-subtle)]">Not available</span>
-            </div>
-          </li>
-          <li className="bg-[var(--bg-card)]">
-            <div className="flex h-full w-full flex-col items-stretch px-4 py-4 bg-sky-50 dark:bg-sky-500/10">
-              <span className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Total Redemptions</span>
-                <IconChip icon={TrendingUp} tone="sky" />
-              </span>
-              <span className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
-                {loading ? '—' : coupons.reduce((acc, c) => acc + (c.usage_count || 0), 0).toLocaleString('en-IN')}
-              </span>
-              <span className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-300">Times codes were used</span>
-            </div>
-          </li>
-        </ul>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={page === 0}
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    className="btn-outline py-1 px-2.5 text-xs disabled:opacity-40"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    disabled={(page + 1) * PAGE_SIZE >= total}
+                    onClick={() => setPage((p) => p + 1)}
+                    className="btn-outline py-1 px-2.5 text-xs disabled:opacity-40"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
       </div>
 
-      {msg && (
-        <div className={`p-4 rounded-xl text-sm font-semibold ${msg.type === 'success' ? 'bg-green-50 dark:bg-green-500/10 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-500/30' : 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-500/30'}`}>
-          {msg.text}
-        </div>
-      )}
-
-      {loading ? (
-        <div className="p-8 text-center text-[var(--text-muted)]">Loading coupons...</div>
-      ) : coupons.length === 0 ? (
-        <div className="premium-bezel p-10 text-center">
-          <Tag size={32} className="mx-auto text-[var(--text-muted)] mb-3" />
-          <h3 className="font-bold text-[var(--text-primary)] text-base">No active promo codes</h3>
-          <p className="text-xs text-[var(--text-muted)] mt-1">Create discount codes to offer special rates for first-time customers or seasonal sales.</p>
-          <button
-            onClick={openCreateModal}
-            className="mt-4 px-4 py-2 bg-[var(--brand-primary)] text-white text-xs font-bold rounded-xl"
-          >
-            Create first promo code
-          </button>
-        </div>
-      ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {coupons.map(c => (
-            <div key={c.id} className="premium-bezel p-5 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-mono font-bold text-base text-[var(--brand-primary)] dark:text-emerald-300 bg-[var(--brand-light)] dark:bg-emerald-500/10 px-3 py-1 rounded-lg">
-                    {c.code}
-                  </span>
-                  <button
-                    onClick={() => handleToggleActive(c)}
-                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${c.is_active ? 'bg-green-100 dark:bg-green-500/15 text-green-700 dark:text-green-400' : 'bg-[var(--bg-surface-hover)] text-[var(--text-muted)]'}`}
-                  >
-                    {c.is_active ? 'Active' : 'Disabled'}
-                  </button>
-                </div>
-                {c.description && <p className="text-xs text-[var(--text-secondary)] mt-1">{c.description}</p>}
-                <div className="mt-3 text-xs space-y-1 text-[var(--text-muted)]">
-                  <p><strong>Discount:</strong> {c.discount_type === 'percentage' ? `${c.discount_value}% OFF` : `₹${c.discount_value} OFF`}</p>
-                  {c.min_order_amount > 0 && <p><strong>Min Order:</strong> ₹{c.min_order_amount}</p>}
-                  {c.max_discount_amount && <p><strong>Max Cap:</strong> ₹{c.max_discount_amount}</p>}
-                  <p><strong>Usage Limit:</strong> {c.usage_count} / {c.max_uses ? `${c.max_uses} max` : '∞'}</p>
-                  {c.max_uses_per_user && <p><strong>Per Customer:</strong> {c.max_uses_per_user} max</p>}
-                  <p>
-                    <strong>Validity:</strong>{' '}
-                    {c.valid_from ? new Date(c.valid_from).toLocaleDateString() : 'Immediate'}
-                    {' → '}
-                    {c.valid_until ? new Date(c.valid_until).toLocaleDateString() : 'No expiry'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-gray-100 dark:border-white/10 flex justify-end gap-2">
-                {deletingId !== c.id && (
-                  <button
-                    onClick={() => openEditModal(c)}
-                    className="text-xs text-[var(--brand-hover)] font-semibold hover:underline"
-                  >
-                    Edit
-                  </button>
-                )}
-                {deletingId === c.id ? (
-                  <>
-                    <button
-                      onClick={() => setDeletingId(null)}
-                      className="text-xs text-[var(--text-muted)] font-semibold hover:underline"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={() => handleDelete(c.id)}
-                      className="text-xs bg-red-600 text-white font-bold px-3 py-1 rounded-lg hover:bg-red-700 transition-colors"
-                    >
-                      Confirm Delete
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    onClick={() => setDeletingId(c.id)}
-                    className="text-xs text-red-600 font-semibold hover:underline"
-                  >
-                    Delete
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {showModal && (
-        <PortalModal onClose={() => { setShowModal(false); setEditingCoupon(null); }}>
-          <div className="bg-[var(--bg-card)] rounded-3xl p-6 w-full max-w-md shadow-2xl relative">
-            <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-[var(--text-muted)] hover:text-[var(--text-secondary)]">
-              <X size={18} />
-            </button>
-            <h3 className="text-lg font-bold text-[var(--text-primary)] mb-1">{editingCoupon ? 'Edit Promo Code' : 'Create Promo Code'}</h3>
-            <p className="text-xs text-[var(--text-muted)] mb-5">{editingCoupon ? 'Change the discount terms. The code itself cannot be renamed once issued.' : 'Set discount terms for marketing campaigns.'}</p>
-
-            <form onSubmit={handleCreateCoupon} className="space-y-3">
-              <div>
-                <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Coupon Code *</label>
-                <input
-                  type="text"
-                  placeholder="e.g. UNIEX10 or FREESHIP"
-                  value={code}
-                  onChange={e => setCode(e.target.value.toUpperCase())}
-                  disabled={!!editingCoupon}
-                  className="w-full border-2 border-[var(--border-soft)] rounded-xl px-4 py-2.5 text-sm font-mono font-bold disabled:opacity-60"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Description</label>
-                <input
-                  type="text"
-                  placeholder="e.g. 10% discount for first booking"
-                  value={description}
-                  onChange={e => setDescription(e.target.value)}
-                  className="w-full border-2 border-[var(--border-soft)] rounded-xl px-4 py-2.5 text-sm"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Discount Type</label>
-                  <select
-                    value={discountType}
-                    onChange={e => setDiscountType(e.target.value as 'percentage' | 'flat')}
-                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-3 py-2 text-sm bg-[var(--bg-card)]"
-                  >
-                    <option value="percentage">Percentage (%)</option>
-                    <option value="flat">Flat Amount (₹)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">
-                    Value {discountType === 'percentage' ? '(%)' : '(₹)'} *
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    placeholder={discountType === 'percentage' ? '10' : '250'}
-                    value={discountValue}
-                    onChange={e => {
-                      const val = parseFloat(e.target.value);
-                      setDiscountValue(isNaN(val) ? 0 : Math.max(0, val));
-                    }}
-                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-4 py-2 text-sm font-mono font-bold"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Min Order (₹)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="0"
-                    value={minOrder}
-                    onChange={e => {
-                      const val = parseFloat(e.target.value);
-                      setMinOrder(isNaN(val) ? 0 : Math.max(0, val));
-                    }}
-                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-3 py-2.5 text-sm font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Max Cap (₹)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="Optional"
-                    value={maxDiscount}
-                    onChange={e => {
-                      if (!e.target.value) {
-                        setMaxDiscount('');
-                      } else {
-                        const val = parseFloat(e.target.value);
-                        setMaxDiscount(isNaN(val) ? '' : Math.max(0, val));
-                      }
-                    }}
-                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-3 py-2.5 text-sm font-semibold"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Max Total Uses</label>
-                  <input
-                    type="number"
-                    min="1"
-                    placeholder="Unlimited"
-                    value={maxUses}
-                    onChange={e => {
-                      if (!e.target.value) setMaxUses('');
-                      else {
-                        const val = parseInt(e.target.value, 10);
-                        setMaxUses(isNaN(val) ? '' : Math.max(1, val));
-                      }
-                    }}
-                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-3 py-2.5 text-sm font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Max Per Customer</label>
-                  <input
-                    type="number"
-                    min="1"
-                    placeholder="Unlimited"
-                    value={maxUsesPerUser}
-                    onChange={e => {
-                      if (!e.target.value) setMaxUsesPerUser('');
-                      else {
-                        const val = parseInt(e.target.value, 10);
-                        setMaxUsesPerUser(isNaN(val) ? '' : Math.max(1, val));
-                      }
-                    }}
-                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-3 py-2.5 text-sm font-semibold"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Valid From (Start Date)</label>
-                  <input
-                    type="date"
-                    value={validFrom}
-                    onChange={e => setValidFrom(e.target.value)}
-                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-3 py-2 text-sm bg-[var(--bg-card)] font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase mb-1">Valid Until (End Date)</label>
-                  <input
-                    type="date"
-                    value={validUntil}
-                    onChange={e => setValidUntil(e.target.value)}
-                    className="w-full border-2 border-[var(--border-soft)] rounded-xl px-3 py-2 text-sm bg-[var(--bg-card)] font-semibold"
-                  />
-                </div>
-              </div>
-
-              <div className="pt-3 flex gap-3">
-                <button
-                  type="submit"
-                  disabled={creating}
-                  className="flex-1 bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-bold py-3 rounded-xl text-sm"
-                >
-                  {creating ? (editingCoupon ? 'Saving...' : 'Creating...') : (editingCoupon ? 'Save Changes' : 'Create Promo Code')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="px-4 py-3 bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] font-semibold text-sm rounded-xl"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </div>
-        </PortalModal>
+      {showCreate && <PromoCreateCampaignModal onClose={() => setShowCreate(false)} onCreated={load} />}
+      {detailId !== null && (
+        <PromoCampaignDetailDrawer couponId={detailId} onClose={() => setDetailId(null)} onUpdated={load} />
       )}
     </div>
   );

@@ -11,8 +11,12 @@ import PortalModal from "./PortalModal";
 import { IconChip, Tone } from "./crm/CrmDashboardPanels";
 import {
   AlertCircle, Building2, CheckCircle, Filter, Plus, RefreshCw, Truck, UserCog, Users, Eye, EyeOff, X,
-  KeyRound, Shield, Check, Copy, AlertTriangle, Save
+  KeyRound, Shield, Check, Copy, AlertTriangle, Save, Download, Bot, Sparkles, Clock, UserPlus, UserX, Archive
 } from "lucide-react";
+import { staffAdminApi, type StaffOverviewStats, type StaffRecord } from "@uniex/api-client";
+import { StaffProfileDrawer } from "./StaffProfileDrawer";
+import { StaffRolesPermissionsPanel, StaffManagementAgentPanel } from "./StaffRbacAndAgentPanels";
+import { StaffCreateEditModal } from "./StaffFormModal";
 
 export interface AdminUser {
   id: number;
@@ -993,12 +997,20 @@ function EditStaffModal({
 
 
 export default function StaffSection() {
-  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [activeView, setActiveView] = useState<'directory' | 'rbac' | 'agent'>('directory');
+  const [users, setUsers] = useState<StaffRecord[]>([]);
+  const [overview, setOverview] = useState<StaffOverviewStats | null>(null);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 25;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [scanMsg, setScanMsg] = useState('');
   const [showCreate, setShowCreate] = useState(false);
-  const [editUser, setEditUser] = useState<AdminUser | null>(null);
+  const [editUser, setEditUser] = useState<StaffRecord | null>(null);
+  const [profileUserId, setProfileUserId] = useState<number | null>(null);
   const [roleFilter, setRoleFilter] = useState('');
+  const [incompleteOnly, setIncompleteOnly] = useState(false);
 
   const [colFilters, setColFilters] = useState({
     email: '',
@@ -1006,17 +1018,35 @@ export default function StaffSection() {
     phone: '',
     role: '',
     status: '',
+    department: '',
   });
   const [sortField, setSortField] = useState<string>('created_at');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
   const load = useCallback(() => {
     setLoading(true); setError('');
-    apiFetch<AdminUser[]>('/api/admin/users')
-      .then(setUsers)
+    Promise.all([
+      staffAdminApi.getOverview(),
+      staffAdminApi.listStaff({
+        role: roleFilter || colFilters.role || undefined,
+        department: colFilters.department || undefined,
+        employment_status: colFilters.status || undefined,
+        incomplete_only: incompleteOnly || undefined,
+        q: (colFilters.name || colFilters.email || colFilters.phone || '').trim() || undefined,
+        sort_by: sortField === 'name' ? 'full_name' : sortField === 'status' ? 'employment_status' : sortField,
+        sort_order: sortOrder,
+        skip: page * PAGE_SIZE,
+        limit: PAGE_SIZE,
+      }),
+    ])
+      .then(([ov, dir]) => {
+        setOverview(ov);
+        setUsers(dir.items || []);
+        setTotalRecords(dir.total || 0);
+      })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, []);
+  }, [roleFilter, colFilters.role, colFilters.department, colFilters.status, colFilters.name, colFilters.email, colFilters.phone, incompleteOnly, sortField, sortOrder, page]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -1027,54 +1057,37 @@ export default function StaffSection() {
       setSortField(field);
       setSortOrder('asc');
     }
+    setPage(0);
   };
 
-  const filtered = roleFilter ? users.filter((u) => u.role === roleFilter) : users;
-  
-  const staffOnly = filtered.filter((u) => {
-    if (u.role === 'customer') return false;
+  const runAutomationScan = async () => {
+    setScanMsg('');
+    try {
+      const res = await staffAdminApi.runAutomationScan();
+      setScanMsg(`Scan complete: ${res.incomplete_count} incomplete profiles flagged, ${res.reminders_sent} onboarding reminders sent.`);
+      load();
+    } catch (e: any) {
+      setError(e?.message || 'Automation scan failed');
+    }
+  };
+
+  const sortedStaff = users.filter((u) => {
     if (colFilters.email && !(u.email ?? '').toLowerCase().includes(colFilters.email.trim().toLowerCase())) return false;
-    if (colFilters.name && !(u.full_name ?? '').toLowerCase().includes(colFilters.name.trim().toLowerCase())) return false;
+    if (colFilters.name && !((u.full_name ?? '') + ' ' + (u.employee_code ?? '')).toLowerCase().includes(colFilters.name.trim().toLowerCase())) return false;
     if (colFilters.phone && !(u.phone ?? '').toLowerCase().includes(colFilters.phone.trim().toLowerCase())) return false;
-    if (colFilters.role && u.role !== colFilters.role) return false;
-    if (colFilters.status && (colFilters.status === 'active' ? !u.is_active : u.is_active)) return false;
     return true;
   });
 
-  const sortedStaff = [...staffOnly].sort((a, b) => {
-    let valA: any;
-    let valB: any;
-
-    switch (sortField) {
-      case 'email': valA = a.email || ''; valB = b.email || ''; break;
-      case 'name': valA = a.full_name || ''; valB = b.full_name || ''; break;
-      case 'phone': valA = a.phone || ''; valB = b.phone || ''; break;
-      case 'role': valA = a.role || ''; valB = b.role || ''; break;
-      case 'status': valA = a.is_active ? 1 : 0; valB = b.is_active ? 1 : 0; return sortOrder === 'asc' ? valA - valB : valB - valA;
-      case 'created_at':
-      default:
-        valA = new Date(a.created_at || 0).getTime();
-        valB = new Date(b.created_at || 0).getTime();
-        return sortOrder === 'asc' ? valA - valB : valB - valA;
-    }
-
-    const strA = String(valA).toLowerCase();
-    const strB = String(valB).toLowerCase();
-    return sortOrder === 'asc' ? strA.localeCompare(strB) : strB.localeCompare(strA);
-  });
-
-  const activeFilterCount = Object.values(colFilters).filter(Boolean).length;
-
-  const totalStaffCount = users.filter(u => u.role !== 'customer').length;
-  const activeStaffCount = users.filter(u => u.role !== 'customer' && u.is_active).length;
-  const opsStaffCount = users.filter(u => ['operations', 'pickup_executive', 'driver'].includes(u.role)).length;
-  const hubAndAdminCount = users.filter(u => ['hub_manager', 'admin', 'superadmin', 'finance'].includes(u.role)).length;
+  const activeFilterCount = Object.values(colFilters).filter(Boolean).length + (incompleteOnly ? 1 : 0);
 
   const staffKpis: { label: string; value: number; icon: any; tone: Tone }[] = [
-    { label: 'Total Staff', value: totalStaffCount, icon: Users, tone: 'indigo' },
-    { label: 'Active Staff', value: activeStaffCount, icon: CheckCircle, tone: 'brand' },
-    { label: 'Operations & Field', value: opsStaffCount, icon: Truck, tone: 'sky' },
-    { label: 'Hub Managers & Admin', value: hubAndAdminCount, icon: Building2, tone: 'violet' },
+    { label: 'Total Staff', value: overview?.total_staff ?? 0, icon: Users, tone: 'indigo' },
+    { label: 'Active Staff', value: overview?.active_staff ?? 0, icon: CheckCircle, tone: 'brand' },
+    { label: 'Inactive Staff', value: overview?.inactive_staff ?? 0, icon: UserX, tone: 'rose' },
+    { label: 'Pending Onboarding', value: overview?.pending_onboarding ?? 0, icon: Clock, tone: 'amber' },
+    { label: 'Suspended', value: overview?.suspended_staff ?? 0, icon: AlertTriangle, tone: 'rose' },
+    { label: 'Recently Added (7d)', value: overview?.recently_added ?? 0, icon: UserPlus, tone: 'sky' },
+    { label: 'Profile Updates Needed', value: overview?.requiring_profile_updates ?? 0, icon: Sparkles, tone: 'violet' },
   ];
 
   const ROLE_TABS = [
@@ -1083,6 +1096,8 @@ export default function StaffSection() {
     { id: 'hub_manager', label: 'Hub Managers' },
     { id: 'pickup_executive', label: 'Pickup Executives' },
     { id: 'driver', label: 'Drivers' },
+    { id: 'sorting_staff', label: 'Sorting Staff' },
+    { id: 'dispatch_staff', label: 'Dispatch Staff' },
     { id: 'finance', label: 'Finance' },
     { id: 'admin', label: 'Admins' },
   ];
@@ -1092,10 +1107,26 @@ export default function StaffSection() {
       <PageIntro
         icon={UserCog}
         title="Staff & Internal Team"
-        description="Create and manage internal staff accounts, assign organisation roles, and manage system access permissions."
-        stat={`${sortedStaff.length} staff members`}
+        description="Manage employee directory, lifecycle governance, RBAC permissions, and AI-assisted staff onboarding inside /staff."
+        stat={`${totalRecords} staff members`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={runAutomationScan} className="btn-outline">
+              <Sparkles size={14} />
+              <span>Run Onboarding Scan</span>
+            </button>
+            <a
+              href={`${getApiBaseUrl()}${staffAdminApi.exportCsvUrl({
+                role: roleFilter || colFilters.role || undefined,
+                employment_status: colFilters.status || undefined,
+              })}`}
+              target="_blank"
+              rel="noreferrer"
+              className="btn-outline"
+            >
+              <Download size={14} />
+              <span>Export CSV</span>
+            </a>
             <button onClick={load} className="btn-outline">
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
               <span>Refresh</span>
@@ -1108,6 +1139,13 @@ export default function StaffSection() {
         }
       />
 
+      {scanMsg && (
+        <div className="p-3.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center justify-between">
+          <span>{scanMsg}</span>
+          <button onClick={() => setScanMsg('')} className="text-[11px] underline">Dismiss</button>
+        </div>
+      )}
+
       {error && (
         <div className="p-4 rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-400 text-xs font-semibold flex items-center gap-2">
           <AlertCircle size={15} />
@@ -1115,23 +1153,23 @@ export default function StaffSection() {
         </div>
       )}
 
-      {/* ── CRM Contiguous KPI Ribbon ── */}
+      {/* ── Live Overview KPI Ribbon ── */}
       <div className="@container">
-        <ul className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+        <ul className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
           {staffKpis.map((c) => {
             const Icon = c.icon;
             return (
               <li key={c.label} className="bg-[var(--bg-card)]">
-                <div className="flex h-full w-full flex-col items-stretch px-4 py-4 text-left">
+                <div className="flex h-full w-full flex-col items-stretch px-3.5 py-3.5 text-left">
                   <span className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
                       {c.label}
                     </span>
                     <IconChip icon={Icon} tone={c.tone} />
                   </span>
                   <span className="mt-2 flex items-end justify-between gap-2">
-                    <span className="text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
-                      {loading ? '—' : c.value}
+                    <span className="text-[24px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                      {loading && !overview ? '—' : c.value}
                     </span>
                   </span>
                 </div>
@@ -1141,16 +1179,62 @@ export default function StaffSection() {
         </ul>
       </div>
 
-      {/* ── Main Workspace Card (CRM Design) ── */}
+      {/* ── In-Page Workspace Mode Tabs ── */}
+      <div className="flex items-center gap-2 border-b border-[var(--border-soft)] pb-1">
+        <button
+          type="button"
+          onClick={() => setActiveView('directory')}
+          className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            activeView === 'directory'
+              ? 'bg-[var(--brand-primary)] text-white'
+              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]'
+          }`}
+        >
+          <Users size={14} />
+          <span>Staff Directory ({totalRecords})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveView('rbac')}
+          className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            activeView === 'rbac'
+              ? 'bg-[var(--brand-primary)] text-white'
+              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]'
+          }`}
+        >
+          <Shield size={14} />
+          <span>Roles & Permissions</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveView('agent')}
+          className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            activeView === 'agent'
+              ? 'bg-[var(--brand-primary)] text-white'
+              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]'
+          }`}
+        >
+          <Bot size={14} />
+          <span>Staff Management Agent</span>
+        </button>
+      </div>
+
+      {/* ── Main Workspace Card ── */}
       <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5 @container">
+        {activeView === 'rbac' ? (
+          <StaffRolesPermissionsPanel staffList={users} onAssigned={load} />
+        ) : activeView === 'agent' ? (
+          <StaffManagementAgentPanel onMutated={load} />
+        ) : (
+        <>
         {/* Role Underline Navigation Tabs */}
         <div className="p-4 border-b border-[var(--border-soft)] flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <nav className="-mb-px flex gap-6 overflow-x-auto" aria-label="Role Tabs">
+          <nav className="-mb-px flex gap-5 overflow-x-auto" aria-label="Role Tabs">
             {ROLE_TABS.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setRoleFilter(tab.id)}
+                onClick={() => { setRoleFilter(tab.id); setPage(0); }}
                 className={`whitespace-nowrap border-b-2 py-3 px-1 text-[13px] font-medium transition-colors ${
                   roleFilter === tab.id
                     ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] font-semibold'
@@ -1162,14 +1246,24 @@ export default function StaffSection() {
             ))}
           </nav>
 
-          {activeFilterCount > 0 && (
-            <button
-              onClick={() => setColFilters({ email: '', name: '', phone: '', role: '', status: '' })}
-              className="text-xs text-[var(--brand-primary)] hover:underline font-semibold cursor-pointer shrink-0"
-            >
-              Clear Filters ({activeFilterCount})
-            </button>
-          )}
+          <div className="flex items-center gap-3 shrink-0">
+            <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={incompleteOnly}
+                onChange={(e) => { setIncompleteOnly(e.target.checked); setPage(0); }}
+              />
+              <span>Needs Profile Update</span>
+            </label>
+            {activeFilterCount > 0 && (
+              <button
+                onClick={() => { setColFilters({ email: '', name: '', phone: '', role: '', status: '', department: '' }); setIncompleteOnly(false); setPage(0); }}
+                className="text-xs text-[var(--brand-primary)] hover:underline font-semibold cursor-pointer"
+              >
+                Clear Filters ({activeFilterCount})
+              </button>
+            )}
+          </div>
         </div>
 
         {loading ? (
@@ -1187,65 +1281,69 @@ export default function StaffSection() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[56rem] text-left text-[13px]">
+            <table className="w-full min-w-[68rem] text-left text-[13px]">
               <thead className="sticky top-0 z-10 border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)] bg-[var(--bg-surface)]">
                 <tr>
-                  <th onClick={() => handleSort('email')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
-                    Email {sortField === 'email' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  <th onClick={() => handleSort('employee_code')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] whitespace-nowrap">
+                    Staff ID {sortField === 'employee_code' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('name')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
-                    Name {sortField === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  <th onClick={() => handleSort('name')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] whitespace-nowrap">
+                    Employee {sortField === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('phone')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
-                    Phone {sortField === 'phone' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  <th onClick={() => handleSort('email')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] whitespace-nowrap">
+                    Email / Phone {sortField === 'email' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('role')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
+                  <th onClick={() => handleSort('department')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] whitespace-nowrap">
+                    Dept & Designation
+                  </th>
+                  <th onClick={() => handleSort('role')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] whitespace-nowrap">
                     Role {sortField === 'role' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
                   <th className="px-3 py-3 font-medium whitespace-nowrap">Assigned Hub</th>
-                  <th onClick={() => handleSort('status')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
+                  <th onClick={() => handleSort('status')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] whitespace-nowrap">
                     Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
                   </th>
-                  <th onClick={() => handleSort('created_at')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
-                    Joined {sortField === 'created_at' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                  <th onClick={() => handleSort('joining_date')} className="px-3 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] whitespace-nowrap">
+                    Joined
                   </th>
-                  <th className="px-4 py-3 font-medium text-right whitespace-nowrap min-w-[100px]">Actions</th>
+                  <th className="px-4 py-3 font-medium text-right whitespace-nowrap min-w-[140px]">Actions</th>
                 </tr>
 
                 {/* Inline filter inputs */}
                 <tr className="bg-[var(--bg-surface)] border-b border-[var(--border-soft)]">
+                  <td className="p-1.5"></td>
+                  <td className="p-1.5">
+                    <input
+                      type="text"
+                      placeholder="Filter name / ID..."
+                      value={colFilters.name}
+                      onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
+                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)]"
+                    />
+                  </td>
                   <td className="p-1.5">
                     <input
                       type="text"
                       placeholder="Filter email..."
                       value={colFilters.email}
                       onChange={e => setColFilters(f => ({ ...f, email: e.target.value }))}
-                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] outline-none"
+                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)]"
                     />
                   </td>
                   <td className="p-1.5">
                     <input
                       type="text"
-                      placeholder="Filter name..."
-                      value={colFilters.name}
-                      onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
-                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] outline-none"
-                    />
-                  </td>
-                  <td className="p-1.5">
-                    <input
-                      type="text"
-                      placeholder="Filter phone..."
-                      value={colFilters.phone}
-                      onChange={e => setColFilters(f => ({ ...f, phone: e.target.value }))}
-                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] outline-none"
+                      placeholder="Filter dept..."
+                      value={colFilters.department}
+                      onChange={e => setColFilters(f => ({ ...f, department: e.target.value }))}
+                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)]"
                     />
                   </td>
                   <td className="p-1.5">
                     <select
                       value={colFilters.role}
                       onChange={e => setColFilters(f => ({ ...f, role: e.target.value }))}
-                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] outline-none"
+                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)]"
                     >
                       <option value="">All Roles</option>
                       {STAFF_ROLES.map(r => <option key={r} value={r}>{formatLabel(r)}</option>)}
@@ -1255,12 +1353,15 @@ export default function StaffSection() {
                   <td className="p-1.5">
                     <select
                       value={colFilters.status}
-                      onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
-                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] focus:border-[var(--brand-primary)] outline-none"
+                      onChange={e => { setColFilters(f => ({ ...f, status: e.target.value })); setPage(0); }}
+                      className="w-full px-2 py-1.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-md text-[11px] font-semibold text-[var(--text-primary)]"
                     >
                       <option value="">All Statuses</option>
                       <option value="active">Active</option>
+                      <option value="pending_onboarding">Pending Onboarding</option>
                       <option value="inactive">Inactive</option>
+                      <option value="suspended">Suspended</option>
+                      <option value="archived">Archived</option>
                     </select>
                   </td>
                   <td className="p-1.5"></td>
@@ -1268,58 +1369,153 @@ export default function StaffSection() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-soft)]">
-                {sortedStaff.map((u) => (
-                  <tr key={u.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
-                    <td className="px-4 py-3 font-medium text-[var(--text-primary)]">{u.email}</td>
-                    <td className="px-3 py-3 text-[var(--text-secondary)] whitespace-nowrap">{u.full_name ?? '—'}</td>
-                    <td className="px-3 py-3 text-[var(--text-secondary)] text-xs font-mono whitespace-nowrap">{u.phone ?? '—'}</td>
-                    <td className="px-3 py-3 whitespace-nowrap"><RoleBadge role={u.role} /></td>
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      {u.hub_name ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-700 bg-sky-50 dark:bg-sky-500/10 dark:text-sky-300 border border-sky-200 dark:border-sky-500/20 px-2.5 py-0.5 rounded-full">
-                          <Building2 size={11} className="text-sky-600 dark:text-sky-400 shrink-0" />
-                          <span>{u.hub_name}</span>
-                          <span className="text-[10px] text-sky-500 font-mono">({u.hub_code})</span>
+                {sortedStaff.map((u) => {
+                  const statusTone =
+                    u.employment_status === 'active'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20'
+                      : u.employment_status === 'pending_onboarding'
+                      ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20'
+                      : u.employment_status === 'suspended'
+                      ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/20'
+                      : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-500/10 dark:text-slate-400 dark:border-slate-500/20';
+                  return (
+                    <tr key={u.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
+                      <td className="px-3 py-3 font-mono text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                        {u.employee_code}
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => setProfileUserId(u.id)}
+                          className="flex items-center gap-2.5 text-left group cursor-pointer"
+                        >
+                          <div className="w-7 h-7 rounded-full bg-[var(--brand-primary)]/15 text-[var(--brand-primary)] flex items-center justify-center text-[10px] font-bold overflow-hidden shrink-0">
+                            {u.profile_image_url ? (
+                              <img src={u.profile_image_url} alt={u.full_name || u.email} className="w-full h-full object-cover" />
+                            ) : (
+                              (u.full_name || u.email).slice(0, 2).toUpperCase()
+                            )}
+                          </div>
+                          <div>
+                            <div className="font-semibold text-[var(--text-primary)] group-hover:text-[var(--brand-primary)]">
+                              {u.full_name ?? '—'}
+                            </div>
+                            {u.requires_profile_update && (
+                              <div className="text-[10px] text-amber-600 dark:text-amber-400">Needs profile update</div>
+                            )}
+                          </div>
+                        </button>
+                      </td>
+                      <td className="px-3 py-3 text-xs">
+                        <div className="font-medium text-[var(--text-primary)]">{u.email}</div>
+                        <div className="text-[var(--text-muted)] font-mono">{u.phone ?? '—'}</div>
+                      </td>
+                      <td className="px-3 py-3 text-xs text-[var(--text-secondary)]">
+                        <div className="font-medium text-[var(--text-primary)]">{u.department || '—'}</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{u.designation || formatLabel(u.employment_type || 'full_time')}</div>
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap"><RoleBadge role={u.role} /></td>
+                      <td className="px-3 py-3 whitespace-nowrap">
+                        {u.hub_name ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-700 bg-sky-50 dark:bg-sky-500/10 dark:text-sky-300 border border-sky-200 dark:border-sky-500/20 px-2.5 py-0.5 rounded-full">
+                            <Building2 size={11} className="shrink-0" />
+                            <span>{u.hub_name}</span>
+                          </span>
+                        ) : (
+                          <span className="text-xs text-[var(--text-muted)]">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border capitalize ${statusTone}`}>
+                          {u.employment_status.replace(/_/g, ' ')}
                         </span>
-                      ) : (
-                        <span className="text-xs text-[var(--text-muted)]">—</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                        u.is_active
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20'
-                          : 'bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/20'
-                      }`}>
-                        {u.is_active ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 text-xs text-[var(--text-muted)] font-mono whitespace-nowrap tabular-nums">{new Date(u.created_at).toLocaleDateString('en-IN')}</td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap min-w-[100px]">
-                      <button
-                        onClick={() => setEditUser(u)}
-                        className="text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
-                      >
-                        Edit
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="px-3 py-3 text-[var(--text-muted)] text-xs whitespace-nowrap">
+                        <div>{u.joining_date ? new Date(u.joining_date).toLocaleDateString() : (u.created_at ? new Date(u.created_at).toLocaleDateString() : '—')}</div>
+                        {u.last_active_at && (
+                          <div className="text-[10px]">Seen {new Date(u.last_active_at).toLocaleDateString()}</div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap space-x-3">
+                        <button
+                          type="button"
+                          onClick={() => setProfileUserId(u.id)}
+                          className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline cursor-pointer"
+                        >
+                          Profile
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditUser(u)}
+                          className="text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
 
-        {/* Footer */}
-        {!loading && sortedStaff.length > 0 && (
+        {/* Footer Pagination */}
+        {!loading && totalRecords > 0 && (
           <div className="flex items-center justify-between border-t border-[var(--border-soft)] px-4 py-3 text-xs text-[var(--text-subtle)] tabular-nums">
-            <span>Showing {sortedStaff.length} of {totalStaffCount} staff members</span>
+            <span>
+              Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, totalRecords)} of {totalRecords} staff members
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={page === 0}
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                className="btn-outline py-1 px-2.5 text-xs disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={(page + 1) * PAGE_SIZE >= totalRecords}
+                onClick={() => setPage((p) => p + 1)}
+                className="btn-outline py-1 px-2.5 text-xs disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
           </div>
+        )}
+        </>
         )}
       </div>
 
-      {showCreate && <CreateStaffModal onClose={() => setShowCreate(false)} onDone={load} />}
-      {editUser && <EditStaffModal user={editUser} onClose={() => setEditUser(null)} onDone={load} />}
+      {showCreate && (
+        <StaffCreateEditModal
+          allStaff={users}
+          onClose={() => setShowCreate(false)}
+          onDone={load}
+        />
+      )}
+      {editUser && (
+        <StaffCreateEditModal
+          staff={editUser}
+          allStaff={users}
+          onClose={() => setEditUser(null)}
+          onDone={load}
+        />
+      )}
+      {profileUserId !== null && (
+        <StaffProfileDrawer
+          userId={profileUserId}
+          onClose={() => setProfileUserId(null)}
+          onUpdated={load}
+          onEditRequested={(st) => {
+            setProfileUserId(null);
+            setEditUser(st);
+          }}
+        />
+      )}
     </div>
   );
 }

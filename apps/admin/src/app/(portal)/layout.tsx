@@ -24,7 +24,7 @@ import {
   Globe, Sliders, Map, LayoutList, LifeBuoy, Newspaper, Landmark, Truck, Building2,
   Search, Menu, X, LogOut, ChevronRight, Sun, Moon, Award, Wallet, Banknote,
   BadgeCheck, PanelLeftClose, PanelLeftOpen, ChevronDown, AlertCircle, AlertTriangle, Info, ExternalLink, Megaphone,
-  Boxes, Sparkles,
+  Boxes, Sparkles, Bot,
 } from 'lucide-react';
 
 // ── Notification types ────────────────────────────────────────────────────
@@ -52,7 +52,7 @@ interface SearchResult {
 // hub_manager — shares this one admin shell. Per-item RBAC gating below
 // (canSeeNavItem / NAV_CATEGORIES roles) scopes the sidebar down to just
 // what each role can act on, rather than giving each role its own layout.
-const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'marketing', 'hub_manager', 'pickup_executive', 'driver'];
+const ADMIN_PANEL_ROLES = ['admin', 'superadmin', 'operations', 'finance', 'crm', 'marketing', 'hub_manager', 'pickup_executive', 'driver', 'sorting_staff', 'dispatch_staff'];
 
 /** Desktop rail text: fades and slides away (instead of vanishing) so the width can ease with it. */
 const railText = (collapsed: boolean) =>
@@ -63,7 +63,7 @@ const railText = (collapsed: boolean) =>
   }`;
 
 /** Routes whose page area has a dark palette. Add a route here once its page is migrated to theme tokens. */
-const DARK_READY_ROUTES = ['/', '/settings', '/subscription', '/plugins', '/claims', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/wallet', '/blog', '/coupons', '/pickup-executives', '/my-wallet', '/my-incentives', '/ai-assistant', '/ai-assistant-console'];
+const DARK_READY_ROUTES = ['/', '/settings', '/subscription', '/plugins', '/claims', '/crm', '/pricing', '/analytics', '/shipments', '/package-categories', '/booking', '/manifest', '/delivery', '/hubs', '/hub-reports', '/hub-agent', '/reports', '/customers', '/staff', '/kyc', '/support', '/live-support', '/finance', '/invoices', '/payments', '/vendor-bills', '/cash-handover', '/cash-reconciliation', '/incentives', '/wallet', '/blog', '/coupons', '/pickup-executives', '/my-wallet', '/my-incentives', '/ai-assistant', '/ai-assistant-console', '/ops-agent'];
 
 // Per-item RBAC gating for the sidebar:
 // - Operations staff: operations options (Overview, Shipments, Booking, Pickups, Tracking, Manifest, Hubs, Deliveries, KYC, Master data, Support)
@@ -90,8 +90,8 @@ const NAV_CATEGORIES = [
   {
     name: 'Hub Operations',
     items: [
-      { href: '/hubs',        label: 'Hub Workspaces', icon: Building2, feature: 'ops_hubs', roles: ['operations', 'hub_manager'] },
-      { href: '/hub-reports', label: 'Hub Reports',    icon: BarChart3, feature: 'ops_hubs', roles: ['operations', 'hub_manager'] },
+      { href: '/hubs',        label: 'Hub Management',         icon: Building2, feature: 'ops_hubs', roles: ['operations', 'hub_manager', 'sorting_staff', 'dispatch_staff'] },
+      { href: '/hub-reports', label: 'Hub Reports',           icon: BarChart3, feature: 'ops_hubs', roles: ['operations', 'hub_manager'] },
     ],
   },
   {

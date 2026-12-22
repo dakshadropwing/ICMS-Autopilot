@@ -46,6 +46,7 @@ function EditHubModal({
     pincode: hub.pincode ?? '',
     address: hub.address ?? '',
     phone: hub.phone ?? '',
+    hub_type: hub.hub_type ?? 'spoke',
     serviceable_pincodes: hub.serviceable_pincodes ?? '',
     daily_capacity: hub.daily_capacity ?? undefined,
     operating_hours: hub.operating_hours ?? '08:00 AM - 08:00 PM',
@@ -297,6 +298,21 @@ function EditHubModal({
         )}
 
         <div className="pt-2 border-t border-slate-100 dark:border-white/10 space-y-3">
+          <div>
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">
+              Hub Classification
+            </label>
+            <select
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-elevated)] text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              value={form.hub_type || 'spoke'}
+              onChange={(e) => setForm({ ...form, hub_type: e.target.value })}
+            >
+              <option value="spoke">Spoke Hub (Local Pickup &amp; Delivery)</option>
+              <option value="mother_hub">Mother Hub (Primary Sortation &amp; Consolidation)</option>
+              <option value="gateway">Gateway Hub (International Linehaul Exit)</option>
+              <option value="micro_hub">Micro Hub (Hyperlocal Drop Point)</option>
+            </select>
+          </div>
           <div>
             <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide flex items-center gap-1">
               <Gauge size={12} /> Daily Capacity (Parcels)

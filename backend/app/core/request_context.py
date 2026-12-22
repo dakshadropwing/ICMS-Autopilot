@@ -27,10 +27,15 @@ _SENSITIVE_QUERY_KEY = re.compile(
 )
 
 
-def begin_request() -> Dict:
-    holder = {"tenant_id": None, "tenant_source": UNRESOLVED}
+def begin_request(request_id: Optional[str] = None) -> Dict:
+    holder = {"tenant_id": None, "tenant_source": UNRESOLVED, "request_id": request_id}
     _holder.set(holder)
     return holder
+
+
+def current_request_id() -> Optional[str]:
+    holder = _holder.get()
+    return holder.get("request_id") if holder else None
 
 
 def set_tenant(tenant_id: Optional[int], source: str) -> None:

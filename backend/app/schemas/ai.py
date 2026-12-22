@@ -1303,7 +1303,7 @@ class OpsConciergeIntentExtraction(BaseModel):
     intent: str = Field(
         description=(
             "One of: pricing, pickup, payment, accounts, vendor, qa_exception, marketing, retention, "
-            "hub, cash, kyc_review, crm, coupon, cms"
+            "hub, cash, kyc_review, crm, coupon, cms, ops_logistics, general"
         )
     )
 
@@ -1356,6 +1356,13 @@ class OpsConciergeMessageResponse(BaseModel):
     # CMS/Blog Agent only.
     post_id: Optional[int] = None
     section_id: Optional[int] = None
+    # Operations & Logistics Agent passthrough.
+    ops_logistics_intent: Optional[str] = None
+    pending_confirmation: bool = False
+    confirmation_token: Optional[str] = None
+    confirmation_expires_at: Optional[str] = None
+    preview: Optional[Dict[str, Any]] = None
+    action_result: Optional[Dict[str, Any]] = None
     missing_fields: List[str] = Field(default_factory=list)
 
 

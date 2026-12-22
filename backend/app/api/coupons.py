@@ -9,17 +9,26 @@ DELETE /api/coupons/admin/{id}  — Admin: delete coupon
 """
 import datetime
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.config import settings
 from app.core.deps import get_db, require_role, get_tenant_id, resolve_tenant_from_request
 from app.models.coupon import Coupon
 from app.models.user import User
 from app.models.email_otp import EmailOTP
-from app.services import coupon_service
+from app.services import audit_service, coupon_service, coupon_management_service
+from app.services.coupon_management_service import CouponMgmtError
+from app.ai.agents import promo_code_agent
+from app.schemas.coupon_management import (
+    PromoAgentConfirmRequest,
+    PromoAgentMessageRequest,
+    PromoCampaignCreateRequest,
+    PromoCampaignUpdateRequest,
+    PromoLifecycleRequest,
+    PromoRedemptionValidateRequest,
+)
 
 router = APIRouter(prefix="/coupons", tags=["coupons"])
 
@@ -321,11 +330,17 @@ def validate_coupon(req: CouponValidateRequest, request: Request, db: Session = 
         (Coupon.tenant_id == tenant_id) | (Coupon.tenant_id == None),  # noqa: E711
     ).first()
 
-    if not coupon:
+    if not coupon or (coupon.lifecycle_status or "active").lower() in ("draft", "pending_approval", "disabled", "archived"):
         return CouponValidateResponse(
             valid=False, code=code_clean, discount_type="none",
             discount_value=0.0, discount_amount=0.0, final_amount=req.order_amount,
             message="Invalid or expired promo code."
+        )
+    if coupon.campaign_budget is not None and (coupon.budget_spent or 0.0) >= coupon.campaign_budget:
+        return CouponValidateResponse(
+            valid=False, code=code_clean, discount_type=coupon.discount_type,
+            discount_value=0.0, discount_amount=0.0, final_amount=req.order_amount,
+            message="This promo campaign budget has been exhausted."
         )
 
     now = datetime.datetime.utcnow()
@@ -547,6 +562,203 @@ def create_coupon_admin(
         )
     except coupon_service.CouponValidationError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+
+@router.get("/admin/overview")
+def get_promo_overview(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_COUPON_ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return coupon_management_service.get_coupon_overview(db, tenant_id=tenant_id, actor=current_user)
+    except CouponMgmtError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.get("/admin/directory")
+def list_promo_directory(
+    q: Optional[str] = Query(default=None),
+    status: Optional[str] = Query(default=None),
+    discount_type: Optional[str] = Query(default=None),
+    applicable_service: Optional[str] = Query(default=None),
+    sort_by: str = Query(default="created_at"),
+    sort_order: str = Query(default="desc"),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=500),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_COUPON_ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return coupon_management_service.list_coupons_directory(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            q=q,
+            status=status,
+            discount_type=discount_type,
+            applicable_service=applicable_service,
+            sort_by=sort_by,
+            sort_order=sort_order,
+            skip=skip,
+            limit=limit,
+        )
+    except CouponMgmtError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.get("/admin/export")
+def export_promo_coupons_csv(
+    status: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_COUPON_ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        csv_text = coupon_management_service.export_coupons_csv(
+            db, tenant_id=tenant_id, actor=current_user, status=status
+        )
+        return Response(
+            content=csv_text,
+            media_type="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="promo_coupons.csv"'},
+        )
+    except CouponMgmtError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.get("/admin/analytics")
+def get_promo_analytics(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_COUPON_ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return coupon_management_service.get_coupon_analytics(
+            db, tenant_id=tenant_id, actor=current_user
+        )
+    except CouponMgmtError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/campaigns", status_code=201)
+def create_promo_campaign_endpoint(
+    body: PromoCampaignCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_COUPON_ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return coupon_management_service.create_promo_campaign(
+            db, tenant_id=tenant_id, actor=current_user, payload=body.model_dump()
+        )
+    except CouponMgmtError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/validate-redemption")
+def validate_redemption_admin(
+    body: PromoRedemptionValidateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_COUPON_ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return coupon_management_service.validate_and_optionally_redeem(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            code=body.code,
+            order_amount=body.order_amount,
+            customer_id=body.customer_id,
+            shipment_id=body.shipment_id,
+            customer_category=body.customer_category,
+            service_type=body.service_type,
+            shipment_type=body.shipment_type,
+            origin=body.origin,
+            destination=body.destination,
+            commit_redemption=body.commit_redemption,
+        )
+    except CouponMgmtError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/agent/message")
+def promo_agent_chat(
+    body: PromoAgentMessageRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_COUPON_ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return promo_code_agent.process_promo_agent_message(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            message=body.message,
+            session_id=body.session_id,
+        )
+    except CouponMgmtError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/agent/confirm")
+def promo_agent_confirm(
+    body: PromoAgentConfirmRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_COUPON_ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return promo_code_agent.confirm_promo_agent_action(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            confirmation_token=body.confirmation_token,
+        )
+    except CouponMgmtError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.get("/admin/campaigns/{coupon_id}")
+def get_promo_campaign_detail(
+    coupon_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_COUPON_ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return coupon_management_service.get_coupon_detail(
+            db, tenant_id=tenant_id, actor=current_user, coupon_id=coupon_id
+        )
+    except CouponMgmtError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/campaigns/{coupon_id}/lifecycle")
+def transition_promo_campaign(
+    coupon_id: int,
+    body: PromoLifecycleRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_COUPON_ADMIN_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return coupon_management_service.transition_coupon_lifecycle(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            coupon_id=coupon_id,
+            action=body.action,
+            valid_until=body.valid_until,
+            max_uses=body.max_uses,
+            max_uses_per_user=body.max_uses_per_user,
+            campaign_budget=body.campaign_budget,
+            reason=body.reason,
+        )
+    except CouponMgmtError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 
 
 @router.patch("/admin/{coupon_id}", response_model=CouponOut)

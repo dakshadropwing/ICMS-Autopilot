@@ -1067,8 +1067,192 @@ def num_to_words_inr(n: float) -> str:
     return " ".join(words)
 
 
-def generate_proforma_invoice_pdf(shipment: Shipment, branding=None, invoice_record=None) -> bytes:
-    """Generate and return raw PDF bytes for the official PERFORMA INVOICE matching 91318522_org_invoice.pdf."""
+def _generate_commercial_proforma_pdf(invoice_record, branding=None, tenant=None) -> bytes:
+    """Render an enterprise Commercial Proforma Invoice PDF with full billing, tax, bank & terms blocks."""
+    import json
+    buf = io.BytesIO()
+    PAGE_W, PAGE_H = A4
+    MARGIN = 22.0
+    USABLE_W = PAGE_W - (2 * MARGIN)
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=MARGIN, rightMargin=MARGIN, topMargin=MARGIN, bottomMargin=MARGIN)
+
+    s_title = ParagraphStyle("CP_Title", fontName="Helvetica-Bold", fontSize=15, leading=18, textColor=colors.HexColor("#0f172a"))
+    s_hdr_r = ParagraphStyle("CP_HdrR", fontName="Helvetica-Bold", fontSize=8.5, alignment=TA_RIGHT, leading=12)
+    s_lbl = ParagraphStyle("CP_Lbl", fontName="Helvetica-Bold", fontSize=8.5, leading=11)
+    s_val = ParagraphStyle("CP_Val", fontName="Helvetica", fontSize=8, leading=11)
+    s_r = ParagraphStyle("CP_R", fontName="Helvetica", fontSize=8, alignment=TA_RIGHT, leading=11)
+    s_rb = ParagraphStyle("CP_RB", fontName="Helvetica-Bold", fontSize=8.5, alignment=TA_RIGHT, leading=11)
+    s_c = ParagraphStyle("CP_C", fontName="Helvetica", fontSize=8, alignment=TA_CENTER, leading=11)
+    s_cb = ParagraphStyle("CP_CB", fontName="Helvetica-Bold", fontSize=8, alignment=TA_CENTER, leading=11)
+    s_foot = ParagraphStyle("CP_Foot", fontName="Helvetica", fontSize=7, alignment=TA_CENTER, textColor=colors.HexColor("#64748b"))
+
+    comp_name = (
+        getattr(branding, "white_label_portal_name", None)
+        or getattr(tenant, "legal_name", None)
+        or getattr(tenant, "company_name", None)
+        or "ICMS-AUTOPILOT LOGISTICS"
+    )
+    comp_addr = getattr(tenant, "address", None) or "Headquarters On File"
+    comp_city_state = " ".join(x for x in [getattr(tenant, "city", None), getattr(tenant, "state", None)] if x)
+    comp_gst = getattr(tenant, "gst_number", None) or "GSTIN ON FILE"
+    comp_contact = " | ".join(x for x in [getattr(tenant, "email", None), getattr(tenant, "phone", None)] if x)
+
+    inv_date_s = invoice_record.invoice_date.strftime("%d %b %Y") if invoice_record.invoice_date else datetime.date.today().strftime("%d %b %Y")
+    due_date_s = invoice_record.due_date.strftime("%d %b %Y") if invoice_record.due_date else "On Receipt"
+    cur = invoice_record.currency or "INR"
+
+    story = []
+    hdr_tbl = Table([[
+        [
+            Paragraph("PROFORMA INVOICE", s_title),
+            Paragraph(f"<b>{comp_name}</b>", s_lbl),
+            Paragraph(f"{comp_addr} {comp_city_state}".strip(), s_val),
+            Paragraph(f"GSTIN: {comp_gst}" + (f" · {comp_contact}" if comp_contact else ""), s_val),
+        ],
+        Paragraph(
+            f"<b>INVOICE NO:</b> {invoice_record.invoice_number}<br/>"
+            f"<b>DATE:</b> {inv_date_s}<br/>"
+            f"<b>DUE DATE:</b> {due_date_s}<br/>"
+            f"<b>TERMS:</b> {invoice_record.payment_terms or 'Net 15 Days'}<br/>"
+            f"<b>STATUS:</b> {(invoice_record.workflow_status or invoice_record.status or 'APPROVED').upper()}",
+            s_hdr_r,
+        ),
+    ]], colWidths=[USABLE_W * 0.62, USABLE_W * 0.38])
+    hdr_tbl.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 1, colors.HexColor("#cbd5e1")),
+        ("INNERGRID", (0, 0), (-1, -1), 0.75, colors.HexColor("#cbd5e1")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+    ]))
+    story.append(hdr_tbl)
+    story.append(Spacer(1, 8))
+
+    cust_name = invoice_record.customer_name or invoice_record.shipper_name or "Customer"
+    cust_addr = invoice_record.shipper_address or invoice_record.consignee_address or "On File"
+    cust_contact = " · ".join(x for x in [invoice_record.customer_email, invoice_record.customer_phone] if x)
+    route_s = f"{invoice_record.origin or 'India'} -> {invoice_record.destination or 'International'}"
+    svc_s = invoice_record.service_description or invoice_record.carrier_service or "Courier & Freight Service"
+
+    meta_tbl = Table([[
+        [
+            Paragraph("<b>BILL TO (CUSTOMER):</b>", s_lbl),
+            Paragraph(f"<b>{cust_name}</b>", s_lbl),
+            Paragraph(cust_addr, s_val),
+            Paragraph(cust_contact or "Contact On File", s_val),
+        ],
+        [
+            Paragraph("<b>SERVICE &amp; SHIPMENT SUMMARY:</b>", s_lbl),
+            Paragraph(f"<b>Service:</b> {svc_s}", s_val),
+            Paragraph(f"<b>Lane:</b> {route_s}", s_val),
+            Paragraph(f"<b>Quotation ID:</b> {invoice_record.quotation_id or 'Direct / Pricing Console'}", s_val),
+        ],
+    ]], colWidths=[USABLE_W * 0.5, USABLE_W * 0.5])
+    meta_tbl.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 1, colors.HexColor("#cbd5e1")),
+        ("INNERGRID", (0, 0), (-1, -1), 0.75, colors.HexColor("#cbd5e1")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+    ]))
+    story.append(meta_tbl)
+    story.append(Spacer(1, 8))
+
+    rows = [[
+        Paragraph("#", s_cb),
+        Paragraph("DESCRIPTION", s_lbl),
+        Paragraph("HSN / SAC", s_cb),
+        Paragraph("QTY", s_cb),
+        Paragraph(f"UNIT RATE ({cur})", s_rb),
+        Paragraph(f"TOTAL ({cur})", s_rb),
+    ]]
+    try:
+        parsed = json.loads(invoice_record.items_json or "[]")
+    except Exception:
+        parsed = []
+    if not parsed:
+        parsed = [{"description": svc_s, "hsn_code": "996812", "quantity": 1, "unit_value": invoice_record.subtotal or invoice_record.grand_total or 0.0}]
+
+    for idx, it in enumerate(parsed, 1):
+        qty = float(it.get("quantity") if it.get("quantity") is not None else (it.get("qty") or 1.0))
+        uv = float(it.get("unit_value") or 0.0)
+        tv = float(it.get("total_value") or it.get("total") or round(qty * uv, 2))
+        rows.append([
+            Paragraph(str(idx), s_c),
+            Paragraph(str(it.get("description") or svc_s), s_val),
+            Paragraph(str(it.get("hsn_code") or "996812"), s_c),
+            Paragraph(f"{qty:g} {it.get('unit') or ''}".strip(), s_c),
+            Paragraph(f"{uv:,.2f}", s_r),
+            Paragraph(f"{tv:,.2f}", s_r),
+        ])
+
+    sub = float(invoice_record.subtotal or 0.0)
+    add_c = float(invoice_record.additional_charges or 0.0)
+    disc = float(invoice_record.discount_amount or 0.0)
+    tax = float(invoice_record.tax_amount or 0.0)
+    gt = float(invoice_record.grand_total or 0.0)
+    paid = float(invoice_record.paid_amount or 0.0)
+    bal = max(0.0, gt - paid)
+
+    rows.append(["", Paragraph("Subtotal", s_r), "", "", "", Paragraph(f"{sub:,.2f}", s_r)])
+    if add_c > 0:
+        rows.append(["", Paragraph("Additional Charges (Fuel / Handling)", s_r), "", "", "", Paragraph(f"{add_c:,.2f}", s_r)])
+    if disc > 0:
+        rows.append(["", Paragraph("Discount", s_r), "", "", "", Paragraph(f"-{disc:,.2f}", s_r)])
+    rows.append(["", Paragraph(f"Taxes (GST @ {float(invoice_record.tax_rate or 0):g}%)", s_r), "", "", "", Paragraph(f"{tax:,.2f}", s_r)])
+    rows.append(["", Paragraph(f"<b>TOTAL INVOICE AMOUNT ({cur})</b>", s_rb), "", "", "", Paragraph(f"<b>{gt:,.2f}</b>", s_rb)])
+    rows.append(["", Paragraph("Paid Amount", s_r), "", "", "", Paragraph(f"{paid:,.2f}", s_r)])
+    rows.append(["", Paragraph("<b>OUTSTANDING BALANCE</b>", s_rb), "", "", "", Paragraph(f"<b>{bal:,.2f}</b>", s_rb)])
+
+    cw = [USABLE_W * 0.06, USABLE_W * 0.42, USABLE_W * 0.12, USABLE_W * 0.10, USABLE_W * 0.15, USABLE_W * 0.15]
+    items_tbl = Table(rows, colWidths=cw)
+    items_tbl.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f1f5f9")),
+        ("BOX", (0, 0), (-1, -1), 1, colors.HexColor("#cbd5e1")),
+        ("INNERGRID", (0, 0), (-1, len(parsed)), 0.5, colors.HexColor("#e2e8f0")),
+        ("LINEABOVE", (0, len(parsed) + 1), (-1, len(parsed) + 1), 1, colors.HexColor("#94a3b8")),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+    ]))
+    story.append(items_tbl)
+    story.append(Spacer(1, 6))
+
+    story.append(Paragraph(f"<b>Amount in Words:</b> {invoice_record.amount_in_words or num_to_words_inr(gt)}", s_val))
+    story.append(Spacer(1, 8))
+
+    bank_txt = invoice_record.bank_details or f"Account: {comp_name} · Bank / NEFT / UPI on Commercial Invoice Desk"
+    cond_txt = invoice_record.commercial_conditions or invoice_record.declaration_statement or "Standard carriage & payment terms apply."
+    terms_tbl = Table([[
+        [Paragraph("<b>BANK &amp; PAYMENT DETAILS:</b>", s_lbl), Paragraph(bank_txt, s_val)],
+        [Paragraph("<b>COMMERCIAL TERMS &amp; CONDITIONS:</b>", s_lbl), Paragraph(cond_txt, s_val)],
+    ]], colWidths=[USABLE_W * 0.5, USABLE_W * 0.5])
+    terms_tbl.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#cbd5e1")),
+        ("INNERGRID", (0, 0), (-1, -1), 0.75, colors.HexColor("#cbd5e1")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+    ]))
+    story.append(terms_tbl)
+    story.append(Spacer(1, 10))
+    story.append(Paragraph("THIS IS A COMPUTER GENERATED PROFORMA INVOICE", s_foot))
+    doc.build(story)
+    return buf.getvalue()
+
+
+def generate_proforma_invoice_pdf(shipment: Optional[Shipment], branding=None, invoice_record=None, tenant=None) -> bytes:
+    """Generate and return raw PDF bytes for Performa Invoices (both commercial and customs shipment)."""
+    if invoice_record is not None and (getattr(invoice_record, "invoice_type", None) == "commercial_proforma" or shipment is None):
+        return _generate_commercial_proforma_pdf(invoice_record, branding=branding, tenant=tenant)
     import json
     buf = io.BytesIO()
     PAGE_W, PAGE_H = A4
@@ -2072,3 +2256,88 @@ def generate_dispatch_manifest_pdf(
 
 
 
+def generate_quotation_pdf_bytes(
+    *,
+    quote_number: str,
+    version: int,
+    company_name: str,
+    recipient_name: str,
+    recipient_contact: str,
+    origin_country: str,
+    destination_country: str,
+    courier_name: str,
+    service_name: str,
+    estimated_days: str,
+    actual_weight: float,
+    chargeable_weight: float,
+    base_rate: float,
+    fuel_surcharge: float,
+    gst_amount: float,
+    discount_amount: float,
+    final_total: float,
+    currency: str,
+    status: str,
+    verification_status: str,
+    approval_status: str,
+    approver_name: Optional[str] = None,
+    valid_until: Optional[str] = None,
+    commercial_terms: Optional[str] = None,
+    notes: Optional[str] = None,
+) -> bytes:
+    """Generate a customer-facing A4 commercial quotation PDF using ReportLab."""
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=18 * mm, bottomMargin=18 * mm)
+    styles = getSampleStyleSheet()
+    story = [
+        Paragraph(f"<b>{company_name or 'UniEx Express'}</b> — Commercial Quotation", ParagraphStyle("QTITLE", fontName="Helvetica-Bold", fontSize=15, textColor=colors.HexColor("#1d5a28"), spaceAfter=6)),
+        Paragraph(f"Quote <b>#{quote_number}</b> (Version v{version}) · Status: <b>{status.upper()}</b>", ParagraphStyle("QSUB", fontName="Helvetica", fontSize=9.5, textColor=colors.HexColor("#334155"), spaceAfter=12)),
+    ]
+
+    meta_rows = [
+        ["Customer / Lead", f"{recipient_name} ({recipient_contact})"],
+        ["Origin -> Destination", f"{origin_country} -> {destination_country}"],
+        ["Carrier & Service", f"{courier_name} · {service_name} ({estimated_days})"],
+        ["Weight (Actual / Chg)", f"{actual_weight} kg / {chargeable_weight} kg"],
+        ["Valid Until", valid_until or "7 days from issue"],
+        ["Verification / Approval", f"{verification_status} / {approval_status}" + (f" (by {approver_name})" if approver_name else "")],
+    ]
+    meta_table = Table(meta_rows, colWidths=[48 * mm, 126 * mm])
+    meta_table.setStyle(TableStyle([
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
+        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#f8fafc")),
+        ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+        ("PADDING", (0, 0), (-1, -1), 5),
+    ]))
+    story.extend([meta_table, Spacer(1, 14)])
+
+    price_rows = [
+        ["Pricing Component", f"Amount ({currency})"],
+        ["Freight & Base Tariff", f"{base_rate:,.2f}"],
+        ["Fuel Surcharge", f"{fuel_surcharge:,.2f}"],
+        ["Applicable Taxes / GST", f"{gst_amount:,.2f}"],
+        ["Approved Commercial Discount", f"-{discount_amount:,.2f}"],
+        ["Total Payable Amount", f"{final_total:,.2f}"],
+    ]
+    price_table = Table(price_rows, colWidths=[116 * mm, 58 * mm])
+    price_table.setStyle(TableStyle([
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1d5a28")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
+        ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#f0fdf4")),
+        ("ALIGN", (1, 0), (1, -1), "RIGHT"),
+        ("FONTSIZE", (0, 0), (-1, -1), 9),
+        ("PADDING", (0, 0), (-1, -1), 6),
+    ]))
+    story.extend([price_table, Spacer(1, 14)])
+
+    if commercial_terms:
+        story.append(Paragraph(f"<b>Commercial Terms:</b> {commercial_terms}", styles["Normal"]))
+        story.append(Spacer(1, 6))
+    if notes:
+        story.append(Paragraph(f"<b>Notes:</b> {notes}", styles["Normal"]))
+
+    doc.build(story)
+    return buf.getvalue()

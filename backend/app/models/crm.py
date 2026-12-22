@@ -60,6 +60,7 @@ class CRMLead(Base):
     converted_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
 
     created_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    stage_changed_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow, index=True)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 
@@ -174,6 +175,24 @@ class CRMQuotation(Base):
     valid_until = Column(DateTime, nullable=True)
     notes = Column(Text, nullable=True)
     converted_shipment_id = Column(Integer, ForeignKey("shipments.id"), nullable=True)
+    vendor_cost_estimate = Column(Float, nullable=True)
+    gross_margin_amount = Column(Float, nullable=True)
+    gross_margin_pct = Column(Float, nullable=True)
+    requires_margin_approval = Column(Boolean, default=False, nullable=False)
+    margin_floor_status = Column(String(40), nullable=True)
+    margin_verified_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    margin_verified_at = Column(DateTime, nullable=True)
+    version = Column(Integer, default=1, nullable=False)
+    parent_quote_id = Column(Integer, ForeignKey("crm_quotations.id"), nullable=True, index=True)
+    verification_status = Column(String(40), default="pending_verification", nullable=False)
+    approval_status = Column(String(40), default="not_required", nullable=False)
+    approved_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    approved_at = Column(DateTime, nullable=True)
+    override_reason = Column(Text, nullable=True)
+    cost_breakdown_json = Column(Text, nullable=True)
+    commercial_terms = Column(Text, nullable=True)
+    shipment_frequency = Column(String(40), nullable=True)
+    expected_monthly_volume = Column(Integer, nullable=True)
     
     created_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow, index=True)
@@ -181,3 +200,5 @@ class CRMQuotation(Base):
 
     lead = relationship("CRMLead", back_populates="quotations")
     created_by = relationship("User", foreign_keys=[created_by_id])
+    margin_verified_by = relationship("User", foreign_keys=[margin_verified_by_id])
+    approved_by = relationship("User", foreign_keys=[approved_by_id])

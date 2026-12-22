@@ -20,6 +20,40 @@ export interface PartnerAlert {
     name: string;
     issue: string;
 }
+export interface FinanceAlert {
+    severity: 'high' | 'medium' | 'low' | string;
+    category: string;
+    title: string;
+    detail: string;
+    target_route: string;
+}
+export interface FinanceTimelineItem {
+    timestamp: string;
+    type: string;
+    title: string;
+    description: string;
+    actor: string;
+}
+export interface FinanceDashboardFilters {
+    from_date?: string;
+    to_date?: string;
+    payment_status?: string;
+    vendor_code?: string;
+    customer_id?: number;
+    category?: string;
+}
+export interface FinanceBudgetRow {
+    id: number;
+    category: string;
+    fiscal_period: string;
+    allocated_amount: number;
+    spent_amount: number;
+    committed_amount: number;
+    available_amount: number;
+    warning_threshold_pct: number;
+    status: string;
+    notes?: string | null;
+}
 export interface FinanceDashboard {
     total_revenue: number;
     pending_receivables: number;
@@ -28,6 +62,65 @@ export interface FinanceDashboard {
     recent_invoices: InvoiceWidget[];
     recent_payments: PaymentWidget[];
     alerts: PartnerAlert[];
+    total_revenue_received: number;
+    total_payments_received: number;
+    total_pending_receivables: number;
+    total_overdue_payments: number;
+    total_vendor_liabilities: number;
+    total_paid_vendor_bills: number;
+    outstanding_vendor_bills: number;
+    total_approved_proforma_invoices: number;
+    approved_proforma_value_inr: number;
+    total_wallet_balances: number;
+    allocated_budget: number;
+    available_budget: number;
+    accrued_staff_incentives: number;
+    monthly_payment_collection_trend: Array<{
+        month: string;
+        incoming_inr: number;
+        outgoing_inr: number;
+    }>;
+    paid_vs_unpaid_distribution: Array<{
+        status: string;
+        count: number;
+        amount_inr: number;
+    }>;
+    receivables_ageing: Array<{
+        bucket: string;
+        count: number;
+        amount_inr: number;
+    }>;
+    vendor_payment_trend: Array<{
+        month: string;
+        billed_inr: number;
+        paid_inr: number;
+    }>;
+    revenue_vs_expenses: Array<{
+        month: string;
+        revenue_inr: number;
+        vendor_expense_inr: number;
+        incentive_expense_inr?: number;
+    }>;
+    outstanding_vendor_liabilities_by_vendor: Array<{
+        vendor_code: string;
+        vendor_name: string;
+        total_billed_inr: number;
+        balance_inr: number;
+    }>;
+    budget_utilisation: Array<{
+        id: number;
+        category: string;
+        fiscal_period: string;
+        allocated_amount: number;
+        spent_amount: number;
+        committed_amount: number;
+        remaining_amount: number;
+        utilisation_pct: number;
+        warning_threshold_pct: number;
+        status: string;
+    }>;
+    financial_activity_timeline: FinanceTimelineItem[];
+    finance_alerts: FinanceAlert[];
 }
 export interface VendorRateComparisonRow {
     country: string;
@@ -294,7 +387,21 @@ export interface ProfitDecisionMessageOut {
     decision: ProfitDecisionOut;
 }
 export declare const financeApi: {
-    getDashboard: () => Promise<FinanceDashboard>;
+    getDashboard: (filters?: FinanceDashboardFilters) => Promise<FinanceDashboard>;
+    getBudgets: (fiscal_period?: string) => Promise<FinanceBudgetRow[]>;
+    upsertBudget: (payload: {
+        category: string;
+        fiscal_period: string;
+        allocated_amount: number;
+        warning_threshold_pct?: number;
+        notes?: string;
+    }) => Promise<{
+        id: number;
+        category: string;
+        fiscal_period: string;
+        allocated_amount: number;
+        status: string;
+    }>;
     getVendorProfitAnalysis: (params?: VendorProfitAnalysisParams) => Promise<VendorProfitAnalysis>;
     getProfitDecisions: (params?: ProfitDecisionParams) => Promise<ProfitDecisionOut>;
     askProfitDecisionAgent: (payload: ProfitDecisionMessageIn) => Promise<ProfitDecisionMessageOut>;

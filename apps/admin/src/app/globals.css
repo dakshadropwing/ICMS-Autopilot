@@ -960,7 +960,7 @@ table:not(.print-sheet table) {
 .card > .overflow-x-auto:has(> table),
 section[class*="border"] > .overflow-x-auto:has(> table),
 div[class*="border-"][class*="rounded"] > .overflow-x-auto:has(> table),
-div[class*="border "][class*="rounded"] > .overflow-x-auto:has(> table) {
+div[class~="border"][class*="rounded"] > .overflow-x-auto:has(> table) {
   border: none;
   border-radius: inherit;
   box-shadow: none;

@@ -1,6 +1,26 @@
 from fastapi import APIRouter
-from app.api import admin, auth, pricing, shipments, tracking, users, operations, package_categories
-from app.api import payments, documents, support, kyc, business_kyc, coupons, notifications, search, settings as settings_api
+from app.api import (
+    admin,
+    auth,
+    pricing,
+    pricing_console,
+    shipments,
+    tracking,
+    users,
+    operations,
+    package_categories,
+)
+from app.api import (
+    payments,
+    documents,
+    support,
+    kyc,
+    business_kyc,
+    coupons,
+    notifications,
+    search,
+    settings as settings_api,
+)
 from app.api import fulfilment
 from app.api import field
 from app.api import hubs
@@ -37,6 +57,7 @@ from app.api import ai_leads
 from app.api import ai_quotations
 from app.api import ai_support
 from app.api import ai_operations
+from app.api import ai_ops_logistics, ai_hub, ai_sales_crm
 from app.api import ai_pricing
 from app.api import ai_booking
 from app.api import ai_pickup
@@ -66,6 +87,7 @@ api_router.include_router(cms.router)
 api_router.include_router(blog.router)
 api_router.include_router(media.router)
 api_router.include_router(pricing.router)
+api_router.include_router(pricing_console.router)
 api_router.include_router(shipments.router)
 api_router.include_router(tracking.router)
 api_router.include_router(users.router)
@@ -73,7 +95,9 @@ api_router.include_router(admin.router)
 api_router.include_router(operations.router)
 api_router.include_router(package_categories.router)
 api_router.include_router(payments.router)
-api_router.include_router(documents.router)   # /api/shipments/{id}/awb, /invoice, & /documents
+api_router.include_router(
+    documents.router
+)  # /api/shipments/{id}/awb, /invoice, & /documents
 api_router.include_router(support.router)
 api_router.include_router(kyc.router)
 api_router.include_router(business_kyc.router)
@@ -130,9 +154,11 @@ api_router.include_router(developer.router)
 api_router.include_router(settings_api.router)
 # System Announcements & Emergency Broadcasts
 from app.api import announcements
+
 api_router.include_router(announcements.router)
 # SaaS Recurring Billing & Invoices
 from app.api import billing
+
 api_router.include_router(billing.router)
 
 # AI & Operations Extensions (Exceptions, Marketing, Retention, Concierges, Agents & Tools)
@@ -144,6 +170,9 @@ api_router.include_router(ai_leads.router)
 api_router.include_router(ai_quotations.router)
 api_router.include_router(ai_support.router)
 api_router.include_router(ai_operations.router)
+api_router.include_router(ai_ops_logistics.router)
+api_router.include_router(ai_hub.router)
+api_router.include_router(ai_sales_crm.router)
 api_router.include_router(ai_pricing.router)
 api_router.include_router(ai_booking.router)
 api_router.include_router(ai_pickup.router)
@@ -165,4 +194,3 @@ api_router.include_router(ai_control.router)
 api_router.include_router(automations.router)
 api_router.include_router(quotations.router)
 api_router.include_router(webhooks.router)
-

@@ -24,6 +24,23 @@ class UserOut(BaseModel):
     current_lat: Optional[float] = None
     current_lng: Optional[float] = None
     mfa_enabled: Optional[bool] = False
+    address: Optional[str] = None
+
+    # Staff Management metadata
+    employee_code: Optional[str] = None
+    department: Optional[str] = None
+    designation: Optional[str] = None
+    employment_type: Optional[str] = None
+    employment_status: Optional[str] = None
+    joining_date: Optional[datetime.datetime] = None
+    reporting_manager_id: Optional[int] = None
+    reporting_manager_name: Optional[str] = None
+    profile_image_url: Optional[str] = None
+    identification_ref: Optional[str] = None
+    archived_at: Optional[datetime.datetime] = None
+    suspended_reason: Optional[str] = None
+    last_active_at: Optional[datetime.datetime] = None
+    updated_at: Optional[datetime.datetime] = None
 
     # B2B Credit facility
     credit_limit: Optional[float] = 0.0
@@ -81,6 +98,8 @@ class StaffUpdate(BaseModel):
     credit_used: Optional[float] = None
     credit_expiry: Optional[datetime.datetime] = None
     is_credit_approved: Optional[bool] = None
+    deactivation_resolution: Optional[str] = None
+    reassign_to_executive_id: Optional[int] = None
 
 
 

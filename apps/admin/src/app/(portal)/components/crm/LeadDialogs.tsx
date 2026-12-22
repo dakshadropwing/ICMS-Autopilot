@@ -16,10 +16,11 @@ import {
   Trash2,
   UserCheck,
   Send,
+  AlertTriangle,
 } from "lucide-react";
 import { Button, cn } from "@uniex/shared-ui";
 import { useRouter } from "next/navigation";
-import { crmApi, type CRMActivity, type CRMLead } from "@/lib/api";
+import { crmApi, type CRMActivity, type CRMLead, type CrmStaffMember, type LeadDuplicateMatch } from "@/lib/api";
 import DialogFrame from "./CrmDialogFrame";
 import {
   Avatar,
@@ -33,8 +34,12 @@ import {
   stageTone,
 } from "./CrmDashboardPanels";
 import {
+  BUSINESS_TYPES,
+  LEAD_PRIORITIES,
   LEAD_SOURCES,
   LEAD_STAGES,
+  LOGISTICS_SERVICES,
+  SHIPMENT_FREQUENCIES,
   leadFormValues,
   validateLeadForm,
   leadErrorMessage,
@@ -45,10 +50,12 @@ import { leadControlClass } from "./LeadsWorkspace";
 
 export function LeadFormDialog({
   lead,
+  staff = [],
   onClose,
   onSave,
 }: {
   lead?: CRMLead;
+  staff?: CrmStaffMember[];
   onClose: () => void;
   onSave: (values: LeadFormValues) => Promise<void>;
 }) {
@@ -56,9 +63,28 @@ export function LeadFormDialog({
   const [errors, setErrors] = useState<
     Partial<Record<keyof LeadFormValues, string>>
   >({});
+  const [duplicates, setDuplicates] = useState<LeadDuplicateMatch[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const prefix = lead ? `edit-lead-${lead.id}` : "new-lead";
+
+  const checkDuplicates = async (nextValues: LeadFormValues) => {
+    if (!nextValues.phone.trim() && !nextValues.email.trim() && !nextValues.company_name.trim()) {
+      setDuplicates([]);
+      return;
+    }
+    try {
+      const res = await crmApi.checkLeadDuplicates({
+        phone: nextValues.phone.trim() || undefined,
+        email: nextValues.email.trim() || undefined,
+        company_name: nextValues.company_name.trim() || undefined,
+        exclude_lead_id: lead?.id,
+      });
+      setDuplicates(res.matches || []);
+    } catch {
+      /* non-fatal hint */
+    }
+  };
   const change = <K extends keyof LeadFormValues>(
     key: K,
     value: LeadFormValues[K],
@@ -163,29 +189,62 @@ export function LeadFormDialog({
             {error}
           </p>
         )}
+        {duplicates.length > 0 && (
+          <div
+            data-testid="lead-duplicate-warning"
+            role="status"
+            className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+          >
+            <div className="flex items-center gap-1.5 font-semibold">
+              <AlertTriangle size={14} aria-hidden="true" />
+              <span>Potential duplicate lead(s) detected:</span>
+            </div>
+            <ul className="mt-1 space-y-0.5 pl-5 list-disc">
+              {duplicates.map((d) => (
+                <li key={d.id}>
+                  #{d.id} {d.full_name} ({d.company_name || d.phone}) · {d.pipeline_stage} — {d.match_reason}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <fieldset
           disabled={saving}
           className="grid grid-cols-1 gap-3 @lg:grid-cols-2"
         >
           {field(
+            "company_name",
+            "Company or individual name",
+            input("company_name", "text", "e.g. ABC Exports"),
+          )}
+          {field(
             "full_name",
-            "Full name *",
+            "Contact person *",
             input("full_name", "text", "e.g. Ramesh Patel"),
           )}
+          <div onBlur={() => void checkDuplicates(values)}>
+            {field(
+              "phone",
+              "Phone number *",
+              input("phone", "tel", "+91 98765 43210"),
+            )}
+          </div>
+          <div onBlur={() => void checkDuplicates(values)}>
+            {field(
+              "email",
+              "Email address",
+              input("email", "email", "client@company.com"),
+            )}
+          </div>
           {field(
-            "phone",
-            "Phone number *",
-            input("phone", "tel", "+91 98765 43210"),
+            "city",
+            "City / pickup hub",
+            input("city", "text", "e.g. Mumbai"),
           )}
           {field(
-            "email",
-            "Email address",
-            input("email", "email", "client@company.com"),
-          )}
-          {field(
-            "company_name",
-            "Company name",
-            input("company_name", "text", "Company or organisation"),
+            "address",
+            "Address",
+            input("address", "text", "Street / industrial estate"),
           )}
           {field(
             "source",
@@ -202,6 +261,122 @@ export function LeadFormDialog({
                 </option>
               ))}
             </select>,
+          )}
+          {field(
+            "business_type",
+            "Business type",
+            <select
+              id={`${prefix}-business_type`}
+              value={values.business_type}
+              onChange={(e) => change("business_type", e.target.value)}
+              className={cn(leadControlClass, "w-full")}
+            >
+              {BUSINESS_TYPES.map((bt) => (
+                <option key={bt} value={bt}>
+                  {bt[0].toUpperCase() + bt.slice(1)}
+                </option>
+              ))}
+            </select>,
+          )}
+          {field(
+            "preferred_service",
+            "Required logistics service",
+            <select
+              id={`${prefix}-preferred_service`}
+              value={values.preferred_service}
+              onChange={(e) => change("preferred_service", e.target.value)}
+              className={cn(leadControlClass, "w-full")}
+            >
+              {LOGISTICS_SERVICES.map((svc) => (
+                <option key={svc} value={svc}>
+                  {svc}
+                </option>
+              ))}
+            </select>,
+          )}
+          {field(
+            "origin_country",
+            "Origin country",
+            input("origin_country", "text", "India"),
+          )}
+          {field(
+            "destination_country",
+            "Primary destination",
+            input("destination_country", "text", "e.g. UAE / Dubai"),
+          )}
+          {field(
+            "preferred_destination_countries",
+            "Destination lanes",
+            input("preferred_destination_countries", "text", "e.g. UAE, USA, UK"),
+          )}
+          {field(
+            "expected_monthly_shipments",
+            "Expected shipments / month",
+            input("expected_monthly_shipments", "number"),
+          )}
+          {field(
+            "expected_shipment_volume",
+            "Expected weight volume (KG)",
+            input("expected_shipment_volume", "number"),
+          )}
+          {field(
+            "shipment_frequency",
+            "Shipment frequency",
+            <select
+              id={`${prefix}-shipment_frequency`}
+              value={values.shipment_frequency}
+              onChange={(e) => change("shipment_frequency", e.target.value)}
+              className={cn(leadControlClass, "w-full")}
+            >
+              {SHIPMENT_FREQUENCIES.map((freq) => (
+                <option key={freq} value={freq}>
+                  {freq}
+                </option>
+              ))}
+            </select>,
+          )}
+          {field(
+            "estimated_monthly_value",
+            "Est. monthly value (₹)",
+            input("estimated_monthly_value", "number"),
+          )}
+          {field(
+            "assigned_user_id",
+            "Assigned sales employee",
+            <select
+              id={`${prefix}-assigned_user_id`}
+              value={values.assigned_user_id}
+              onChange={(e) => change("assigned_user_id", e.target.value)}
+              className={cn(leadControlClass, "w-full")}
+            >
+              <option value="">Unassigned</option>
+              {staff.map((m) => (
+                <option key={m.id} value={String(m.id)}>
+                  {m.full_name} ({m.role})
+                </option>
+              ))}
+            </select>,
+          )}
+          {field(
+            "priority",
+            "Priority",
+            <select
+              id={`${prefix}-priority`}
+              value={values.priority}
+              onChange={(e) => change("priority", e.target.value)}
+              className={cn(leadControlClass, "w-full")}
+            >
+              {LEAD_PRIORITIES.map((priority) => (
+                <option key={priority} value={priority}>
+                  {priority[0].toUpperCase() + priority.slice(1)}
+                </option>
+              ))}
+            </select>,
+          )}
+          {field(
+            "next_follow_up_at",
+            "Follow-up date",
+            input("next_follow_up_at", "date"),
           )}
           {lead &&
             field(
@@ -220,61 +395,20 @@ export function LeadFormDialog({
                 ))}
               </select>,
             )}
-          {lead &&
-            field(
-              "priority",
-              "Priority",
-              <select
-                id={`${prefix}-priority`}
-                value={values.priority}
-                onChange={(e) => change("priority", e.target.value)}
-                className={cn(leadControlClass, "w-full")}
-              >
-                {["low", "medium", "high", "urgent"].map((priority) => (
-                  <option key={priority} value={priority}>
-                    {priority[0].toUpperCase() + priority.slice(1)}
-                  </option>
-                ))}
-              </select>,
+          <div className="@lg:col-span-2">
+            {field(
+              "notes",
+              "Customer requirements & notes",
+              <textarea
+                id={`${prefix}-notes`}
+                rows={3}
+                value={values.notes}
+                placeholder="Requirements, commodities, SLA targets..."
+                onChange={(e) => change("notes", e.target.value)}
+                className={cn(leadControlClass, "w-full resize-y")}
+              />,
             )}
-          {field(
-            "expected_monthly_shipments",
-            "Est. monthly shipments",
-            input("expected_monthly_shipments", "number"),
-          )}
-          {field(
-            "estimated_monthly_value",
-            "Est. monthly value (₹)",
-            input("estimated_monthly_value", "number"),
-          )}
-          {lead && (
-            <div className="@lg:col-span-2">
-              {field(
-                "preferred_destination_countries",
-                "Preferred destination countries",
-                input(
-                  "preferred_destination_countries",
-                  "text",
-                  "e.g. USA, UK, UAE",
-                ),
-              )}
-            </div>
-          )}
-          {lead && (
-            <div className="@lg:col-span-2">
-              {field(
-                "notes",
-                "Notes / requirements",
-                <textarea
-                  id={`${prefix}-notes`}
-                  rows={3}
-                  value={values.notes}
-                  onChange={(e) => change("notes", e.target.value)}
-                  className={cn(leadControlClass, "w-full resize-y")}
-                />,
-              )}
-            </div>
-          )}
+          </div>
         </fieldset>
         <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border-soft)] pt-3">
           <Button
@@ -473,13 +607,25 @@ export function LeadDetailDialog({
         </div>
         <dl className="grid grid-cols-2 gap-3 rounded-lg bg-[var(--bg-hover)] p-3 @xl:grid-cols-4">
           {[
+            ["Lead ID", `#${lead.id}`],
             ["Source", lead.source || "—"],
             ["Stage", lead.pipeline_stage],
+            ["Priority", (lead.priority || "medium").toUpperCase()],
+            ["Service", lead.preferred_service || "Standard Express"],
             [
-              "Est. monthly shipments",
-              num.format(lead.expected_monthly_shipments ?? 0),
+              "Origin -> Dest",
+              `${lead.city || lead.origin_country || "India"} -> ${lead.destination_country || lead.preferred_destination_countries || "—"}`,
             ],
-            ["Est. monthly value", formatInr(lead.estimated_monthly_value)],
+            [
+              "Est. volume",
+              `${num.format(lead.expected_monthly_shipments ?? 0)}/mo · ${lead.expected_shipment_volume ?? 1} kg`,
+            ],
+            ["Est. value", formatInr(lead.estimated_monthly_value)],
+            [
+              "Next follow-up",
+              lead.next_follow_up_at ? lead.next_follow_up_at.slice(0, 10) : "Not scheduled",
+            ],
+            ["Created", formatLeadTimestamp(lead.created_at)],
           ].map(([label, value]) => (
             <div key={label} className="min-w-0">
               <dt className="text-xs text-[var(--text-subtle)]">{label}</dt>
@@ -575,17 +721,47 @@ export function LeadConfirmationDialog({
   lead: CRMLead;
   kind: "delete" | "convert";
   onClose: () => void;
-  onConfirm: () => Promise<void>;
+  onConfirm: (existingCustomerId?: number) => Promise<void>;
 }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [matchedCustomer, setMatchedCustomer] = useState<{
+    id: number;
+    full_name: string | null;
+    company_name?: string | null;
+    email: string;
+    matched_on: string[];
+  } | null>(null);
+  const [reuseExisting, setReuseExisting] = useState(true);
   const deleting = kind === "delete";
+
+  useEffect(() => {
+    if (deleting) return;
+    let alive = true;
+    crmApi
+      .checkCustomerDuplicates?.({
+        email: lead.email || undefined,
+        phone: lead.phone || undefined,
+        company_name: lead.company_name || undefined,
+        full_name: lead.full_name || undefined,
+      })
+      .then((res) => {
+        if (alive && res?.has_duplicates && res.matches.length > 0) {
+          setMatchedCustomer(res.matches[0]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [deleting, lead.email, lead.phone, lead.company_name, lead.full_name]);
+
   const confirm = async () => {
     if (saving) return;
     setSaving(true);
     setError("");
     try {
-      await onConfirm();
+      await onConfirm(matchedCustomer && reuseExisting ? matchedCustomer.id : undefined);
     } catch (reason) {
       setError(
         leadErrorMessage(
@@ -603,7 +779,7 @@ export function LeadConfirmationDialog({
       subtitle={
         deleting
           ? "This action cannot be undone."
-          : "Preserve the opportunity and its activity history."
+          : "Preserve the opportunity, quotations, and activity history."
       }
       onClose={onClose}
       busy={saving}
@@ -624,11 +800,29 @@ export function LeadConfirmationDialog({
           ) : (
             <>
               Link or create a registered customer account for{" "}
-              <strong>{lead.full_name}</strong> ({lead.phone}), keeping all
+              <strong>{lead.company_name || lead.full_name}</strong> ({lead.phone}), keeping all
               quotations and activity history.
             </>
           )}
         </p>
+        {!deleting && matchedCustomer && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200 space-y-2">
+            <div className="flex items-center gap-1.5 font-semibold">
+              <AlertTriangle size={14} />
+              <span>
+                Existing Customer Match (#{matchedCustomer.id} {matchedCustomer.company_name || matchedCustomer.full_name} · {matchedCustomer.email})
+              </span>
+            </div>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={reuseExisting}
+                onChange={(e) => setReuseExisting(e.target.checked)}
+              />
+              <span>Reuse existing customer record (avoid creating duplicate)</span>
+            </label>
+          </div>
+        )}
         {error && (
           <p
             role="alert"
@@ -654,7 +848,7 @@ export function LeadConfirmationDialog({
             loading={saving}
             onClick={() => void confirm()}
           >
-            {deleting ? "Yes, delete" : "Confirm conversion"}
+            {deleting ? "Yes, delete" : matchedCustomer && reuseExisting ? "Link Existing Customer" : "Confirm conversion"}
           </Button>
         </div>
       </div>

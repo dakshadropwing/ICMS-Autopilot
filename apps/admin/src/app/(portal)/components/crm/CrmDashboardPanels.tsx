@@ -171,10 +171,12 @@ const STAGE_TONE: Record<string, Tone> = {
   New: 'sky',
   Contacted: 'indigo',
   Qualified: 'violet',
+  'Proposal Required': 'amber',
   'Requirement Identified': 'amber',
   'Quotation Sent': 'orange',
   Negotiation: 'teal',
   Won: 'brand',
+  Converted: 'brand',
   Lost: 'red',
 };
 

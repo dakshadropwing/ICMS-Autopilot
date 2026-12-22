@@ -1,72 +1,66 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from "react";
-import { useAuth } from "@/contexts/AuthContext";
-import { getApiBaseUrl, isDevelopmentEnvironment } from "@/lib/api";
-import PageIntro from "./PageIntro";
-import Customer360Modal from "./crm/Customer360Modal";
-import PortalModal from "./PortalModal";
-import { IconChip, Tone } from "./crm/CrmDashboardPanels";
+import React, { useEffect, useState, useCallback } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
 import {
-  AlertCircle, CheckCircle, Clock, Filter, RefreshCw, Search, UserX, Users, X,
-  CreditCard, Check, Loader2, Calendar, ShieldCheck
-} from "lucide-react";
+  crmApi,
+  getApiBaseUrl,
+  isDevelopmentEnvironment,
+  type CRMCustomerRow,
+  type CustomerDashboardSummary,
+  type CustomerDuplicateMatch,
+  type CrmStaffMember,
+} from '@/lib/api';
+import PageIntro from './PageIntro';
+import Customer360Modal from './crm/Customer360Modal';
+import PortalModal from './PortalModal';
+import SectionCrmAIAssistant from '@/components/sales-crm/SectionCrmAIAssistant';
+import { IconChip, Tone } from './crm/CrmDashboardPanels';
+import {
+  AlertCircle,
+  AlertTriangle,
+  Archive,
+  Briefcase,
+  Check,
+  CheckCircle,
+  Clock,
+  CreditCard,
+  Download,
+  FileText,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Search,
+  UserCheck,
+  Users,
+  UserX,
+} from 'lucide-react';
 
-export interface AdminUser {
-  id: number;
-  email: string;
-  full_name: string | null;
-  phone: string | null;
-  role: string;
-  hub_id?: number | null;
-  hub_name?: string | null;
-  hub_code?: string | null;
-  is_active: boolean;
-  is_verified: boolean;
-  created_at: string;
-  credit_limit?: number;
-  credit_used?: number;
-  credit_balance?: number;
-  credit_expiry?: string | null;
-  is_credit_approved?: boolean;
-}
-
-const formatLabel = (s: string) => {
-  if (!s) return "";
-  const special: Record<string, string> = { 
-    ndr: "NDR", 
-    awb_generated: "AWB Generated",
-    return_to_origin: "Return to Origin",
-    rto: "RTO"
-  };
-  const key = s.toLowerCase();
-  if (special[key]) return special[key];
-  return s.split("_").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-};
+export type AdminUser = CRMCustomerRow;
 
 async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+    'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
   };
 
   const primaryBaseUrl = getApiBaseUrl();
-  const method = (options.method || "GET").toUpperCase();
-  const isSafeMethod = method === "GET";
+  const method = (options.method || 'GET').toUpperCase();
+  const isSafeMethod = method === 'GET';
 
   let res: Response;
   try {
     res = await fetch(`${primaryBaseUrl}${path}`, { ...options, headers });
   } catch (primaryErr: any) {
-    if (isSafeMethod && isDevelopmentEnvironment() && primaryBaseUrl !== "http://localhost:8000") {
+    if (isSafeMethod && isDevelopmentEnvironment() && primaryBaseUrl !== 'http://localhost:8000') {
       try {
         res = await fetch(`http://localhost:8000${path}`, { ...options, headers });
       } catch {
-        throw new Error("Unable to connect to server. Please check your network connection or try again.");
+        throw new Error('Unable to connect to server. Please check your network connection or try again.');
       }
     } else {
-      if (primaryErr instanceof TypeError || primaryErr?.name === "TypeError") {
-        throw new Error("Unable to connect to server. Please check your network connection or try again.");
+      if (primaryErr instanceof TypeError || primaryErr?.name === 'TypeError') {
+        throw new Error('Unable to connect to server. Please check your network connection or try again.');
       }
       throw primaryErr;
     }
@@ -75,16 +69,16 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
     let detail = `HTTP ${res.status}`;
     try {
       const err = await res.json();
-      if (typeof err.detail === "string") {
+      if (typeof err.detail === 'string') {
         detail = err.detail;
       } else if (Array.isArray(err.detail)) {
-        detail = err.detail.map((d: any) => d.msg || JSON.stringify(d)).join(", ");
-      } else if (err.detail && typeof err.detail === "object") {
+        detail = err.detail.map((d: any) => d.msg || JSON.stringify(d)).join(', ');
+      } else if (err.detail && typeof err.detail === 'object') {
         detail = err.detail.msg || JSON.stringify(err.detail);
       } else {
         detail = err.message || JSON.stringify(err);
       }
-    } catch { }
+    } catch {}
     throw new Error(detail);
   }
   if (res.status === 204) return undefined as T;
@@ -92,32 +86,133 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
 }
 
 export default function CustomersSection() {
-  const [users, setUsers] = useState<AdminUser[]>([]);
+  const { user } = useAuth();
+  const role = (user?.role || '').toLowerCase();
+  const canWrite = ['superadmin', 'admin', 'crm', 'marketing'].includes(role);
+  const isAdmin = ['superadmin', 'admin'].includes(role);
+
+  const [users, setUsers] = useState<CRMCustomerRow[]>([]);
+  const [summary, setSummary] = useState<CustomerDashboardSummary | null>(null);
+  const [staffList, setStaffList] = useState<CrmStaffMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+
   const [searchQ, setSearchQ] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [cityFilter, setCityFilter] = useState('');
+  const [bizTypeFilter, setBizTypeFilter] = useState('');
+  const [managerFilter, setManagerFilter] = useState('');
+  const [statusTab, setStatusTab] = useState<
+    'all' | 'active' | 'inactive' | 'archived' | 'active_quotes' | 'ongoing' | 'followup'
+  >('all');
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
 
-  const [colFilters, setColFilters] = useState({
-    email: '',
-    name: '',
-    phone: '',
-    status: '',
-  });
   const [sortField, setSortField] = useState<string>('created_at');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
+  // Create Customer Modal state
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    company_name: '',
+    full_name: '',
+    email: '',
+    phone: '',
+    business_type: 'exporter',
+    industry: '',
+    city: '',
+    state: '',
+    country: 'India',
+    address: '',
+    billing_info: '',
+    business_requirements: '',
+    customer_preferences: '',
+    commercial_terms: '',
+    account_manager_id: '',
+    internal_notes: '',
+  });
+  const [createDupes, setCreateDupes] = useState<CustomerDuplicateMatch[]>([]);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
+
   // Credit Facility State
-  const [creditCustomer, setCreditCustomer] = useState<AdminUser | null>(null);
+  const [creditCustomer, setCreditCustomer] = useState<CRMCustomerRow | null>(null);
   const [creditLimitInput, setCreditLimitInput] = useState<string>('50000');
   const [creditExpiryInput, setCreditExpiryInput] = useState<string>('');
   const [isApprovedInput, setIsApprovedInput] = useState<boolean>(true);
   const [savingCredit, setSavingCredit] = useState<boolean>(false);
   const [creditSaveError, setCreditSaveError] = useState<string>('');
 
-  const openCreditModal = (u: AdminUser) => {
+  const load = useCallback(() => {
+    setLoading(true);
+    setError('');
+    Promise.all([
+      crmApi.listCustomers({ limit: 500 }),
+      crmApi.getCustomersSummary?.().catch(() => null),
+      crmApi.listStaff?.().catch(() => []),
+    ])
+      .then(([rows, sum, staff]) => {
+        setUsers((rows || []) as CRMCustomerRow[]);
+        if (sum) setSummary(sum);
+        setStaffList(staff || []);
+      })
+      .catch(() =>
+        apiFetch<CRMCustomerRow[]>('/api/admin/users?role=customer&limit=500').then((all) =>
+          setUsers(all.filter((u) => u.role === 'customer')),
+        ),
+      )
+      .catch((e) => setError(e.message || 'Failed to load customers'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    if (!showCreateModal) return;
+    const { email, phone, company_name } = createForm;
+    if (!email.trim() && !phone.trim() && !company_name.trim()) {
+      setCreateDupes([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      crmApi
+        .checkCustomerDuplicates?.({
+          email: email.trim() || undefined,
+          phone: phone.trim() || undefined,
+          company_name: company_name.trim() || undefined,
+        })
+        .then((res) => setCreateDupes(res?.matches || []))
+        .catch(() => {});
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [showCreateModal, createForm]);
+
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortOrder('asc');
+    }
+  };
+
+  const handleStatusChange = async (u: CRMCustomerRow, nextStatus: 'active' | 'inactive' | 'archived') => {
+    setTogglingId(u.id);
+    setError('');
+    try {
+      await crmApi.updateCustomerStatus(u.id, nextStatus);
+      setSuccessMsg(`Customer #${u.id} marked ${nextStatus}.`);
+      load();
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to update customer status');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const openCreditModal = (u: CRMCustomerRow) => {
     setCreditCustomer(u);
     setCreditLimitInput(String(u.credit_limit ?? 50000));
     setCreditExpiryInput(u.credit_expiry ? u.credit_expiry.slice(0, 10) : '');
@@ -130,7 +225,7 @@ export default function CustomersSection() {
     setSavingCredit(true);
     setCreditSaveError('');
     try {
-      const res = await apiFetch<AdminUser>(`/api/admin/users/${creditCustomer.id}`, {
+      const res = await apiFetch<CRMCustomerRow>(`/api/admin/users/${creditCustomer.id}`, {
         method: 'PATCH',
         body: JSON.stringify({
           credit_limit: parseFloat(creditLimitInput) || 0,
@@ -138,7 +233,7 @@ export default function CustomersSection() {
           is_credit_approved: isApprovedInput,
         }),
       });
-      setUsers(prev => prev.map(u => (u.id === res.id ? { ...u, ...res } : u)));
+      setUsers((prev) => prev.map((u) => (u.id === res.id ? { ...u, ...res } : u)));
       setCreditCustomer(null);
     } catch (err: any) {
       setCreditSaveError(err.message || 'Failed to update credit account');
@@ -147,111 +242,164 @@ export default function CustomersSection() {
     }
   };
 
-  const load = useCallback(() => {
-    setLoading(true); setError('');
-    apiFetch<AdminUser[]>('/api/admin/users')
-      .then((all) => setUsers(all.filter((u) => u.role === 'customer')))
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
-
-  const handleSort = (field: string) => {
-    if (sortField === field) {
-      setSortOrder(prev => (prev === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortField(field);
-      setSortOrder('asc');
-    }
-  };
-
-  const handleToggleActive = async (u: AdminUser) => {
-    setTogglingId(u.id);
+  const handleCreateCustomer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreating(true);
+    setCreateError('');
     try {
-      await apiFetch(`/api/admin/users/${u.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ is_active: !u.is_active }),
+      const created = await crmApi.createCustomer({
+        company_name: createForm.company_name.trim() || undefined,
+        full_name: createForm.full_name.trim(),
+        email: createForm.email.trim(),
+        phone: createForm.phone.trim() || undefined,
+        business_type: createForm.business_type || undefined,
+        industry: createForm.industry.trim() || undefined,
+        city: createForm.city.trim() || undefined,
+        state: createForm.state.trim() || undefined,
+        country: createForm.country.trim() || 'India',
+        address: createForm.address.trim() || undefined,
+        billing_info: createForm.billing_info.trim() || undefined,
+        business_requirements: createForm.business_requirements.trim() || undefined,
+        customer_preferences: createForm.customer_preferences.trim() || undefined,
+        commercial_terms: createForm.commercial_terms.trim() || undefined,
+        account_manager_id: createForm.account_manager_id ? Number(createForm.account_manager_id) : undefined,
+        internal_notes: createForm.internal_notes.trim() || undefined,
       });
+      setShowCreateModal(false);
+      setCreateForm({
+        company_name: '', full_name: '', email: '', phone: '', business_type: 'exporter',
+        industry: '', city: '', state: '', country: 'India', address: '', billing_info: '',
+        business_requirements: '', customer_preferences: '', commercial_terms: '',
+        account_manager_id: '', internal_notes: '',
+      });
+      setSuccessMsg(`Created Customer #${created.id} (${created.company_name || created.full_name}).`);
       load();
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to update customer status');
+    } catch (err: any) {
+      setCreateError(err?.message || 'Failed to create customer');
     } finally {
-      setTogglingId(null);
+      setCreating(false);
     }
   };
 
-  const totalCustomers = users.length;
-  const activeCustomers = users.filter((u) => u.is_active).length;
-  const inactiveCustomers = users.filter((u) => !u.is_active).length;
-  const newCustomers = users.filter((u) => {
-    if (!u.created_at) return false;
-    const d = new Date(u.created_at);
-    return Date.now() - d.getTime() < 30 * 24 * 60 * 60 * 1000;
-  }).length;
+  const handleExportCsv = () => {
+    const url = crmApi.getCustomersExportUrl({
+      query: searchQ.trim() || undefined,
+      status: statusTab === 'active' || statusTab === 'inactive' || statusTab === 'archived' ? statusTab : undefined,
+      city: cityFilter.trim() || undefined,
+    });
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  // Fallback KPI calculation if summary API wasn't loaded
+  const totalCustomers = summary?.total_customers ?? users.length;
+  const activeCustomers = summary?.active_customers ?? users.filter((u) => u.is_active && u.customer_status !== 'archived').length;
+  const inactiveCustomers = summary?.inactive_customers ?? users.filter((u) => !u.is_active && u.customer_status !== 'archived').length;
+  const archivedCustomers = summary?.archived_customers ?? users.filter((u) => u.customer_status === 'archived').length;
+  const newCustomers = summary?.recently_added ?? users.filter((u) => u.created_at && Date.now() - new Date(u.created_at).getTime() < 30 * 86400000).length;
+  const activeQuotesCustomers = summary?.with_active_quotations ?? users.filter((u) => (u.active_quotes_count ?? 0) > 0).length;
+  const ongoingCustomers = summary?.with_ongoing_business ?? users.filter((u) => Boolean(u.ongoing_business)).length;
+  const followupCustomers = summary?.requiring_followup ?? users.filter((u) => Boolean(u.requires_followup)).length;
 
   const customerKpis: { label: string; value: number; icon: any; tone: Tone }[] = [
     { label: 'Total Customers', value: totalCustomers, icon: Users, tone: 'indigo' },
     { label: 'Active Accounts', value: activeCustomers, icon: CheckCircle, tone: 'brand' },
-    { label: 'Inactive / Suspended', value: inactiveCustomers, icon: UserX, tone: 'red' },
-    { label: 'New (Last 30 Days)', value: newCustomers, icon: Clock, tone: 'sky' },
+    { label: 'Inactive / Archived', value: inactiveCustomers + archivedCustomers, icon: UserX, tone: 'red' },
+    { label: 'Added (30d)', value: newCustomers, icon: Clock, tone: 'sky' },
+    { label: 'Active Quotations', value: activeQuotesCustomers, icon: FileText, tone: 'amber' },
+    { label: 'Ongoing Business', value: ongoingCustomers, icon: Briefcase, tone: 'brand' },
+    { label: 'Needs Follow-up', value: followupCustomers, icon: AlertCircle, tone: 'red' },
   ];
 
-  const CUSTOMER_TABS: { id: 'all' | 'active' | 'inactive'; label: string; count: number }[] = [
+  const CUSTOMER_TABS: { id: typeof statusTab; label: string; count: number }[] = [
     { id: 'all', label: 'All Customers', count: totalCustomers },
-    { id: 'active', label: 'Active Accounts', count: activeCustomers },
-    { id: 'inactive', label: 'Inactive / Suspended', count: inactiveCustomers },
+    { id: 'active', label: 'Active', count: activeCustomers },
+    { id: 'inactive', label: 'Inactive', count: inactiveCustomers },
+    { id: 'archived', label: 'Archived', count: archivedCustomers },
+    { id: 'active_quotes', label: 'Active Quotes', count: activeQuotesCustomers },
+    { id: 'ongoing', label: 'Ongoing Business', count: ongoingCustomers },
+    { id: 'followup', label: 'Needs Follow-up', count: followupCustomers },
   ];
 
   const filtered = users.filter((u) => {
-    if (statusFilter === 'active' && !u.is_active) return false;
-    if (statusFilter === 'inactive' && u.is_active) return false;
-    if (searchQ && !((u.email ?? '') + (u.full_name ?? '') + (u.phone ?? '')).toLowerCase().includes(searchQ.trim().toLowerCase())) return false;
-    if (colFilters.email && !(u.email ?? '').toLowerCase().includes(colFilters.email.trim().toLowerCase())) return false;
-    if (colFilters.name && !(u.full_name ?? '').toLowerCase().includes(colFilters.name.trim().toLowerCase())) return false;
-    if (colFilters.phone && !(u.phone ?? '').toLowerCase().includes(colFilters.phone.trim().toLowerCase())) return false;
-    if (colFilters.status && (colFilters.status === 'active' ? !u.is_active : u.is_active)) return false;
+    if (statusTab === 'active' && (!u.is_active || u.customer_status === 'archived')) return false;
+    if (statusTab === 'inactive' && (u.is_active || u.customer_status === 'archived')) return false;
+    if (statusTab === 'archived' && u.customer_status !== 'archived') return false;
+    if (statusTab === 'active_quotes' && (u.active_quotes_count ?? 0) === 0) return false;
+    if (statusTab === 'ongoing' && !u.ongoing_business) return false;
+    if (statusTab === 'followup' && !u.requires_followup) return false;
+    if (cityFilter && !(u.city || '').toLowerCase().includes(cityFilter.trim().toLowerCase())) return false;
+    if (bizTypeFilter && (u.business_type || '').toLowerCase() !== bizTypeFilter.toLowerCase()) return false;
+    if (managerFilter && String(u.account_manager_id || '') !== managerFilter) return false;
+    if (searchQ) {
+      const hay = [u.id, u.company_name, u.full_name, u.email, u.phone, u.industry, u.city, u.address]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (!hay.includes(searchQ.trim().toLowerCase())) return false;
+    }
     return true;
   });
 
   const sortedCustomers = [...filtered].sort((a, b) => {
-    let valA: any;
-    let valB: any;
-
     switch (sortField) {
-      case 'email': valA = a.email || ''; valB = b.email || ''; break;
-      case 'name': valA = a.full_name || ''; valB = b.full_name || ''; break;
-      case 'phone': valA = a.phone || ''; valB = b.phone || ''; break;
-      case 'status': valA = a.is_active ? 1 : 0; valB = b.is_active ? 1 : 0; return sortOrder === 'asc' ? valA - valB : valB - valA;
+      case 'company': {
+        const va = (a.company_name || a.full_name || '').toLowerCase();
+        const vb = (b.company_name || b.full_name || '').toLowerCase();
+        return sortOrder === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+      }
+      case 'value':
+        return sortOrder === 'asc'
+          ? (a.total_business_value || 0) - (b.total_business_value || 0)
+          : (b.total_business_value || 0) - (a.total_business_value || 0);
       case 'created_at':
-      default:
-        valA = new Date(a.created_at || 0).getTime();
-        valB = new Date(b.created_at || 0).getTime();
-        return sortOrder === 'asc' ? valA - valB : valB - valA;
+      default: {
+        const da = new Date(a.created_at || 0).getTime();
+        const db = new Date(b.created_at || 0).getTime();
+        return sortOrder === 'asc' ? da - db : db - da;
+      }
     }
-
-    const strA = String(valA).toLowerCase();
-    const strB = String(valB).toLowerCase();
-    return sortOrder === 'asc' ? strA.localeCompare(strB) : strB.localeCompare(strA);
   });
-
-  const activeFilterCount = Object.values(colFilters).filter(Boolean).length;
-  const activeCustomersCount = users.filter((u) => u.is_active).length;
-  const inactiveCustomersCount = users.length - activeCustomersCount;
 
   return (
     <div className="crm-smooth flex flex-col gap-6">
       <PageIntro
         icon={Users}
         title="Customers Directory"
-        description="Browse registered customer accounts, view 360 customer profiles, and manage system access."
+        description="Manage B2B & retail customer accounts, commercial profiles, activity timelines, quotations, and retention."
         stat={`${sortedCustomers.length} customers`}
         actions={
-          <button onClick={load} className="btn-outline">
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            <span>Refresh</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {canWrite && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreateError('');
+                    setShowCreateModal(true);
+                  }}
+                  className="btn-primary text-xs px-3 py-1.5 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus size={14} />
+                  <span>Add Customer</span>
+                </button>
+                <button type="button" onClick={handleExportCsv} className="btn-outline">
+                  <Download size={14} />
+                  <span>Export CSV</span>
+                </button>
+              </>
+            )}
+            <button type="button" onClick={load} className="btn-outline">
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              <span>Refresh</span>
+            </button>
+          </div>
         }
+      />
+
+      <SectionCrmAIAssistant
+        section="customers"
+        contextId={selectedCustomerId}
+        onActionCompleted={load}
       />
 
       {error && (
@@ -260,25 +408,29 @@ export default function CustomersSection() {
           <span>{error}</span>
         </div>
       )}
+      {successMsg && (
+        <div className="p-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-semibold flex items-center gap-2">
+          <CheckCircle size={15} />
+          <span>{successMsg}</span>
+        </div>
+      )}
 
-      {/* ── CRM Contiguous KPI Ribbon ── */}
-      <div className="@container">
-        <ul className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+      {/* ── Customer Dashboard KPI Ribbon ── */}
+      <div className="@container" data-testid="customers-kpi-strip">
+        <ul className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
           {customerKpis.map((c) => {
             const Icon = c.icon;
             return (
               <li key={c.label} className="bg-[var(--bg-card)]">
-                <div className="flex h-full w-full flex-col items-stretch px-4 py-4 text-left">
+                <div className="flex h-full w-full flex-col items-stretch px-3.5 py-3.5 text-left">
                   <span className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
                       {c.label}
                     </span>
                     <IconChip icon={Icon} tone={c.tone} />
                   </span>
-                  <span className="mt-2 flex items-end justify-between gap-2">
-                    <span className="text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
-                      {loading ? '—' : c.value}
-                    </span>
+                  <span className="mt-2 text-2xl font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
+                    {loading ? '—' : c.value}
                   </span>
                 </div>
               </li>
@@ -287,52 +439,80 @@ export default function CustomersSection() {
         </ul>
       </div>
 
-      {/* ── Main Workspace Card (CRM Design) ── */}
+      {/* ── Main Workspace Card ── */}
       <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5 @container">
-        {/* Status Underline Navigation Tabs & Controls */}
-        <div className="p-4 border-b border-[var(--border-soft)] flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <nav className="-mb-px flex gap-6 overflow-x-auto" aria-label="Customer Tabs">
+        <div className="p-4 border-b border-[var(--border-soft)] flex flex-col gap-3">
+          <nav className="-mb-px flex gap-5 overflow-x-auto" aria-label="Customer Tabs">
             {CUSTOMER_TABS.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                className={`whitespace-nowrap border-b-2 py-3 px-1 text-[13px] font-medium transition-colors flex items-center gap-2 ${
-                  statusFilter === tab.id
+                onClick={() => setStatusTab(tab.id)}
+                className={`whitespace-nowrap border-b-2 py-2.5 px-1 text-[13px] font-medium transition-colors flex items-center gap-2 cursor-pointer ${
+                  statusTab === tab.id
                     ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] font-semibold'
                     : 'border-transparent text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <span>{tab.label}</span>
-                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${
-                  statusFilter === tab.id
-                    ? 'bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]'
-                    : 'bg-[var(--bg-surface-hover)] text-[var(--text-muted)]'
-                }`}>
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--bg-surface-hover)] text-[var(--text-muted)]">
                   {tab.count}
                 </span>
               </button>
             ))}
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
               <input
                 type="text"
                 value={searchQ}
                 onChange={(e) => setSearchQ(e.target.value)}
-                placeholder="Search customers..."
-                className="w-56 pl-9 pr-3 py-1.5 text-xs bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 focus:border-[var(--brand-primary)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                placeholder="Search company, name, email, phone..."
+                className="w-60 pl-9 pr-3 py-1.5 text-xs bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-lg text-[var(--text-primary)]"
               />
             </div>
-            {(activeFilterCount > 0 || searchQ) && (
+            <input
+              type="text"
+              value={cityFilter}
+              onChange={(e) => setCityFilter(e.target.value)}
+              placeholder="Filter city..."
+              className="w-36 px-3 py-1.5 text-xs bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-lg text-[var(--text-primary)]"
+            />
+            <select
+              value={bizTypeFilter}
+              onChange={(e) => setBizTypeFilter(e.target.value)}
+              className="px-2.5 py-1.5 text-xs bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-lg text-[var(--text-primary)]"
+            >
+              <option value="">All Business Types</option>
+              <option value="exporter">Exporter</option>
+              <option value="importer">Importer</option>
+              <option value="manufacturer">Manufacturer</option>
+              <option value="ecommerce">E-Commerce</option>
+              <option value="individual">Individual</option>
+            </select>
+            <select
+              value={managerFilter}
+              onChange={(e) => setManagerFilter(e.target.value)}
+              className="px-2.5 py-1.5 text-xs bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-lg text-[var(--text-primary)]"
+            >
+              <option value="">All Account Managers</option>
+              {staffList.map((s) => (
+                <option key={s.id} value={s.id}>{s.full_name}</option>
+              ))}
+            </select>
+            {(searchQ || cityFilter || bizTypeFilter || managerFilter || statusTab !== 'all') && (
               <button
+                type="button"
                 onClick={() => {
                   setSearchQ('');
-                  setColFilters({ email: '', name: '', phone: '', status: '' });
+                  setCityFilter('');
+                  setBizTypeFilter('');
+                  setManagerFilter('');
+                  setStatusTab('all');
                 }}
-                className="text-xs text-[var(--brand-primary)] hover:underline font-semibold cursor-pointer shrink-0"
+                className="text-xs text-[var(--brand-primary)] hover:underline font-semibold cursor-pointer"
               >
                 Clear Filters
               </button>
@@ -352,174 +532,136 @@ export default function CustomersSection() {
             </div>
             <h4 className="text-sm font-semibold text-[var(--text-primary)]">No Customers Found</h4>
             <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
-              {searchQ || activeFilterCount > 0
-                ? 'No customer accounts match the current filter criteria.'
-                : 'No customer accounts registered yet.'}
+              No customer accounts match the current filter criteria.
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[54rem] text-left text-[13px]">
-              <thead className="sticky top-0 z-10 border-b border-[var(--border-soft)] text-xs text-[var(--text-subtle)] bg-[var(--bg-surface)]">
+            <table className="w-full min-w-[76rem] text-left text-xs">
+              <thead className="sticky top-0 z-10 border-b border-[var(--border-soft)] text-[11px] uppercase text-[var(--text-subtle)] bg-[var(--bg-surface)]">
                 <tr>
-                  <th className="px-4 py-3 font-medium w-12 text-center">#</th>
-                  <th onClick={() => handleSort('email')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
-                    Email {sortField === 'email' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th onClick={() => handleSort('name')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
-                    Name {sortField === 'name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th onClick={() => handleSort('phone')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
-                    Phone {sortField === 'phone' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th className="px-4 py-3 font-medium whitespace-nowrap">
-                    Credit Facility
-                  </th>
-                  <th onClick={() => handleSort('status')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
-                    Status {sortField === 'status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th onClick={() => handleSort('created_at')} className="px-4 py-3 font-medium cursor-pointer hover:text-[var(--text-primary)] transition-colors whitespace-nowrap">
-                    Joined {sortField === 'created_at' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
-                  </th>
-                  <th className="px-4 py-3 font-medium text-right whitespace-nowrap min-w-[150px]">Actions</th>
-                </tr>
-                {/* Column Filter row */}
-                <tr className="border-b border-[var(--border-soft)] bg-[var(--bg-surface)]/60">
-                  <th className="p-1.5"></th>
-                  <th className="p-1.5">
-                    <input
-                      type="text"
-                      placeholder="Filter email..."
-                      value={colFilters.email}
-                      onChange={e => setColFilters(f => ({ ...f, email: e.target.value }))}
-                      className="w-full px-2 py-1 bg-[var(--bg-card)] border border-[var(--border-soft)] rounded text-xs focus:outline-none focus:border-[var(--brand-primary)]"
-                    />
-                  </th>
-                  <th className="p-1.5">
-                    <input
-                      type="text"
-                      placeholder="Filter name..."
-                      value={colFilters.name}
-                      onChange={e => setColFilters(f => ({ ...f, name: e.target.value }))}
-                      className="w-full px-2 py-1 bg-[var(--bg-card)] border border-[var(--border-soft)] rounded text-xs focus:outline-none focus:border-[var(--brand-primary)]"
-                    />
-                  </th>
-                  <th className="p-1.5">
-                    <input
-                      type="text"
-                      placeholder="Filter phone..."
-                      value={colFilters.phone}
-                      onChange={e => setColFilters(f => ({ ...f, phone: e.target.value }))}
-                      className="w-full px-2 py-1 bg-[var(--bg-card)] border border-[var(--border-soft)] rounded text-xs focus:outline-none focus:border-[var(--brand-primary)]"
-                    />
-                  </th>
-                  <th className="p-1.5"></th>
-                  <th className="p-1.5">
-                    <select
-                      value={colFilters.status}
-                      onChange={e => setColFilters(f => ({ ...f, status: e.target.value }))}
-                      className="w-full px-2 py-1 bg-[var(--bg-card)] border border-[var(--border-soft)] rounded text-xs focus:outline-none focus:border-[var(--brand-primary)] text-[var(--text-primary)]"
-                    >
-                      <option value="">All</option>
-                      <option value="active">Active</option>
-                      <option value="inactive">Inactive</option>
-                    </select>
-                  </th>
-                  <th className="p-1.5"></th>
-                  <th className="p-1.5"></th>
+                  <th className="px-3 py-3 font-semibold">ID</th>
+                  <th onClick={() => handleSort('company')} className="px-3 py-3 font-semibold cursor-pointer">Company / Contact</th>
+                  <th className="px-3 py-3 font-semibold">Email &amp; Phone</th>
+                  <th className="px-3 py-3 font-semibold">Type &amp; Industry</th>
+                  <th className="px-3 py-3 font-semibold">Address</th>
+                  <th className="px-3 py-3 font-semibold">Services Used</th>
+                  <th className="px-3 py-3 font-semibold">Account Manager</th>
+                  <th className="px-3 py-3 font-semibold">Credit</th>
+                  <th className="px-3 py-3 font-semibold">Status</th>
+                  <th onClick={() => handleSort('created_at')} className="px-3 py-3 font-semibold cursor-pointer">Since</th>
+                  <th onClick={() => handleSort('value')} className="px-3 py-3 font-semibold text-right cursor-pointer">Business Value</th>
+                  <th className="px-3 py-3 font-semibold text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-soft)]">
-                {sortedCustomers.map((u, idx) => (
-                  <tr key={u.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
-                    <td className="px-4 py-3 text-xs text-[var(--text-muted)] font-mono text-center">{idx + 1}</td>
-                    <td className="px-4 py-3 font-medium text-[var(--text-primary)]">{u.email}</td>
-                    <td className="px-4 py-3 text-[var(--text-secondary)]">{u.full_name ?? '—'}</td>
-                    <td className="px-4 py-3 text-[var(--text-secondary)] font-mono whitespace-nowrap">{u.phone ?? '—'}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <div className="flex flex-col gap-0.5 text-xs">
-                        <div className="flex items-center gap-1.5 font-semibold">
-                          <span className="tabular-nums text-[var(--text-primary)]">
-                            ₹{Number(u.credit_balance !== undefined ? u.credit_balance : Math.max(0, (u.credit_limit || 0) - (u.credit_used || 0))).toLocaleString('en-IN')}
-                          </span>
-                          <span className="text-[10px] text-[var(--text-muted)] font-normal">
-                            / ₹{Number(u.credit_limit || 0).toLocaleString('en-IN')}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <span className={`inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold ${
-                            !u.is_credit_approved
-                              ? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
-                              : u.credit_expiry && new Date(u.credit_expiry).getTime() < Date.now()
-                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400'
-                              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400'
-                          }`}>
-                            {!u.is_credit_approved
-                              ? 'Unapproved'
-                              : u.credit_expiry && new Date(u.credit_expiry).getTime() < Date.now()
-                              ? 'Expired'
-                              : 'Active'}
-                          </span>
-                          {u.credit_expiry && (
-                            <span className="text-[10px] text-[var(--text-muted)] tabular-nums">
-                              Exp: {new Date(u.credit_expiry).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' })}
-                            </span>
+                {sortedCustomers.map((u) => {
+                  const st = u.customer_status || (u.is_active ? 'active' : 'inactive');
+                  return (
+                    <tr key={u.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
+                      <td className="px-3 py-3 font-mono text-[var(--text-muted)]">#{u.id}</td>
+                      <td className="px-3 py-3 max-w-[12rem]">
+                        <div className="font-bold text-[var(--text-primary)] truncate">{u.company_name || u.full_name || '—'}</div>
+                        {u.company_name && u.full_name && <div className="text-[11px] text-[var(--text-muted)] truncate">{u.full_name}</div>}
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="font-medium text-[var(--text-primary)]">{u.email}</div>
+                        <div className="text-[11px] font-mono text-[var(--text-muted)]">{u.phone || '—'}</div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div>{u.business_type || 'Standard'}</div>
+                        {u.industry && <div className="text-[11px] text-[var(--text-muted)]">{u.industry}</div>}
+                      </td>
+                      <td className="px-3 py-3 max-w-[11rem]">
+                        <div className="truncate">{[u.city, u.state, u.country].filter(Boolean).join(', ') || '—'}</div>
+                        {u.address && <div className="text-[11px] text-[var(--text-muted)] truncate">{u.address}</div>}
+                      </td>
+                      <td className="px-3 py-3">
+                        {u.services_used && u.services_used.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {u.services_used.slice(0, 2).map((srv: string) => (
+                              <span key={srv} className="px-1.5 py-0.5 rounded bg-[var(--bg-hover)] text-[10px] font-semibold">{srv}</span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-[var(--text-muted)]">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
+                          <UserCheck size={12} className="text-[var(--text-muted)]" />
+                          <span>{u.account_manager_name || 'Unassigned'}</span>
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap tabular-nums">
+                        <div className="font-semibold">₹{Number(u.credit_balance ?? Math.max(0, (u.credit_limit || 0) - (u.credit_used || 0))).toLocaleString('en-IN')}</div>
+                        <div className="text-[10px] text-[var(--text-muted)]">/ ₹{Number(u.credit_limit || 0).toLocaleString('en-IN')}</div>
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          st === 'active'
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
+                            : st === 'archived'
+                            ? 'bg-zinc-100 text-zinc-700 dark:bg-zinc-700/40 dark:text-zinc-300'
+                            : 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400'
+                        }`}>
+                          {st}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 font-mono whitespace-nowrap tabular-nums text-[var(--text-muted)]">
+                        {u.created_at ? new Date(u.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
+                      </td>
+                      <td className="px-3 py-3 text-right font-mono font-bold tabular-nums text-[var(--text-primary)]">
+                        ₹{Number(u.total_business_value || 0).toLocaleString('en-IN')}
+                      </td>
+                      <td className="px-3 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCustomerId(u.id)}
+                            className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--border-soft)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+                          >
+                            Customer 360
+                          </button>
+                          {isAdmin && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openCreditModal(u)}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-lg border border-[var(--border-soft)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+                                title="Configure Credit Limit & Expiry"
+                              >
+                                <CreditCard size={12} className="text-[var(--brand-primary)]" />
+                                <span>Credit</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={togglingId === u.id}
+                                onClick={() => void handleStatusChange(u, st === 'active' ? 'inactive' : 'active')}
+                                className="px-2 py-1 text-xs font-semibold rounded-lg border border-[var(--border-soft)] hover:bg-[var(--bg-surface-hover)] cursor-pointer disabled:opacity-50"
+                              >
+                                {togglingId === u.id ? '…' : st === 'active' ? 'Deactivate' : 'Activate'}
+                              </button>
+                              {st !== 'archived' && (
+                                <button
+                                  type="button"
+                                  disabled={togglingId === u.id}
+                                  onClick={() => void handleStatusChange(u, 'archived')}
+                                  className="p-1.5 rounded-lg border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-rose-600 cursor-pointer"
+                                  title="Archive customer"
+                                >
+                                  <Archive size={12} />
+                                </button>
+                              )}
+                            </>
                           )}
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                        u.is_active
-                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'
-                          : 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400'
-                      }`}>
-                        {u.is_active ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-[var(--text-muted)] font-mono whitespace-nowrap tabular-nums">
-                      {new Date(u.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                    </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap min-w-[150px]">
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          onClick={() => openCreditModal(u)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--border-soft)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
-                          title="Configure Credit Limit & Expiry"
-                        >
-                          <CreditCard size={13} className="text-[var(--brand-primary)]" />
-                          <span>Credit</span>
-                        </button>
-                        <button
-                          onClick={() => setSelectedCustomerId(u.id)}
-                          className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--border-soft)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
-                        >
-                          Customer 360
-                        </button>
-                        <button
-                          onClick={() => handleToggleActive(u)}
-                          disabled={togglingId === u.id}
-                          className={`text-xs font-semibold px-2.5 py-1 rounded-lg border transition-colors disabled:opacity-50 cursor-pointer ${
-                            u.is_active
-                              ? 'border-rose-200 text-rose-600 hover:bg-rose-50 dark:bg-rose-500/15 dark:border-rose-900/40 dark:hover:bg-rose-900/20'
-                              : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:bg-emerald-500/15 dark:border-emerald-900/40 dark:hover:bg-emerald-900/20'
-                          }`}
-                        >
-                          {togglingId === u.id ? '…' : u.is_active ? 'Deactivate' : 'Activate'}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
-          </div>
-        )}
-
-        {/* Footer */}
-        {!loading && sortedCustomers.length > 0 && (
-          <div className="flex items-center justify-between border-t border-[var(--border-soft)] px-4 py-3 text-xs text-[var(--text-subtle)] tabular-nums">
-            <span>Showing {sortedCustomers.length} of {totalCustomers} customers</span>
           </div>
         )}
       </div>
@@ -528,7 +670,104 @@ export default function CustomersSection() {
         <Customer360Modal
           customerId={selectedCustomerId}
           onClose={() => setSelectedCustomerId(null)}
+          onCustomerUpdated={load}
         />
+      )}
+
+      {/* ── Create Customer Modal (with Live Duplicate Check) ── */}
+      {showCreateModal && (
+        <PortalModal
+          isOpen={true}
+          onClose={() => setShowCreateModal(false)}
+          title="Add New Customer"
+          subtitle="Create a B2B or retail customer record with commercial terms and duplicate detection"
+          maxWidth="max-w-2xl"
+        >
+          <form onSubmit={handleCreateCustomer} className="space-y-3 text-xs">
+            {createError && (
+              <div className="p-3 rounded-lg border border-rose-300 bg-rose-50 text-rose-800">{createError}</div>
+            )}
+            {createDupes.length > 0 && (
+              <div className="p-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 space-y-1">
+                <div className="font-bold flex items-center gap-1.5">
+                  <AlertTriangle size={14} /> Potential Duplicate Customer Detected
+                </div>
+                {createDupes.map((d) => (
+                  <div key={d.id}>
+                    #{d.id} {d.company_name || d.full_name} ({d.email}) — matched on {d.matched_on.join(', ')}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold mb-1">Company Name</label>
+                <input value={createForm.company_name} onChange={(e) => setCreateForm({ ...createForm, company_name: e.target.value })} placeholder="e.g. ABC Exports Pvt Ltd" className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)]" />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Contact Person *</label>
+                <input required value={createForm.full_name} onChange={(e) => setCreateForm({ ...createForm, full_name: e.target.value })} placeholder="e.g. Vikram Mehta" className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)]" />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Email *</label>
+                <input required type="email" value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} placeholder="contact@company.com" className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)]" />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Phone</label>
+                <input value={createForm.phone} onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })} placeholder="+91 98XXXXXXXX" className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)]" />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Business Type</label>
+                <select value={createForm.business_type} onChange={(e) => setCreateForm({ ...createForm, business_type: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)]">
+                  <option value="exporter">Exporter</option>
+                  <option value="importer">Importer</option>
+                  <option value="manufacturer">Manufacturer</option>
+                  <option value="ecommerce">E-Commerce</option>
+                  <option value="individual">Individual</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Industry</label>
+                <input value={createForm.industry} onChange={(e) => setCreateForm({ ...createForm, industry: e.target.value })} placeholder="e.g. Textiles, Pharma" className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)]" />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">City</label>
+                <input value={createForm.city} onChange={(e) => setCreateForm({ ...createForm, city: e.target.value })} placeholder="Mumbai" className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)]" />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Account Manager</label>
+                <select value={createForm.account_manager_id} onChange={(e) => setCreateForm({ ...createForm, account_manager_id: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)]">
+                  <option value="">Unassigned</option>
+                  {staffList.map((s) => <option key={s.id} value={s.id}>{s.full_name} ({s.role})</option>)}
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold mb-1">Address</label>
+                <input value={createForm.address} onChange={(e) => setCreateForm({ ...createForm, address: e.target.value })} placeholder="Street, MIDC / Industrial Area" className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)]" />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Billing / GST Info</label>
+                <input value={createForm.billing_info} onChange={(e) => setCreateForm({ ...createForm, billing_info: e.target.value })} placeholder="GSTIN / Billing Entity" className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)]" />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Commercial Terms</label>
+                <input value={createForm.commercial_terms} onChange={(e) => setCreateForm({ ...createForm, commercial_terms: e.target.value })} placeholder="Net 15 Days · Custom Fuel Cap" className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)]" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold mb-1">Business Requirements &amp; Preferences</label>
+                <input value={createForm.business_requirements} onChange={(e) => setCreateForm({ ...createForm, business_requirements: e.target.value })} placeholder="Air/Sea lanes, monthly volume, pickup preferences" className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)]" />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border-soft)]">
+              <button type="button" onClick={() => setShowCreateModal(false)} className="px-3 py-1.5 rounded-lg border border-[var(--border-default)] font-semibold cursor-pointer">Cancel</button>
+              <button type="submit" disabled={creating} className="px-4 py-1.5 rounded-lg bg-[var(--brand-primary)] text-white font-semibold cursor-pointer disabled:opacity-50">
+                {creating ? 'Creating...' : 'Create Customer'}
+              </button>
+            </div>
+          </form>
+        </PortalModal>
       )}
 
       {/* ── Manage B2B Credit Facility Modal ── */}
@@ -572,14 +811,11 @@ export default function CustomersSection() {
                 <input
                   type="checkbox"
                   checked={isApprovedInput}
-                  onChange={e => setIsApprovedInput(e.target.checked)}
+                  onChange={(e) => setIsApprovedInput(e.target.checked)}
                   className="rounded border-[var(--border-default)] text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]"
                 />
                 <span>Approve Monthly Credit Facility</span>
               </label>
-              <p className="text-[11px] text-[var(--text-muted)] mt-0.5 ml-5">
-                Allows this customer to book shipments on account without upfront card/cash payment.
-              </p>
             </div>
 
             <div>
@@ -591,8 +827,8 @@ export default function CustomersSection() {
                 min="0"
                 step="500"
                 value={creditLimitInput}
-                onChange={e => setCreditLimitInput(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
+                onChange={(e) => setCreditLimitInput(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
               />
             </div>
 
@@ -603,19 +839,16 @@ export default function CustomersSection() {
               <input
                 type="date"
                 value={creditExpiryInput}
-                onChange={e => setCreditExpiryInput(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
+                onChange={(e) => setCreditExpiryInput(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
               />
-              <p className="text-[11px] text-[var(--text-muted)] mt-1">
-                After this date, new bookings on credit will be blocked automatically until renewed.
-              </p>
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border-soft)]">
               <button
                 type="button"
                 onClick={() => setCreditCustomer(null)}
-                className="px-3 py-1.5 rounded-lg border border-[var(--border-default)] font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-[var(--border-default)] font-semibold text-[var(--text-secondary)] cursor-pointer"
               >
                 Cancel
               </button>
@@ -635,5 +868,3 @@ export default function CustomersSection() {
     </div>
   );
 }
-
-// ─── Support Helpdesk Section ──────────────────────────────────────────────────

@@ -29,7 +29,15 @@ from app.core.file_access import UnsafePathError, is_within_root, path_fingerpri
 from app.core.storage import get_storage
 from app.models.kyc import KYCDocument, KYCUpdateRequest
 from app.models.user import User
-from app.services import audit_service
+from app.services import audit_service, kyc_management_service
+from app.services.kyc_management_service import KYC_VIEW_ROLES, KycServiceError
+from app.ai.agents import kyc_verification_agent
+from app.schemas.kyc import (
+    KycAgentQueryRequest,
+    KycDocumentVerifyRequest,
+    KycSubmissionAssignRequest,
+    KycSubmissionLifecycleRequest,
+)
 from app.services.document_service import generate_kyc_pdf
 from app.services.kyc_helper import validate_kyc_document
 from app.services.kyc_links import KYC_STAFF_ROLES, decide_kyc_access, log_kyc_access, signed_kyc_url
@@ -385,6 +393,231 @@ def list_all_kyc(
         query = query.filter(KYCDocument.status == status)
     docs = query.order_by(KYCDocument.created_at.desc()).all()
     return [_format_kyc(d, current_user) for d in docs]
+
+
+@router.get("/admin/overview")
+def get_kyc_overview_metrics(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*KYC_VIEW_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return kyc_management_service.get_kyc_overview(db, tenant_id=tenant_id, actor=current_user)
+    except KycServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.get("/admin/submissions")
+def list_kyc_submissions_admin(
+    q: Optional[str] = Query(default=None),
+    entity_type: Optional[str] = Query(default=None),
+    doc_category: Optional[str] = Query(default=None),
+    status: Optional[str] = Query(default=None),
+    assigned_reviewer_id: Optional[int] = Query(default=None),
+    manual_review_only: bool = Query(default=False),
+    incomplete_only: bool = Query(default=False),
+    expiring_only: bool = Query(default=False),
+    sort_by: str = Query(default="submitted_at"),
+    sort_order: str = Query(default="desc"),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=500),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*KYC_VIEW_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return kyc_management_service.list_kyc_submissions(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            q=q,
+            entity_type=entity_type,
+            doc_category=doc_category,
+            status=status,
+            assigned_reviewer_id=assigned_reviewer_id,
+            manual_review_only=manual_review_only,
+            incomplete_only=incomplete_only,
+            expiring_only=expiring_only,
+            sort_by=sort_by,
+            sort_order=sort_order,
+            skip=skip,
+            limit=limit,
+        )
+    except KycServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.get("/admin/submissions/export")
+def export_kyc_submissions_csv(
+    entity_type: Optional[str] = Query(default=None),
+    status: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*KYC_VIEW_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        csv_text = kyc_management_service.export_kyc_csv(
+            db, tenant_id=tenant_id, actor=current_user, entity_type=entity_type, status=status
+        )
+        return Response(
+            content=csv_text,
+            media_type="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="kyc_submissions.csv"'},
+        )
+    except KycServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/submissions/upload", status_code=201)
+def upload_kyc_submission_document(
+    entity_type: str = Form(...),
+    doc_type: str = Form(...),
+    doc_category: Optional[str] = Form(default=None),
+    entity_id: Optional[int] = Form(default=None),
+    doc_number: Optional[str] = Form(default=None),
+    issuing_authority: Optional[str] = Form(default=None),
+    issue_date: Optional[str] = Form(default=None),
+    expires_at: Optional[str] = Form(default=None),
+    applicant_name: Optional[str] = Form(default=None),
+    applicant_email: Optional[str] = Form(default=None),
+    applicant_phone: Optional[str] = Form(default=None),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*KYC_VIEW_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return kyc_management_service.submit_kyc_document(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            doc_category=doc_category or "",
+            doc_type=doc_type,
+            file=file,
+            doc_number=doc_number,
+            issuing_authority=issuing_authority,
+            issue_date=issue_date,
+            expires_at=expires_at,
+            applicant_name=applicant_name,
+            applicant_email=applicant_email,
+            applicant_phone=applicant_phone,
+        )
+    except KycServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/automation/scan")
+def trigger_kyc_automation_scan(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "admin", "operations")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return kyc_management_service.run_kyc_automation_scan(
+            db, tenant_id=tenant_id, actor=current_user
+        )
+    except KycServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/agent/query")
+def query_kyc_verification_agent(
+    body: KycAgentQueryRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*KYC_VIEW_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return kyc_verification_agent.answer_kyc_agent_query(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            message=body.message,
+            submission_id=body.submission_id,
+        )
+    except KycServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.get("/admin/submissions/{submission_id}")
+def get_kyc_submission_detail(
+    submission_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*KYC_VIEW_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return kyc_management_service.get_submission_detail(
+            db, tenant_id=tenant_id, actor=current_user, submission_id=submission_id
+        )
+    except KycServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/submissions/{submission_id}/assign")
+def assign_kyc_submission_reviewer(
+    submission_id: int,
+    body: KycSubmissionAssignRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "admin", "operations")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return kyc_management_service.assign_reviewer(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            submission_id=submission_id,
+            reviewer_id=body.reviewer_id,
+            notes=body.notes,
+        )
+    except KycServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/submissions/{submission_id}/lifecycle")
+def transition_kyc_submission(
+    submission_id: int,
+    body: KycSubmissionLifecycleRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "admin", "operations")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return kyc_management_service.transition_submission_lifecycle(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            submission_id=submission_id,
+            status=body.status,
+            reason=body.reason,
+            reviewer_notes=body.reviewer_notes,
+        )
+    except KycServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.patch("/admin/documents/{doc_id}/verify")
+def verify_kyc_submission_document(
+    doc_id: int,
+    body: KycDocumentVerifyRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("superadmin", "admin", "operations")),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return kyc_management_service.verify_individual_document(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            doc_id=doc_id,
+            is_valid=body.is_valid,
+            reviewer_notes=body.reviewer_notes,
+        )
+    except KycServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 
 
 @router.patch("/admin/{doc_id}", response_model=KYCOut)

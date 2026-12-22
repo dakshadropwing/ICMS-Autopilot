@@ -3,29 +3,34 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { walletApi, AdminWalletLookup, WalletSummary } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
-import { Wallet, Search, Loader2, User as UserIcon, RefreshCw } from 'lucide-react';
+import { Wallet, Search, Loader2, User as UserIcon, RefreshCw, PiggyBank, Download } from 'lucide-react';
 import PageIntro from './PageIntro';
 import { IconChip } from './crm/CrmDashboardPanels';
 import WalletLedger from './WalletLedger';
+import BudgetManagementWorkspace from './BudgetManagementWorkspace';
 
 const ADMIN_ROLES = ['finance', 'operations', 'hub_manager', 'admin', 'superadmin'];
 
 interface WalletMasterSectionProps {
-  initialTab?: 'lookup' | 'mine';
+  initialTab?: 'lookup' | 'mine' | 'budgets';
 }
 
 export default function WalletMasterSection({ initialTab = 'lookup' }: WalletMasterSectionProps) {
   const { user } = useAuth();
   const canLookup = !user?.role || ADMIN_ROLES.includes(user.role);
 
-  const [activeTab, setActiveTab] = useState<'lookup' | 'mine'>(() => {
+  const [activeTab, setActiveTab] = useState<'lookup' | 'mine' | 'budgets'>(() => {
     if (initialTab === 'mine') return 'mine';
     if (!canLookup) return 'mine';
-    return 'lookup';
+    return initialTab;
   });
 
   // Admin Lookup State
   const [query, setQuery] = useState('');
+  const [txFromDate, setTxFromDate] = useState('');
+  const [txToDate, setTxToDate] = useState('');
+  const [txTypeFilter, setTxTypeFilter] = useState('all');
+  const [txStatusFilter, setTxStatusFilter] = useState('all');
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [lookupResult, setLookupResult] = useState<AdminWalletLookup | null>(null);
@@ -36,19 +41,51 @@ export default function WalletMasterSection({ initialTab = 'lookup' }: WalletMas
   const [myWalletRefreshing, setMyWalletRefreshing] = useState(false);
   const [myWalletError, setMyWalletError] = useState<string | null>(null);
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = query.trim();
+  const runLookup = async (qVal?: string) => {
+    const q = (qVal ?? query).trim();
     if (!q) return;
     setLookupLoading(true);
     setLookupError(null);
     try {
-      setLookupResult(await walletApi.adminLookup(q));
+      setLookupResult(
+        await walletApi.adminLookup(q, {
+          from_date: txFromDate || undefined,
+          to_date: txToDate || undefined,
+          transaction_type: txTypeFilter !== 'all' ? txTypeFilter : undefined,
+          tx_status: txStatusFilter !== 'all' ? txStatusFilter : undefined,
+        })
+      );
     } catch (err: any) {
       setLookupResult(null);
-      setLookupError(err?.message || 'No user found matching that ID, email, or phone number.');
+      setLookupError(err?.message || 'No user or wallet found matching that identifier.');
     } finally {
       setLookupLoading(false);
+    }
+  };
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await runLookup();
+  };
+
+  const handleExportCsv = async () => {
+    if (!lookupResult) return;
+    try {
+      const csvText = await walletApi.exportTransactionsCsv(lookupResult.user_id, {
+        from_date: txFromDate || undefined,
+        to_date: txToDate || undefined,
+        transaction_type: txTypeFilter !== 'all' ? txTypeFilter : undefined,
+        tx_status: txStatusFilter !== 'all' ? txStatusFilter : undefined,
+      });
+      const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `wallet-ledger-${lookupResult.user_id}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setLookupError(err?.message || 'Could not export wallet ledger.');
     }
   };
 
@@ -77,9 +114,11 @@ export default function WalletMasterSection({ initialTab = 'lookup' }: WalletMas
       {/* Header */}
       <PageIntro
         icon={Wallet}
-        title={activeTab === 'lookup' ? 'Wallet Lookup & Audit' : 'My Wallet'}
-        description={activeTab === 'lookup'
-          ? 'Look up customer or staff wallet balances and audit the transaction ledger.'
+        title={activeTab === 'budgets' ? 'Budget Management & Controls' : activeTab === 'lookup' ? 'Wallet Lookup & Audit' : 'My Wallet'}
+        description={activeTab === 'budgets'
+          ? 'Allocate budgets, monitor remaining funds, approve increases/transfers, and inspect alerts.'
+          : activeTab === 'lookup'
+          ? 'Look up wallets by Wallet ID (W-x), Employee ID (E-10x), Customer ID, email, or phone.'
           : 'Your incentive payouts and personal wallet balance.'}
         actions={
           activeTab === 'mine' ? (
@@ -111,6 +150,18 @@ export default function WalletMasterSection({ initialTab = 'lookup' }: WalletMas
           >
             <Search size={14} />
             <span>Search Wallets (Admin)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('budgets')}
+            className={`px-4 py-2.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-2 ${
+              activeTab === 'budgets'
+                ? 'bg-[var(--brand-primary)] text-white shadow-sm'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
+            }`}
+          >
+            <PiggyBank size={14} />
+            <span>Budget Management &amp; Alerts</span>
           </button>
           <button
             type="button"
@@ -192,17 +243,69 @@ export default function WalletMasterSection({ initialTab = 'lookup' }: WalletMas
                 </span>
               </div>
 
-              <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-5 shadow-[0_2px_12px_rgba(0,0,0,0.02)] ring-1 ring-black/5 dark:ring-white/5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Wallet balance</span>
-                  <IconChip icon={Wallet} tone="brand" />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Current Balance ({lookupResult.wallet_code || `W-${lookupResult.user_id}`})</span>
+                    <IconChip icon={Wallet} tone="brand" />
+                  </div>
+                  <div className="mt-2 text-2xl font-bold tabular-nums text-[var(--text-primary)]">
+                    {lookupResult.currency} {lookupResult.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">
+                    Type: <strong>{lookupResult.wallet_type || 'customer'}</strong>
+                  </p>
                 </div>
-                <div className="mt-2 text-[32px] font-semibold leading-none tracking-tight tabular-nums text-[var(--text-primary)]">
-                  {lookupResult.currency} {lookupResult.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+
+                <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Available Balance</span>
+                  <div className="mt-2 text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
+                    {lookupResult.currency} {(lookupResult.available_balance ?? lookupResult.balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">
+                    Reserved: {lookupResult.currency} {(lookupResult.reserved_balance ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </p>
                 </div>
-                <p className="mt-2 text-xs text-[var(--text-muted)] font-medium">
-                  {lookupResult.is_active ? 'User wallet is in good standing.' : 'This wallet is currently suspended.'}
-                </p>
+
+                <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-5 flex flex-col justify-between">
+                  <div>
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">Last Transaction</span>
+                    <div className="mt-2 text-sm font-bold text-[var(--text-primary)]">
+                      {lookupResult.last_transaction_date ? new Date(lookupResult.last_transaction_date).toLocaleString('en-IN') : 'No activity recorded'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleExportCsv}
+                    className="mt-2 self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-soft)] text-xs font-semibold hover:bg-[var(--bg-surface)] cursor-pointer"
+                  >
+                    <Download size={12} />
+                    Export CSV
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-3 bg-[var(--bg-card)] border border-[var(--border-soft)] rounded-xl flex flex-wrap items-center gap-2 text-xs">
+                <input type="date" value={txFromDate} onChange={(e) => setTxFromDate(e.target.value)} aria-label="From date" className="px-2.5 py-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)]" />
+                <input type="date" value={txToDate} onChange={(e) => setTxToDate(e.target.value)} aria-label="To date" className="px-2.5 py-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)]" />
+                <select value={txTypeFilter} onChange={(e) => setTxTypeFilter(e.target.value)} aria-label="Transaction type" className="px-2.5 py-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)]">
+                  <option value="all">All Types</option>
+                  <option value="incentive_payout">Incentive Payout</option>
+                  <option value="checkout_payment">Booking Payment</option>
+                  <option value="credit">Top-up / Credit</option>
+                  <option value="debit">Debit</option>
+                  <option value="refund">Refund</option>
+                </select>
+                <select value={txStatusFilter} onChange={(e) => setTxStatusFilter(e.target.value)} aria-label="Transaction status" className="px-2.5 py-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)]">
+                  <option value="all">All Statuses</option>
+                  <option value="completed">Completed</option>
+                  <option value="pending">Pending</option>
+                  <option value="reversed">Reversed</option>
+                  <option value="failed">Failed</option>
+                </select>
+                <button type="button" onClick={() => runLookup()} className="px-3 py-1.5 rounded-lg bg-[var(--brand-primary)] text-white font-semibold cursor-pointer">
+                  Apply Filters
+                </button>
               </div>
 
               <WalletLedger transactions={lookupResult.transactions} />
@@ -211,7 +314,12 @@ export default function WalletMasterSection({ initialTab = 'lookup' }: WalletMas
         </div>
       )}
 
-      {/* TAB 2: MY WALLET */}
+      {/* TAB 2: BUDGET MANAGEMENT */}
+      {activeTab === 'budgets' && canLookup && (
+        <BudgetManagementWorkspace />
+      )}
+
+      {/* TAB 3: MY WALLET */}
       {activeTab === 'mine' && (
         <div className="flex flex-col gap-6">
           {myWalletError && (

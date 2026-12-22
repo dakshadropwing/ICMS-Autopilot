@@ -37,7 +37,7 @@ const NAV_PAGES: { label: string; href: string; group: string; roles?: string[] 
   { label: 'Manifest', href: '/manifest', group: 'Operations', roles: ['operations', 'pickup_executive', 'driver', 'finance', 'hub_manager'] },
   { label: 'Day-End Report', href: '/reports/day-end', group: 'Operations', roles: ['operations'] },
   { label: 'Field Operations', href: '/delivery', group: 'Operations', roles: ['operations', 'pickup_executive', 'driver'] },
-  { label: 'Hubs', href: '/hubs', group: 'Hub Management', roles: ['operations', 'hub_manager'] },
+  { label: 'Hubs', href: '/hubs', group: 'Hub Management', roles: ['operations', 'hub_manager', 'sorting_staff', 'dispatch_staff'] },
   { label: 'Hub Reports', href: '/hub-reports', group: 'Hub Management', roles: ['operations', 'hub_manager'] },
   { label: 'Pricing Console', href: '/pricing', group: 'Pricing', roles: ['finance', 'hub_manager', 'operations', 'admin', 'superadmin'] },
   { label: 'Finance Overview', href: '/finance', group: 'Finance', roles: ['finance', 'hub_manager'] },

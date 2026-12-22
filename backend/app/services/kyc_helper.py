@@ -1,5 +1,6 @@
 import re
 from typing import Dict, Any, List
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import Session
 from app.models.kyc import KYCDocument
 from app.models.shipment import Shipment
@@ -15,23 +16,49 @@ def is_shipment_kyc_completed(db: Session, shipment: Shipment) -> bool:
     """Check if the customer who booked the shipment has an approved KYC document or verified identity proof."""
     if not shipment.customer_id:
         return False
-    approved = db.query(KYCDocument).filter(
-        KYCDocument.user_id == shipment.customer_id,
-        KYCDocument.status == "approved",
-        KYCDocument.is_superseded.is_(False),
-    ).first()
-    if approved is not None:
-        return True
+    ship_state = sa_inspect(shipment)
+    if "customer" not in ship_state.unloaded and shipment.customer is not None:
+        cust_state = sa_inspect(shipment.customer)
+        if "kyc_documents" not in cust_state.unloaded:
+            if any(
+                k.status == "approved" and not k.is_superseded
+                for k in (shipment.customer.kyc_documents or [])
+            ):
+                return True
+        else:
+            approved = db.query(KYCDocument).filter(
+                KYCDocument.user_id == shipment.customer_id,
+                KYCDocument.status == "approved",
+                KYCDocument.is_superseded.is_(False),
+            ).first()
+            if approved is not None:
+                return True
+    else:
+        approved = db.query(KYCDocument).filter(
+            KYCDocument.user_id == shipment.customer_id,
+            KYCDocument.status == "approved",
+            KYCDocument.is_superseded.is_(False),
+        ).first()
+        if approved is not None:
+            return True
 
     if shipment.id:
-        from app.models.shipment_document import ShipmentDocument
-        ship_doc = db.query(ShipmentDocument).filter(
-            ShipmentDocument.shipment_id == shipment.id,
-            ShipmentDocument.doc_type.in_(["passport", "aadhaar", "pan", "kyc", "identity", "gst_certificate", "gst_iec"]),
-            ShipmentDocument.status == "verified",
-        ).first()
-        if ship_doc is not None:
-            return True
+        if "documents" not in ship_state.unloaded:
+            allowed_types = {"passport", "aadhaar", "pan", "kyc", "identity", "gst_certificate", "gst_iec"}
+            if any(
+                d.doc_type in allowed_types and d.status == "verified"
+                for d in (shipment.documents or [])
+            ):
+                return True
+        else:
+            from app.models.shipment_document import ShipmentDocument
+            ship_doc = db.query(ShipmentDocument).filter(
+                ShipmentDocument.shipment_id == shipment.id,
+                ShipmentDocument.doc_type.in_(["passport", "aadhaar", "pan", "kyc", "identity", "gst_certificate", "gst_iec"]),
+                ShipmentDocument.status == "verified",
+            ).first()
+            if ship_doc is not None:
+                return True
 
     return False
 

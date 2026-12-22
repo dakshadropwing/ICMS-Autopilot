@@ -3,9 +3,26 @@ Support ticket model.
 Allows customers to raise issues; operations/admin can reply.
 """
 import datetime
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Text
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 from app.base_class import Base
+
+
+class SupportSLAPolicy(Base):
+    """Configurable per-tenant SLA & routing policies by category and priority."""
+
+    __tablename__ = "support_sla_policies"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    category = Column(String(64), nullable=False, default="general")
+    priority = Column(String(32), nullable=False, default="normal")
+    first_response_hours = Column(Float, nullable=False, default=4.0)
+    resolution_hours = Column(Float, nullable=False, default=24.0)
+    default_department = Column(String(80), nullable=False, default="Customer Support")
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 
 
 class SupportTicket(Base):
@@ -37,8 +54,22 @@ class SupportTicket(Base):
     sla_deadline = Column(DateTime, nullable=True)
     first_response_at = Column(DateTime, nullable=True)
     resolved_at = Column(DateTime, nullable=True)
+    closed_at = Column(DateTime, nullable=True)
     resolution_summary = Column(Text, nullable=True)
     customer_rating = Column(Integer, nullable=True)   # 1-5, set on close
+
+    # --- Prompt 5 Helpdesk Extensions --------------------------------------
+    subcategory = Column(String(80), nullable=True)
+    invoice_id = Column(Integer, ForeignKey("invoices.id", ondelete="SET NULL"), nullable=True)
+    payment_id = Column(Integer, ForeignKey("payments.id", ondelete="SET NULL"), nullable=True)
+    preferred_contact_method = Column(String(32), nullable=True, default="email")
+    assigned_department = Column(String(80), nullable=True)
+    is_escalated = Column(Boolean, nullable=True, default=False)
+    escalated_at = Column(DateTime, nullable=True)
+    escalated_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    escalation_reason = Column(Text, nullable=True)
+    escalation_level = Column(Integer, nullable=True, default=0)
+    reopened_count = Column(Integer, nullable=True, default=0)
 
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
@@ -64,6 +95,11 @@ class SupportTicketReply(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     message = Column(Text, nullable=False)
     is_staff_reply = Column(Integer, default=0)  # 0=customer, 1=staff
+    is_internal_note = Column(Boolean, nullable=True, default=False)
+    attachment_url = Column(String(500), nullable=True)
+    attachment_name = Column(String(255), nullable=True)
+    attachment_mime = Column(String(120), nullable=True)
+    attachment_size = Column(Integer, nullable=True)
 
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 

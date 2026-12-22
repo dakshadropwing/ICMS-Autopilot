@@ -70,6 +70,7 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/pricing',
       '/hubs',
       '/hub-reports',
+      '/hub-agent',
       '/invoices',
       '/vendor-bills',
       '/cash-reconciliation',
@@ -81,6 +82,7 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/claims',
       '/ai-assistant',
       '/ai-assistant-console',
+      '/ops-agent',
     ];
     return allowedPrefixes.some(p => normalized === p || normalized.startsWith(p + '/'));
   }
@@ -127,6 +129,7 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
     const allowedPrefixes = [
       '/hubs',
       '/hub-reports',
+      '/hub-agent',
       '/shipments',
       '/package-categories',
       '/delivery-partners',
@@ -145,6 +148,15 @@ export function canAccessRoute(pathname: string, role: string | undefined): bool
       '/claims',
       '/ai-assistant',
       '/ai-assistant-console',
+      '/ops-agent',
+    ];
+    return allowedPrefixes.some(p => normalized === p || normalized.startsWith(p + '/'));
+  }
+
+  if (role === 'sorting_staff' || role === 'dispatch_staff') {
+    const allowedPrefixes = [
+      '/hubs',
+      '/hub-agent',
     ];
     return allowedPrefixes.some(p => normalized === p || normalized.startsWith(p + '/'));
   }

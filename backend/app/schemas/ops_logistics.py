@@ -1,0 +1,21 @@
+"""Backward-compatible re-exports of Operations & Logistics Agent schemas."""
+from app.schemas.ops_logistics_agent import (  # noqa: F401
+    BookingPreviewOut,
+    DayEndReportPreviewOut,
+    EODClosurePreviewOut,
+    ExecutiveStatusPreviewOut,
+    OpsBookingIntentPayload,
+    OpsDayEndIntentPayload,
+    OpsExecutiveIntentPayload,
+    OpsLogisticsCapabilitiesOut,
+    OpsLogisticsConfirmIn,
+    OpsLogisticsConversationDetailOut,
+    OpsLogisticsConversationItemOut,
+    OpsLogisticsConversationMessageOut,
+    OpsLogisticsExtraction,
+    OpsLogisticsIntentType,
+    OpsLogisticsMessageIn,
+    OpsLogisticsMessageOut,
+    OpsLogisticsOverviewOut,
+    OpsPartyExtract,
+)

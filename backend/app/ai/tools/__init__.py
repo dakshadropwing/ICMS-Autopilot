@@ -53,6 +53,7 @@ from app.ai.tools.customer_tools import (
     calculate_rfm_metrics,
     check_dnd_status,
     get_customer_addresses,
+    customer_profile_tenant_lookup,
 )
 from app.ai.tools.shipment_tools import (
     get_shipment_details,
@@ -74,6 +75,15 @@ from app.ai.tools.operations_tools import (
     classify_ndr_and_recommend_action,
     trigger_pickup_auto_assignment,
     create_operational_flag,
+)
+from app.ai.tools.ops_logistics_tools import (
+    resolve_customer_for_ops_booking,
+    quote_and_validate_ops_booking,
+    create_ops_booking_with_pickup,
+    list_pickup_executives_status,
+    toggle_pickup_executive_status,
+    get_day_end_report_summary,
+    close_day_end_snapshot,
 )
 from app.ai.tools.booking_tools import create_shipment_booking
 from app.ai.tools.vendor_tools import get_carrier_performance_scorecard
@@ -150,6 +160,7 @@ __all__ = [
     "calculate_rfm_metrics",
     "check_dnd_status",
     "get_customer_addresses",
+    "customer_profile_tenant_lookup",
     "get_shipment_details",
     "update_shipment_status",
     "assign_carrier_awb",
@@ -191,4 +202,11 @@ __all__ = [
     "draft_cms_section",
     "get_vendor_bill_summary",
     "list_pending_kyc_reviews",
+    "resolve_customer_for_ops_booking",
+    "quote_and_validate_ops_booking",
+    "create_ops_booking_with_pickup",
+    "list_pickup_executives_status",
+    "toggle_pickup_executive_status",
+    "get_day_end_report_summary",
+    "close_day_end_snapshot",
 ]

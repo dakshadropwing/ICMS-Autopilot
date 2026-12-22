@@ -45,9 +45,13 @@ import {
   Copy,
   MapPin,
   Truck,
-  FileSpreadsheet
+  FileSpreadsheet,
+  ShieldCheck,
+  Bell,
+  Sparkles,
 } from 'lucide-react';
 import PageIntro from '../components/PageIntro';
+import CarrierOnboardingWorkspace from '../components/CarrierOnboardingWorkspace';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 
 const VENDOR_OPTIONS = [
@@ -116,6 +120,17 @@ export default function VendorBillsPage() {
   const [syncCarrierCode, setSyncCarrierCode] = useState('ATLANTIC');
   const [syncDays, setSyncDays] = useState(7);
 
+  // Prompt 4 Workspace Tabs, Verify/Workflow Modal & OCR State
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<'bills' | 'carriers' | 'automation'>('bills');
+  const [automationAlertCount, setAutomationAlertCount] = useState<number>(0);
+  const [parsingDoc, setParsingDoc] = useState<boolean>(false);
+  const [workflowModalBill, setWorkflowModalBill] = useState<VendorBill | null>(null);
+  const [verifyResult, setVerifyResult] = useState<{ valid: boolean; verification_status: string; flags: string[]; warnings: string[] } | null>(null);
+  const [wfReason, setWfReason] = useState('');
+  const [wfScheduleDate, setWfScheduleDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [wfBusy, setWfBusy] = useState(false);
+  const [billAuditLogs, setBillAuditLogs] = useState<Array<{ timestamp: string | null; action: string; actor: string; details: string | null }>>([]);
+
   // AWB Breakdown Modal State
   const [showAwbModal, setShowAwbModal] = useState(false);
   const [awbModalBill, setAwbModalBill] = useState<VendorBill | null>(null);
@@ -148,6 +163,8 @@ export default function VendorBillsPage() {
     attachment_name: string;
     notes: string;
     awb_count: number | '';
+    service_reference?: string;
+    workflow_status?: string;
   }>({
     vendor_code: 'FEDEX',
     vendor_name: 'FedEx Express',
@@ -302,6 +319,8 @@ export default function VendorBillsPage() {
         attachment_name: newBill.attachment_name || null,
         notes: newBill.notes || null,
         awb_count: typeof newBill.awb_count === 'number' ? newBill.awb_count : 0,
+        service_reference: newBill.service_reference || null,
+        workflow_status: newBill.workflow_status || 'draft',
       };
 
       await vendorBillsApi.create(payload);
@@ -625,6 +644,42 @@ export default function VendorBillsPage() {
         </div>
       </div>
 
+      {/* Prompt 4 Integrated Section Switcher (Zero Extra Sidebar Routes) */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-default)] pb-2">
+        <button
+          type="button"
+          onClick={() => setActiveWorkspaceTab('bills')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            activeWorkspaceTab === 'bills' ? 'bg-[var(--brand-primary)] text-white shadow-xs' : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border border-[var(--border-default)]'
+          }`}
+        >
+          <Receipt size={14} /> Vendor Bills &amp; Approvals
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveWorkspaceTab('carriers')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            activeWorkspaceTab === 'carriers' ? 'bg-[var(--brand-primary)] text-white shadow-xs' : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border border-[var(--border-default)]'
+          }`}
+        >
+          <Truck size={14} /> Carriers &amp; Onboarding
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveWorkspaceTab('automation')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            activeWorkspaceTab === 'automation' ? 'bg-[var(--brand-primary)] text-white shadow-xs' : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border border-[var(--border-default)]'
+          }`}
+        >
+          <Bell size={14} /> Automation &amp; Reminders {automationAlertCount > 0 ? `(${automationAlertCount})` : ''}
+        </button>
+      </div>
+
+      {activeWorkspaceTab !== 'bills' ? (
+        <CarrierOnboardingWorkspace mode={activeWorkspaceTab} onAlertsCountChange={setAutomationAlertCount} />
+      ) : (
+      <>
+
       {/* Summary KPI Cards */}
       {summary && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -671,6 +726,25 @@ export default function VendorBillsPage() {
               <AlertTriangle size={24} />
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Workflow Stage Overview Strip (Draft -> Pending Review -> Pending Approval -> Approved -> Scheduled -> Rejected) */}
+      {summary && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          {[
+            { label: 'Draft Bills', val: summary.draft_count ?? 0 },
+            { label: 'Pending Review', val: summary.pending_review_count ?? 0 },
+            { label: 'Pending Approval', val: summary.pending_approval_count ?? 0 },
+            { label: 'Approved Bills', val: summary.approved_count ?? 0 },
+            { label: 'Scheduled Payment', val: summary.scheduled_payment_count ?? 0 },
+            { label: 'Rejected Bills', val: summary.rejected_count ?? 0 },
+          ].map((b) => (
+            <div key={b.label} className="premium-bezel px-3.5 py-2.5 flex items-center justify-between">
+              <span className="text-[11px] font-bold text-[var(--text-muted)] uppercase">{b.label}</span>
+              <span className="text-base font-black text-[var(--text-primary)] tabular-nums">{b.val}</span>
+            </div>
+          ))}
         </div>
       )}
 
@@ -961,6 +1035,26 @@ export default function VendorBillsPage() {
                           </button>
                           <button
                             type="button"
+                            onClick={async () => {
+                              setWorkflowModalBill(bill);
+                              setVerifyResult(null);
+                              setWfReason('');
+                              try {
+                                const [v, h] = await Promise.all([
+                                  vendorBillsApi.verify(bill.id),
+                                  vendorBillsApi.getAuditHistory(bill.id),
+                                ]);
+                                setVerifyResult(v);
+                                setBillAuditLogs(h.items || []);
+                              } catch {}
+                            }}
+                            className="px-2 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold transition-all cursor-pointer"
+                            title="Verify, Approve & Schedule Bill"
+                          >
+                            Verify/Wf
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handleViewDetails(bill)}
                             className="p-1.5 rounded-lg bg-[var(--bg-surface-hover)] hover:bg-slate-200 dark:bg-white/10 text-[var(--text-secondary)] transition-all cursor-pointer"
                             title="View Details & Payment Ledger"
@@ -1245,6 +1339,40 @@ export default function VendorBillsPage() {
                       onChange={e => handleFileUpload(e, false)}
                       className="w-full border border-[var(--border-soft)] rounded-xl px-3 py-2 text-xs font-medium file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-emerald-100 dark:bg-emerald-500/15 file:text-emerald-800"
                     />
+                    <label className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-[11px] font-bold cursor-pointer hover:bg-indigo-100">
+                      <Sparkles size={12} /> {parsingDoc ? 'Extracting fields...' : 'OCR / Auto-Extract Invoice PDF'}
+                      <input
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setParsingDoc(true);
+                          try {
+                            const res = await vendorBillsApi.parseDocument(file);
+                            const ex = res.extracted || {};
+                            setNewBill(prev => ({
+                              ...prev,
+                              bill_number: ex.bill_number || prev.bill_number,
+                              vendor_code: ex.vendor_code || prev.vendor_code,
+                              vendor_name: ex.vendor_name || prev.vendor_name,
+                              bill_date: ex.bill_date || prev.bill_date,
+                              due_date: ex.due_date || prev.due_date,
+                              subtotal: ex.subtotal ?? prev.subtotal,
+                              tax_amount: ex.tax_amount ?? prev.tax_amount,
+                              total_amount: ex.total_amount ?? prev.total_amount,
+                              attachment_url: res.file_url,
+                              attachment_name: res.file_name,
+                            }));
+                          } catch (err: any) {
+                            alert(err?.message || 'Document extraction failed');
+                          } finally {
+                            setParsingDoc(false);
+                          }
+                        }}
+                      />
+                    </label>
                     {uploadingFile && (
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-emerald-700 flex items-center gap-1 font-bold">
                         <Loader2 size={12} className="animate-spin" /> Uploading...
@@ -2067,6 +2195,92 @@ export default function VendorBillsPage() {
           </div>
         </div>,
         document.body
+      )}
+
+      {/* ── VERIFY, WORKFLOW & AUDIT HISTORY MODAL ───────────────────────── */}
+      {mounted && workflowModalBill && createPortal(
+        <div data-app-theme={appTheme} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="premium-bezel w-full max-w-xl p-6 space-y-4 text-xs">
+            <div className="flex items-start justify-between border-b border-[var(--border-default)] pb-3">
+              <div>
+                <h3 className="text-base font-black text-[var(--text-primary)]">Verify &amp; Workflow · {workflowModalBill.bill_number}</h3>
+                <p className="text-[11px] text-[var(--text-muted)]">{workflowModalBill.vendor_name} · Stage: <strong className="uppercase">{workflowModalBill.workflow_status || 'approved'}</strong></p>
+              </div>
+              <button type="button" onClick={() => setWorkflowModalBill(null)} className="p-1 text-[var(--text-muted)]"><X size={16} /></button>
+            </div>
+
+            {verifyResult && (
+              <div className={`p-3 rounded-lg border ${verifyResult.valid ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-rose-500/30 bg-rose-500/5'}`}>
+                <div className="font-bold flex items-center gap-1.5 mb-1">
+                  <ShieldCheck size={14} className={verifyResult.valid ? 'text-emerald-600' : 'text-rose-600'} />
+                  Verification Status: {verifyResult.verification_status.toUpperCase()}
+                </div>
+                {verifyResult.flags.map((f, i) => <div key={i} className="text-rose-600">• {f}</div>)}
+                {verifyResult.warnings.map((w, i) => <div key={i} className="text-amber-600">⚠ {w}</div>)}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold mb-1">Schedule Payment Date</label>
+                <input type="date" value={wfScheduleDate} onChange={(e) => setWfScheduleDate(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[var(--border-default)] bg-[var(--bg-surface)]" />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Rejection / Workflow Note</label>
+                <input type="text" value={wfReason} onChange={(e) => setWfReason(e.target.value)} placeholder="Required when rejecting..." className="w-full px-2.5 py-1.5 rounded border border-[var(--border-default)] bg-[var(--bg-surface)]" />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {(['submit_review', 'submit_approval', 'approve', 'schedule_payment', 'reject'] as const).map((act) => (
+                <button
+                  key={act}
+                  type="button"
+                  disabled={wfBusy}
+                  onClick={async () => {
+                    setWfBusy(true);
+                    try {
+                      const updated = await vendorBillsApi.transitionWorkflow(workflowModalBill.id, act, wfReason || undefined, wfScheduleDate);
+                      setWorkflowModalBill(updated);
+                      const h = await vendorBillsApi.getAuditHistory(updated.id);
+                      setBillAuditLogs(h.items || []);
+                      void loadData(true);
+                    } catch (err: any) {
+                      alert(err?.message || `Action ${act} failed`);
+                    } finally {
+                      setWfBusy(false);
+                    }
+                  }}
+                  className={`px-3 py-1.5 rounded-lg font-bold capitalize border cursor-pointer ${
+                    act === 'approve' || act === 'schedule_payment'
+                      ? 'bg-emerald-700 text-white border-emerald-700'
+                      : act === 'reject'
+                        ? 'text-rose-600 border-rose-300'
+                        : 'bg-[var(--bg-card)] border-[var(--border-default)]'
+                  }`}
+                >
+                  {act.replace('_', ' ')}
+                </button>
+              ))}
+            </div>
+
+            {billAuditLogs.length > 0 && (
+              <div className="border-t border-[var(--border-default)] pt-3 max-h-40 overflow-y-auto space-y-1">
+                <div className="font-bold uppercase text-[10px] text-[var(--text-muted)]">Audit Trail</div>
+                {billAuditLogs.map((l, idx) => (
+                  <div key={idx} className="text-[11px] flex justify-between text-[var(--text-secondary)]">
+                    <span><strong>{l.action}</strong> ({l.actor})</span>
+                    <span className="text-[10px] text-[var(--text-muted)]">{l.timestamp ? new Date(l.timestamp).toLocaleString('en-IN') : ''}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>,
+        document.body
+      )}
+
+      </>
       )}
 
     </div>

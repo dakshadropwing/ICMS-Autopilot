@@ -20,10 +20,12 @@ new endpoints (live support, RBAC management) use `require_permission`.
 """
 from __future__ import annotations
 
+import threading
 from typing import Dict, List, Optional, Set
 
 from fastapi import Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
@@ -38,6 +40,8 @@ ROLE_RANK: Dict[str, int] = {
     "customer": 0,
     "driver": 10,
     "pickup_executive": 10,
+    "sorting_staff": 15,
+    "dispatch_staff": 15,
     "crm": 20,
     "marketing": 20,
     "finance": 20,
@@ -123,6 +127,7 @@ PERMISSION_CATALOG: List[tuple[str, str, str]] = [
     # Hubs
     ("hubs.manage", "Create, edit, delete hubs", "Hubs"),
     ("hubs.view", "View hub list and details", "Hubs"),
+    ("hubs.operate", "Operate hub inward, inventory, dispatch & handovers", "Hubs"),
     ("hub.staff.manage", "Assign/create staff within own hub", "Hubs"),
     ("hub.staff.view", "View staff roster and shipments for own hub", "Hubs"),
 ]
@@ -140,6 +145,8 @@ SYSTEM_ROLES: Dict[str, str] = {
     "marketing": "Marketing & CRM staff — leads, marketing campaigns, content, coupons",
     "driver": "Delivery / pickup executive — field operations",
     "pickup_executive": "Pickup executive — field operations",
+    "sorting_staff": "Hub sorting staff — inward scan, binning & bagging",
+    "dispatch_staff": "Hub dispatch staff — lane staging & linehaul handover",
     "hub_manager": "Hub manager — manages staff and shipments for their assigned hub",
     "customer": "End customer — own shipments and support only",
 }
@@ -153,7 +160,7 @@ DEFAULT_ROLE_PERMISSIONS: Dict[str, List[str]] = {
         "tracking.view", "tracking.update", "fulfilment.manage",
         "users.view", "kyc.view", "kyc.review",
         "support.view", "support.respond", "reports.view",
-        "hubs.view", "hub.staff.view",
+        "hubs.view", "hubs.operate", "hub.staff.view",
     ],
     "finance": [
         "finance.view", "finance.manage", "reports.view",
@@ -173,8 +180,14 @@ DEFAULT_ROLE_PERMISSIONS: Dict[str, List[str]] = {
     "pickup_executive": [
         "shipments.view", "tracking.view", "tracking.update", "fulfilment.manage",
     ],
+    "sorting_staff": [
+        "hubs.view", "hubs.operate", "hub.staff.view", "shipments.view", "tracking.view",
+    ],
+    "dispatch_staff": [
+        "hubs.view", "hubs.operate", "hub.staff.view", "shipments.view", "tracking.view",
+    ],
     "hub_manager": [
-        "hubs.view", "hub.staff.manage", "hub.staff.view",
+        "hubs.view", "hubs.operate", "hub.staff.manage", "hub.staff.view",
         "shipments.view", "tracking.view",
     ],
     "customer": [
@@ -186,42 +199,73 @@ DEFAULT_ROLE_PERMISSIONS: Dict[str, List[str]] = {
 # ---------------------------------------------------------------------------
 # Seeding (idempotent, runtime)
 # ---------------------------------------------------------------------------
-def ensure_rbac_seeded(db: Session) -> None:
+_RBAC_SEED_LOCK = threading.Lock()
+_RBAC_SEEDED_BINDS: Set[tuple] = set()
+
+
+def _rbac_bind_key(db: Session) -> tuple:
+    bind = db.get_bind()
+    return (id(bind), str(getattr(bind, "url", "")), len(PERMISSION_CATALOG))
+
+
+def ensure_rbac_seeded(db: Session, *, force: bool = False) -> None:
     """Create any missing catalog permissions and system roles + grants.
 
-    Idempotent: safe to call on every RBAC request. Only inserts what's
-    missing; never removes an operator's custom edits.
+    Idempotent & thread-safe: guarded by an in-process lock and cached per
+    engine/catalog version so steady-state requests avoid repeated full-table
+    permission scans and concurrent first-request insert races.
     """
     from app.models.rbac import Permission, Role
 
-    existing_perms = {p.code: p for p in db.query(Permission).all()}
-    changed = False
-    for code, desc, category in PERMISSION_CATALOG:
-        if code not in existing_perms:
-            p = Permission(code=code, description=desc, category=category)
-            db.add(p)
-            existing_perms[code] = p
-            changed = True
-    if changed:
-        db.flush()
+    key = _rbac_bind_key(db)
+    if not force and key in _RBAC_SEEDED_BINDS:
+        return
 
-    existing_roles = {r.name: r for r in db.query(Role).all()}
-    for name, desc in SYSTEM_ROLES.items():
-        role = existing_roles.get(name)
-        if role is None:
-            role = Role(name=name, description=desc, is_system=True)
-            db.add(role)
-            db.flush()
-            existing_roles[name] = role
-            # grant seed permissions
-            for code in DEFAULT_ROLE_PERMISSIONS.get(name, []):
-                perm = existing_perms.get(code)
-                if perm is not None:
-                    role.permissions.append(perm)
-            changed = True
+    with _RBAC_SEED_LOCK:
+        if not force and key in _RBAC_SEEDED_BINDS:
+            return
+        try:
+            existing_perms = {p.code: p for p in db.query(Permission).all()}
+            newly_added_codes: Set[str] = set()
+            changed = False
+            for code, desc, category in PERMISSION_CATALOG:
+                if code not in existing_perms:
+                    p = Permission(code=code, description=desc, category=category)
+                    db.add(p)
+                    existing_perms[code] = p
+                    newly_added_codes.add(code)
+                    changed = True
+            if changed:
+                db.flush()
 
-    if changed:
-        db.commit()
+            existing_roles = {r.name: r for r in db.query(Role).options(selectinload(Role.permissions)).all()}
+            for name, desc in SYSTEM_ROLES.items():
+                role = existing_roles.get(name)
+                if role is None:
+                    role = Role(name=name, description=desc, is_system=True)
+                    db.add(role)
+                    db.flush()
+                    existing_roles[name] = role
+                    for code in DEFAULT_ROLE_PERMISSIONS.get(name, []):
+                        perm = existing_perms.get(code)
+                        if perm is not None:
+                            role.permissions.append(perm)
+                    changed = True
+                elif newly_added_codes:
+                    for code in DEFAULT_ROLE_PERMISSIONS.get(name, []):
+                        if code in newly_added_codes:
+                            perm = existing_perms.get(code)
+                            if perm is not None and perm not in role.permissions:
+                                role.permissions.append(perm)
+                                changed = True
+
+            if changed:
+                db.commit()
+            _RBAC_SEEDED_BINDS.add(key)
+        except IntegrityError:
+            # Another worker/process seeded concurrently; discard uncommitted state and continue.
+            db.rollback()
+            _RBAC_SEEDED_BINDS.add(key)
 
 
 def get_role_permissions(db: Session, role_name: str) -> Set[str]:
@@ -235,10 +279,24 @@ def get_role_permissions(db: Session, role_name: str) -> Set[str]:
 
     from app.models.rbac import Role
 
-    role = db.query(Role).filter(Role.name == role_name).first()
+    role = (
+        db.query(Role)
+        .options(selectinload(Role.permissions))
+        .filter(Role.name == role_name)
+        .first()
+    )
+    if role is None and role_name in SYSTEM_ROLES:
+        # Handle test harnesses that recreate schema on the same engine bind.
+        ensure_rbac_seeded(db, force=True)
+        role = (
+            db.query(Role)
+            .options(selectinload(Role.permissions))
+            .filter(Role.name == role_name)
+            .first()
+        )
     if role is not None:
         return {p.code for p in role.permissions}
-    # Unseeded role — fall back to the default grant if we know it.
+    # Unseeded custom role — fall back to the default grant if we know it.
     return set(DEFAULT_ROLE_PERMISSIONS.get(role_name, []))
 
 
@@ -274,26 +332,52 @@ def user_has_permission(db: Session, user: User, code: str) -> bool:
     return code in get_role_permissions(db, user.role or "customer")
 
 
-def require_hub_access(current_user: User, hub_id: int, *, manage: bool = False) -> None:
+def require_hub_access(
+    current_user: User,
+    hub_id: int,
+    *,
+    manage: bool = False,
+    operate: bool = False,
+) -> None:
     """Raise 403 unless `current_user` may act on the hub identified by `hub_id`.
 
-    Called imperatively inside a handler (after `require_permission` has
-    already confirmed the caller holds the relevant capability in general) to
-    additionally confirm this is *their* hub. Mirrors the existing
-    `can_manage_user` pattern of layering an imperative resource-ownership
-    check on top of a coarse role/permission gate.
-
     - superadmin / admin: unrestricted.
-    - operations: read-only across every hub in their tenant (`manage=True`
-      always denied).
+    - operations: read (`manage=False`) and daily hub floor operations
+      (`operate=True` with `manage=False`) across every hub in their tenant;
+      hub CRUD, merge, and staff roster management (`manage=True`) remain denied.
     - hub_manager: only their own hub (`current_user.hub_id == hub_id`), for
-      both viewing and managing.
+      viewing, operating, and managing.
     - anyone else: denied.
     """
     if current_user.role in ("superadmin", "admin"):
         return
-    if current_user.role == "operations" and not manage:
+    if current_user.role == "operations" and (operate or not manage):
         return
     if current_user.role == "hub_manager" and current_user.hub_id == hub_id:
         return
+    if (
+        operate
+        and not manage
+        and current_user.role in ("sorting_staff", "dispatch_staff")
+        and current_user.hub_id == hub_id
+    ):
+        return
+    if not manage and not operate and current_user.role in ("sorting_staff", "dispatch_staff") and current_user.hub_id == hub_id:
+        return
+    try:
+        from app.core.hub_observability import incr_hub_counter, log_hub_event
+
+        t_id = getattr(current_user, "tenant_id", None)
+        incr_hub_counter(t_id, "unauthorized_access", 1)
+        log_hub_event(
+            "hub.auth.denied",
+            tenant_id=t_id,
+            hub_id=hub_id,
+            actor_id=getattr(current_user, "id", None),
+            result="denied",
+            level="warning",
+            details={"manage": manage, "operate": operate, "role": current_user.role},
+        )
+    except Exception:
+        pass
     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not have access to this hub.")

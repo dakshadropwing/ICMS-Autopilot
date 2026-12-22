@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Plus, RefreshCw, X, Upload } from "lucide-react";
+import { Download, Plus, RefreshCw, X, Upload } from "lucide-react";
 import { Button } from "@uniex/shared-ui";
-import { crmApi, type CRMLead } from "@/lib/api";
+import { crmApi, type CRMLead, type CrmStaffMember } from "@/lib/api";
+import SectionCrmAIAssistant from "@/components/sales-crm/SectionCrmAIAssistant";
 import { LeadsSkeleton, LeadsSummary, LeadsWorkspace } from "./LeadsWorkspace";
 import {
   LeadConfirmationDialog,
@@ -35,12 +36,15 @@ export default function LeadsSection({
   const urlStage = searchParams?.get("stage") ?? "";
   const urlSource = searchParams?.get("source") ?? "";
   const urlAction = searchParams?.get("action") ?? "";
+  const urlLeadId = searchParams?.get("leadId") ?? "";
   const [syncedQuery, setSyncedQuery] = useState({
     stage: urlStage,
     source: urlSource,
     action: urlAction,
+    leadId: urlLeadId,
   });
   const [leads, setLeads] = useState<CRMLead[]>([]);
+  const [staff, setStaff] = useState<CrmStaffMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -48,6 +52,8 @@ export default function LeadsSection({
   const [search, setSearch] = useState("");
   const [stage, setStage] = useState(urlStage);
   const [source, setSource] = useState(urlSource);
+  const [priority, setPriority] = useState("");
+  const [assignedId, setAssignedId] = useState("");
   const [score, setScore] = useState<ScoreFilter>("");
   const [status, setStatus] = useState<"" | "open" | "converted">("");
   const [columns, setColumns] =
@@ -91,9 +97,10 @@ export default function LeadsSection({
   if (
     syncedQuery.stage !== urlStage ||
     syncedQuery.source !== urlSource ||
-    syncedQuery.action !== urlAction
+    syncedQuery.action !== urlAction ||
+    syncedQuery.leadId !== urlLeadId
   ) {
-    setSyncedQuery({ stage: urlStage, source: urlSource, action: urlAction });
+    setSyncedQuery({ stage: urlStage, source: urlSource, action: urlAction, leadId: urlLeadId });
     setStage(urlStage);
     setSource(urlSource);
     if (urlAction === "new") setShowAdd(true);
@@ -101,10 +108,19 @@ export default function LeadsSection({
 
   const loadLeads = useCallback(() => {
     const version = ++loadVersion.current;
-    return crmApi
-      .listLeads()
-      .then((data) => {
-        if (loadVersion.current === version) setLeads(data);
+    return Promise.all([
+      crmApi.listLeads(),
+      crmApi.listStaff().catch(() => [] as CrmStaffMember[]),
+    ])
+      .then(([data, staffRows]) => {
+        if (loadVersion.current === version) {
+          setLeads(data);
+          setStaff(staffRows);
+          if (urlLeadId) {
+            const match = data.find((item) => String(item.id) === urlLeadId);
+            if (match) setSelectedLead(match);
+          }
+        }
       })
       .catch((reason: unknown) => {
         if (loadVersion.current === version)
@@ -118,7 +134,7 @@ export default function LeadsSection({
       .finally(() => {
         if (loadVersion.current === version) setLoading(false);
       });
-  }, []);
+  }, [urlLeadId]);
 
   useEffect(() => {
     const requests = loadVersion;
@@ -138,6 +154,8 @@ export default function LeadsSection({
     setSearch("");
     setStage("");
     setSource("");
+    setPriority("");
+    setAssignedId("");
     setScore("");
     setStatus("");
     setColumns(EMPTY_COLUMN_FILTERS);
@@ -157,13 +175,23 @@ export default function LeadsSection({
     const filtered = leads.filter((lead) => {
       if (
         search.trim() &&
-        ![lead.full_name, lead.company_name, lead.phone, lead.email].some(
-          (value) => includes(value, search),
-        )
+        ![
+          lead.full_name,
+          lead.company_name,
+          lead.phone,
+          lead.email,
+          lead.city,
+          lead.origin_country,
+          lead.destination_country,
+          lead.preferred_destination_countries,
+          lead.preferred_service,
+        ].some((value) => includes(value, search))
       )
         return false;
       if (stage && lead.pipeline_stage !== stage) return false;
       if (source && lead.source !== source) return false;
+      if (priority && (lead.priority || "medium").toLowerCase() !== priority.toLowerCase()) return false;
+      if (assignedId && String(lead.assigned_user_id ?? "") !== assignedId) return false;
       if (score && lead.score_category !== score) return false;
       if (
         status === "open" &&
@@ -255,11 +283,26 @@ export default function LeadsSection({
   };
   const saveLead = async (values: LeadFormValues, lead?: CRMLead) => {
     const payload = {
-      ...values,
       full_name: values.full_name.trim(),
       phone: values.phone.trim(),
       email: values.email.trim() || undefined,
       company_name: values.company_name.trim() || undefined,
+      address: values.address.trim() || undefined,
+      city: values.city.trim() || undefined,
+      origin_country: values.origin_country.trim() || "India",
+      destination_country: values.destination_country.trim() || undefined,
+      preferred_destination_countries: values.preferred_destination_countries.trim() || undefined,
+      business_type: values.business_type || undefined,
+      preferred_service: values.preferred_service || "Standard Express",
+      expected_shipment_volume: values.expected_shipment_volume || 1,
+      expected_monthly_shipments: values.expected_monthly_shipments || 5,
+      estimated_monthly_value: values.estimated_monthly_value || 0,
+      source: values.source,
+      pipeline_stage: values.pipeline_stage,
+      priority: values.priority,
+      assigned_user_id: values.assigned_user_id ? Number(values.assigned_user_id) : undefined,
+      next_follow_up_at: values.next_follow_up_at ? `${values.next_follow_up_at}T10:00:00` : undefined,
+      notes: [values.notes.trim(), values.shipment_frequency ? `Frequency: ${values.shipment_frequency}` : ""].filter(Boolean).join(" | ") || undefined,
     };
     if (lead) {
       const updated = await crmApi.updateLead(lead.id, payload);
@@ -267,11 +310,38 @@ export default function LeadsSection({
       setEditingLead(null);
       setSuccess("Lead updated.");
     } else {
-      const created = await crmApi.createLead(payload);
+      const created = await crmApi.createLead({ ...payload, reject_duplicates: true });
       setLeads((previous) => [created, ...previous]);
       setShowAdd(false);
       setSuccess("Lead created.");
     }
+  };
+  const assignLead = async (lead: CRMLead, assignedUserId: number | null) => {
+    try {
+      const updated = await crmApi.assignLead(lead.id, { assigned_user_id: assignedUserId });
+      replaceLead(updated);
+      setSuccess(`Updated owner for ${updated.full_name}.`);
+    } catch (reason) {
+      setActionError(leadErrorMessage(reason, "Could not assign lead."));
+    }
+  };
+  const exportCsv = () => {
+    const header = ["ID", "Company", "Contact", "Phone", "Email", "Source", "Service", "Origin", "Destination", "Shipments/mo", "Est Value INR", "Owner", "Stage", "Priority", "Next Follow-up", "Created"];
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = visible.map((l) => [
+      l.id, l.company_name || "", l.full_name, l.phone, l.email || "", l.source,
+      l.preferred_service || "", l.city || l.origin_country || "", l.destination_country || l.preferred_destination_countries || "",
+      l.expected_monthly_shipments ?? 0, l.estimated_monthly_value ?? 0, l.assigned_user_name || "Unassigned",
+      l.pipeline_stage, l.priority || "medium", l.next_follow_up_at?.slice(0, 10) || "", l.created_at?.slice(0, 10) || "",
+    ].map(esc).join(","));
+    const csv = [header.join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `uniex-leads-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
   const deleteLead = async () => {
     if (!deletingLead) return;
@@ -285,13 +355,17 @@ export default function LeadsSection({
     setDeletingLead(null);
     setSuccess("Lead deleted.");
   };
-  const convertLead = async () => {
+  const convertLead = async (existingCustomerId?: number) => {
     if (!selectedLead) return;
     const result = await crmApi.convertLead(selectedLead.id, {
-      create_new_customer: true,
+      create_new_customer: !existingCustomerId,
+      reuse_existing_if_matched: true,
+      existing_customer_id: existingCustomerId,
       customer_name: selectedLead.full_name,
       customer_phone: selectedLead.phone,
       customer_email: selectedLead.email || undefined,
+      company_name: selectedLead.company_name || undefined,
+      business_type: selectedLead.business_type || undefined,
     });
     replaceLead({
       ...selectedLead,
@@ -325,6 +399,15 @@ export default function LeadsSection({
           >
             <RefreshCw size={14} aria-hidden="true" />
             Refresh
+          </Button>
+          <Button
+            variant="outline"
+            className="btn-compact"
+            disabled={visible.length === 0}
+            onClick={exportCsv}
+          >
+            <Download size={14} aria-hidden="true" />
+            Export CSV
           </Button>
           <Button
             variant="outline"
@@ -412,13 +495,17 @@ export default function LeadsSection({
         </div>
       ) : (
         <>
+          <SectionCrmAIAssistant section="leads" contextId={selectedLead?.id} onActionCompleted={() => void loadLeads()} />
           <LeadsSummary leads={leads} onFilter={filterSummary} />
           <LeadsWorkspace
             leads={leads}
             visible={visible}
+            staff={staff}
             search={search}
             stage={stage}
             source={source}
+            priority={priority}
+            assignedId={assignedId}
             score={score}
             status={status}
             columns={columns}
@@ -427,6 +514,8 @@ export default function LeadsSection({
             onSearch={setSearch}
             onStage={setStage}
             onSource={setSource}
+            onPriority={setPriority}
+            onAssignedId={setAssignedId}
             onScore={setScore}
             onStatus={setStatus}
             onColumns={setColumns}
@@ -438,11 +527,13 @@ export default function LeadsSection({
             onDelete={setDeletingLead}
             onNew={() => setShowAdd(true)}
             onChangeStage={(lead, next) => void changeStage(lead, next)}
+            onAssignLead={(lead, uid) => void assignLead(lead, uid)}
           />
         </>
       )}
       {showAdd && (
         <LeadFormDialog
+          staff={staff}
           onClose={() => setShowAdd(false)}
           onSave={(values) => saveLead(values)}
         />
@@ -451,6 +542,7 @@ export default function LeadsSection({
         <LeadFormDialog
           key={editingLead.id}
           lead={editingLead}
+          staff={staff}
           onClose={() => setEditingLead(null)}
           onSave={(values) => saveLead(values, editingLead)}
         />

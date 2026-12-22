@@ -276,6 +276,7 @@ class AdminAIChatIn(BaseModel):
     session_id: Optional[str] = None
     work_session_id: Optional[str] = None
     idempotency_key: Optional[str] = None
+    agent_mode: Optional[str] = None
 
 
 class AdminAIChatOut(BaseModel):

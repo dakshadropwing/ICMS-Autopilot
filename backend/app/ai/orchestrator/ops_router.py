@@ -26,7 +26,7 @@ logger = logging.getLogger("icms.ai.orchestrator.ops_router")
 VALID_INTENTS = frozenset(
     [
         "pricing", "pickup", "payment", "accounts", "vendor", "qa_exception", "marketing", "retention",
-        "hub", "cash", "kyc_review", "crm", "coupon", "cms", "general", "unclear",
+        "hub", "cash", "kyc_review", "crm", "coupon", "cms", "ops_logistics", "general", "unclear",
     ]
 )
 

@@ -14,21 +14,25 @@ export { settingsApi } from './settings';
 export { pricingApi } from './pricing';
 export { shipmentsApi, trackingApi, addressesApi, adminApi, operationsApi, fieldApi, } from './shipments';
 export { paymentsApi } from './payments';
+export * from './payments';
 export { documentsApi } from './documents';
-export { kycApi } from './kyc';
+export { kycApi, kycAdminApi } from './kyc';
 export { businessKycApi } from './business-kyc';
 export * from './business-kyc';
-export { supportApi } from './support';
-export { couponsApi } from './coupons';
+export { supportApi, helpdeskAdminApi } from './support';
+export { couponsApi, promoAdminApi } from './coupons';
 export { blogApi } from './blog';
 export { announcementsApi } from './announcements';
 export { pricingAdminApi } from './pricing-admin';
+export * from './pricing-console';
 export { crmApi } from './crm';
 export { superadminApi, systemAnnouncementsApi, marketingLeadsApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl, logsApi, logStreamWsUrl, usageApi, publicApi } from './superadmin';
 export { tenantLiveSupportApi, tenantSupportWsUrl } from './live-support';
 // AI Agents & Command Center
 export { aiAssistantApi, aiLeadApi, aiQuotationApi, aiPricingApi, aiSupportApi, aiOperationsApi, aiPickupApi, aiPaymentApi, aiAccountsApi, aiVendorApi, aiExceptionApi, aiMarketingApi, aiRetentionApi, aiBookingApi, aiConciergeApi, aiOpsConciergeApi, aiReportingApi, } from './ai';
 export { adminAiApi } from './admin-ai';
+export { opsLogisticsApi, sendOpsLogisticsMessage, confirmOpsLogisticsAction, getOpsLogisticsOverview, getOpsLogisticsCapabilities, getOpsLogisticsHistory, getOpsLogisticsConversation, } from './opsLogistics';
+export { hubAgentApi, sendHubAgentMessage, confirmHubAgentAction, getHubAgentOverview, getHubAgentCapabilities, getHubAgentContext, } from './hubAgent';
 export { aiConversationsAdminApi } from './ai-conversations-admin';
 export { exceptionsApi } from './exceptions';
 export * from './exceptions';
@@ -63,4 +67,6 @@ export * from './claims';
 export * from './developer';
 // System Announcements
 export * from './announcements';
+// Staff Management & AI Staff Agent
+export * from './staff';
 //# sourceMappingURL=index.js.map

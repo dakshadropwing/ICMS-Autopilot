@@ -66,16 +66,43 @@ export {
   fieldApi,
 } from './shipments';
 export { paymentsApi } from './payments';
+export * from './payments';
 export { documentsApi } from './documents';
-export { kycApi } from './kyc';
+export { kycApi, kycAdminApi } from './kyc';
 export { businessKycApi } from './business-kyc';
 export * from './business-kyc';
-export type { KYCValidationResult } from './kyc';
-export { supportApi } from './support';
-export { couponsApi } from './coupons';
+export type {
+  KYCValidationResult,
+  KycOverviewMetrics,
+  KycSubmissionSummary,
+  KycSubmissionDocument,
+  KycSubmissionDetail,
+  KycAgentQueryResponse,
+} from './kyc';
+export { supportApi, helpdeskAdminApi } from './support';
+export type {
+  HelpdeskOverviewMetrics,
+  HelpdeskTicketItem,
+  HelpdeskTicketReplyItem,
+  HelpdeskAuditEntry,
+  HelpdeskTicketDetail,
+  HelpdeskSlaPolicy,
+  HelpdeskAnalyticsData,
+  HelpdeskSlaScanResult,
+  HelpdeskAgentResponse,
+} from './support';
+export { couponsApi, promoAdminApi } from './coupons';
+export type {
+  PromoOverviewMetrics,
+  PromoCampaignItem,
+  PromoCampaignDetail,
+  PromoAnalyticsData,
+  PromoAgentResponse,
+} from './coupons';
 export { blogApi } from './blog';
 export { announcementsApi } from './announcements';
 export { pricingAdminApi } from './pricing-admin';
+export * from './pricing-console';
 export { crmApi } from './crm';
 export type { BillingSellerProfile, BillingSellerProfileInput } from './superadmin';
 export { superadminApi, systemAnnouncementsApi, marketingLeadsApi, notificationsApi, rbacApi, liveSupportApi, supportWsUrl, logsApi, logStreamWsUrl, usageApi, publicApi } from './superadmin';
@@ -105,6 +132,62 @@ export {
   aiReportingApi,
 } from './ai';
 export { adminAiApi } from './admin-ai';
+export {
+  opsLogisticsApi,
+  sendOpsLogisticsMessage,
+  confirmOpsLogisticsAction,
+  getOpsLogisticsOverview,
+  getOpsLogisticsCapabilities,
+  getOpsLogisticsHistory,
+  getOpsLogisticsConversation,
+} from './opsLogistics';
+export type {
+  OpsCustomerSummary,
+  OpsPartyAddress,
+  OpsCarrierQuoteOption,
+  OpsCarrierQuote,
+  BookingPreview,
+  OpsExecutiveProfile,
+  OpsOpenPickupJob,
+  ExecutiveStatusPreview,
+  DayEndReportPickupRow,
+  DayEndClosureBlocker,
+  DayEndHistoryEntry,
+  DayEndSummaryMetrics,
+  DayEndReport as OpsDayEndReport,
+  ClosurePreview,
+  OpsLogisticsPreview,
+  OpsActionResult,
+  AgentMessageResponse,
+  ConfirmationResponse,
+  OperationalOverview,
+  OpsLogisticsMessageIn,
+  OpsLogisticsConfirmIn,
+  OpsLogisticsCapabilities,
+  OpsLogisticsConversationItem,
+  OpsLogisticsConversationDetail,
+} from './opsLogistics';
+export {
+  hubAgentApi,
+  sendHubAgentMessage,
+  confirmHubAgentAction,
+  getHubAgentOverview,
+  getHubAgentCapabilities,
+  getHubAgentContext,
+} from './hubAgent';
+export type {
+  HubAgentIntentType,
+  HubAgentStatusType,
+  HubAgentMessageIn,
+  HubAgentConfirmIn,
+  HubAgentPreview,
+  HubAgentActionResult,
+  HubAgentMessageOut,
+  HubAgentCapabilitiesOut,
+  HubAgentOverviewHubItem,
+  HubAgentOverviewOut,
+  HubAgentContextOut,
+} from './hubAgent';
 export type {
   AdminAIPriorityLevel,
   AdminAIReportPeriod,
@@ -219,6 +302,30 @@ export type {
   HubShipmentAssignPayload,
   HubBulkShipmentAssignPayload,
   HubMergePayload,
+  HubMergePreviewOut,
+  HubMergeOut,
+  HubMergeLogOut,
+  HubInventoryListOut,
+  HubInventoryItemOut,
+  HubInventoryScanPayload,
+  HubInventoryReconcileOut,
+  HubBagRecordOut,
+  HubInterHubHandoverOut,
+  HubDispatchHallOut,
+  HubDispatchLaneOut,
+  HubDispatchFloorOut,
+  HubStaffShiftOut,
+  HubReportMetricsOut,
+  HubNetworkReportsOut,
+  HubStatusUpdatePayload,
+  HubCapacityOut,
+  HubOperationalSummaryOut,
+  HubMergeValidationOut,
+  HubInventoryScanEventOut,
+  HubInventoryDetailOut,
+  HubInventoryAgingReportOut,
+  HubDispatchHallUpdatePayload,
+  HubStaffAssignmentUpdatePayload,
   HubHandoverPayload,
   HubDispatchPayload,
   HubDispatchOut,
@@ -323,6 +430,18 @@ export type {
   QuotationBreakdown,
   CRMDashboardStats,
   Customer360Data,
+  CRMCustomerRow,
+  CustomerDashboardSummary,
+  CustomerDuplicateMatch,
+  CustomerDuplicateCheckResult,
+  CustomerCreateInput,
+  CustomerUpdateInput,
+  PipelineHealth,
+  SalesCrmAnalyticsFilterParams,
+  SalesCrmAnalyticsSummary,
+  LeadDuplicateMatch,
+  LeadDuplicateCheckResult,
+  CrmStaffMember,
 
   // SuperAdmin
   TenantInfo,
@@ -462,4 +581,7 @@ export * from './developer';
 
 // System Announcements
 export * from './announcements';
+
+// Staff Management & AI Staff Agent
+export * from './staff';
 

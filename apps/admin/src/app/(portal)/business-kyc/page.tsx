@@ -1,7 +1,7 @@
 'use client';
 
-import KYCPage from '../kyc/page';
+import KycQueueView from '../components/KycQueueView';
 
 export default function BusinessKycPage() {
-  return <KYCPage initialMainTab="business" />;
+  return <KycQueueView initialMainTab="business" />;
 }

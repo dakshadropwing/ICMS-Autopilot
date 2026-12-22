@@ -32,6 +32,7 @@ import {
 } from '@/lib/validation';
 import SearchableCountrySelect from './SearchableCountrySelect';
 import PageIntro from './PageIntro';
+import SectionOpsAIAssistant from '@/components/ops-logistics/SectionOpsAIAssistant';
 
 export interface PieceItem {
   childAwb: string;
@@ -1104,6 +1105,8 @@ function CreateBookingInner() {
           </div>
         }
       />
+
+      <SectionOpsAIAssistant section="booking" />
 
       {/* ── CRM Account Status & Credit Limit Strip ──────────────────── */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-xs">

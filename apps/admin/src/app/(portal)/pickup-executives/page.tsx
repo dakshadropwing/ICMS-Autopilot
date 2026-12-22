@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import PortalModal from '../components/PortalModal';
 import OperationsPageHeader from '../components/OperationsPageHeader';
+import SectionOpsAIAssistant from '@/components/ops-logistics/SectionOpsAIAssistant';
 import { Button } from '@uniex/shared-ui';
 
 // Single source of truth for which job-tab bucket each shipment status rolls
@@ -1599,6 +1600,10 @@ export default function PickupExecutivesPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [editPE, setEditPE] = useState<PE | null>(null);
   const [selectedPE, setSelectedPE] = useState<PE | null>(null);
+  const [deactivateTarget, setDeactivateTarget] = useState<{ pe: PE; message: string } | null>(null);
+  const [resolutionMode, setResolutionMode] = useState<'unassign' | 'reassign'>('unassign');
+  const [reassignToId, setReassignToId] = useState<string>('');
+  const [resolvingDeactivate, setResolvingDeactivating] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -1856,6 +1861,12 @@ export default function PickupExecutivesPage() {
       }
     >
       <div className="flex flex-col gap-6">
+        <SectionOpsAIAssistant
+          section="fleet"
+          onActionCompleted={() => {
+            void load();
+          }}
+        />
 
       {error && (
         <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl p-4 text-red-600 dark:text-red-400 text-sm flex items-center gap-2">
@@ -2262,7 +2273,14 @@ export default function PickupExecutivesPage() {
                                     });
                                     load();
                                   } catch (err: unknown) {
-                                    setError(err instanceof Error ? err.message : 'Failed to update user status');
+                                    const msg = err instanceof Error ? err.message : 'Failed to update user status';
+                                    if (pe.is_active && msg.toLowerCase().includes('reassignment or unassignment')) {
+                                      setResolutionMode('unassign');
+                                      setReassignToId('');
+                                      setDeactivateTarget({ pe, message: msg });
+                                    } else {
+                                      setError(msg);
+                                    }
                                   }
                                 }}
                                 title={pe.is_active ? 'Deactivate' : 'Activate'}
@@ -2302,6 +2320,109 @@ export default function PickupExecutivesPage() {
           onClose={() => { setShowCreate(false); setEditPE(null); }}
           onSaved={handleSaved}
         />
+      )}
+      {deactivateTarget && (
+        <PortalModal onClose={() => setDeactivateTarget(null)}>
+          <div className="bg-white dark:bg-[var(--bg-card)] rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                  Open Pickups Impact Check
+                </h3>
+                <p className="mt-1 text-xs text-gray-600 dark:text-slate-300">
+                  {deactivateTarget.message}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeactivateTarget(null)}
+                className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <label className="flex items-center gap-2 rounded-lg border border-gray-200 dark:border-white/10 p-2.5 cursor-pointer">
+                <input
+                  type="radio"
+                  name="resMode"
+                  checked={resolutionMode === 'unassign'}
+                  onChange={() => setResolutionMode('unassign')}
+                />
+                <span className="text-gray-800 dark:text-slate-200">
+                  Unassign open pickups and return them to the hub queue
+                </span>
+              </label>
+              <label className="flex items-center gap-2 rounded-lg border border-gray-200 dark:border-white/10 p-2.5 cursor-pointer">
+                <input
+                  type="radio"
+                  name="resMode"
+                  checked={resolutionMode === 'reassign'}
+                  onChange={() => setResolutionMode('reassign')}
+                />
+                <span className="text-gray-800 dark:text-slate-200">
+                  Reassign open pickups to another active executive
+                </span>
+              </label>
+
+              {resolutionMode === 'reassign' && (
+                <select
+                  value={reassignToId}
+                  onChange={(e) => setReassignToId(e.target.value)}
+                  className="w-full rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0D131F] px-3 py-2 text-xs text-gray-900 dark:text-white"
+                >
+                  <option value="">Select active executive...</option>
+                  {pes
+                    .filter(
+                      (p) =>
+                        p.is_active &&
+                        p.id !== deactivateTarget.pe.id &&
+                        (p.role === 'pickup_executive' || p.role === 'driver'),
+                    )
+                    .map((p) => (
+                      <option key={p.id} value={String(p.id)}>
+                        {p.full_name || p.email} ({p.role})
+                      </option>
+                    ))}
+                </select>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="secondary" size="sm" onClick={() => setDeactivateTarget(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={resolvingDeactivate || (resolutionMode === 'reassign' && !reassignToId)}
+                onClick={async () => {
+                  setResolvingDeactivating(true);
+                  try {
+                    await apiFetch(`/api/admin/users/${deactivateTarget.pe.id}`, {
+                      method: 'PATCH',
+                      body: JSON.stringify({
+                        is_active: false,
+                        deactivation_resolution: resolutionMode,
+                        reassign_to_executive_id:
+                          resolutionMode === 'reassign' && reassignToId ? Number(reassignToId) : undefined,
+                      }),
+                    });
+                    setDeactivateTarget(null);
+                    load();
+                  } catch (err: unknown) {
+                    setError(err instanceof Error ? err.message : 'Failed to deactivate executive');
+                  } finally {
+                    setResolvingDeactivating(false);
+                  }
+                }}
+              >
+                {resolvingDeactivate ? 'Applying...' : 'Confirm Deactivation'}
+              </Button>
+            </div>
+          </div>
+        </PortalModal>
       )}
       </div>
     </OperationsPageHeader>

@@ -103,11 +103,18 @@ export interface HubStatsOut {
   cash_pending: number;
 }
 
+export type HubType = 'mother_hub' | 'spoke' | 'micro_hub' | 'gateway';
+
 export interface HubOut {
   id: number;
   tenant_id: number;
   name: string;
   code: string | null;
+  hub_type?: HubType | string;
+  manager_id?: number | null;
+  manager_name?: string | null;
+  merged_into_hub_id?: number | null;
+  merged_at?: string | null;
   address: string | null;
   city: string | null;
   state: string | null;
@@ -131,6 +138,8 @@ export interface HubDetailOut extends HubOut {
 export interface HubCreatePayload {
   name: string;
   code?: string | null;
+  hub_type?: HubType | string;
+  manager_id?: number | null;
   address?: string | null;
   city?: string | null;
   state?: string | null;
@@ -144,6 +153,8 @@ export interface HubCreatePayload {
 export interface HubUpdatePayload {
   name?: string;
   code?: string | null;
+  hub_type?: HubType | string;
+  manager_id?: number | null;
   address?: string | null;
   city?: string | null;
   state?: string | null;
@@ -179,6 +190,268 @@ export interface HubBulkShipmentAssignPayload {
 
 export interface HubMergePayload {
   target_hub_id: number;
+  transfer_open_shipments?: boolean;
+  preserve_closed_history?: boolean;
+  transfer_staff?: boolean;
+  merge_pincodes?: boolean;
+  reason?: string;
+  confirmation_token?: string;
+}
+
+export interface HubMergePreviewOut {
+  source_hub_id: number;
+  source_hub_name: string;
+  source_hub_code?: string | null;
+  target_hub_id: number;
+  target_hub_name: string;
+  target_hub_code?: string | null;
+  can_merge: boolean;
+  blockers: string[];
+  warnings: string[];
+  staff_to_transfer: number;
+  open_shipments_to_transfer: number;
+  closed_shipments_preserved: number;
+  pending_pickups_count: number;
+  open_manifests_count: number;
+  pending_handovers_count: number;
+  unreconciled_cash_count: number;
+  pending_rider_apps_count: number;
+  merged_pincodes_count: number;
+  confirmation_token?: string | null;
+  confirmation_expires_at?: string | null;
+}
+
+export interface HubMergeOut extends HubOut {
+  merge_log_id?: number | null;
+  staff_transferred: number;
+  shipments_transferred: number;
+  closed_shipments_preserved: number;
+  rider_apps_transferred: number;
+}
+
+export interface HubMergeLogOut {
+  id: number;
+  source_hub_id: number;
+  target_hub_id: number;
+  merged_by_id?: number | null;
+  reason?: string | null;
+  summary_json: string;
+  created_at: string;
+}
+
+export interface HubInventoryItemOut {
+  id: number;
+  hub_id: number;
+  shipment_id: number;
+  booking_number: string;
+  awb_number?: string | null;
+  shipment_status: string;
+  receiver_country?: string | null;
+  courier_name?: string | null;
+  chargeable_weight: number;
+  custody_state: string;
+  bin_location?: string | null;
+  bay_code?: string | null;
+  bag_id?: number | null;
+  condition_status: string;
+  condition_notes?: string | null;
+  arrived_at: string;
+  last_scanned_at: string;
+  age_hours: number;
+  age_bucket: string;
+}
+
+export interface HubInventoryListOut {
+  hub_id: number;
+  total_items: number;
+  damaged_count: number;
+  missing_count: number;
+  unscanned_attributed_count: number;
+  aging_summary: { under_24h: number; '24_to_48h': number; over_48h: number };
+  items: HubInventoryItemOut[];
+}
+
+export interface HubInventoryScanPayload {
+  code: string;
+  scan_type?: 'inward' | 'putaway' | 'cycle_count' | 'damage' | 'missing';
+  bin_location?: string;
+  bay_code?: string;
+  condition_status?: 'good' | 'damaged' | 'tampered' | 'missing';
+  condition_notes?: string;
+}
+
+export interface HubInventoryReconcileOut {
+  hub_id: number;
+  expected_count: number;
+  matched_count: number;
+  matched_bookings: string[];
+  unexpected_codes: string[];
+  missing_count: number;
+  missing_bookings: string[];
+  marked_missing: boolean;
+}
+
+export interface HubBagRecordOut {
+  id: number;
+  hub_id: number;
+  bag_tag: string;
+  destination_hub_id?: number | null;
+  destination_hub_code: string;
+  cage_id?: string | null;
+  seal_number?: string | null;
+  status: string;
+  total_shipments: number;
+  expected_weight_kg: number;
+  scale_weight_kg: number;
+  discrepancy_pct: number;
+  weight_discrepancy_flag: boolean;
+  sealed_at?: string | null;
+}
+
+export interface HubHandoverItemOut {
+  id: number;
+  handover_id: number;
+  shipment_id: number;
+  awb_number: string;
+  bag_id?: number | null;
+  status: string;
+  expected_weight_kg?: number | null;
+  received_weight_kg?: number | null;
+  notes?: string | null;
+  scanned_at?: string | null;
+}
+
+export interface HubInterHubHandoverOut {
+  id: number;
+  handover_no: string;
+  handover_type: string;
+  from_hub_id: number;
+  from_hub_name?: string | null;
+  from_hub_code?: string | null;
+  to_hub_id?: number | null;
+  to_hub_name?: string | null;
+  to_hub_code?: string | null;
+  manifest_id?: number | null;
+  vehicle_no?: string | null;
+  driver_id?: number | null;
+  seal_number?: string | null;
+  status: string;
+  total_shipments: number;
+  received_shipments: number;
+  notes?: string | null;
+  discrepancy_notes?: string | null;
+  dispatched_at?: string | null;
+  arrived_at?: string | null;
+  acknowledged_at?: string | null;
+  created_at?: string | null;
+  items: HubHandoverItemOut[];
+}
+
+export interface HubDispatchHallOut {
+  id: number;
+  hub_id: number;
+  name: string;
+  code: string;
+  carrier_focus?: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface HubDispatchLaneOut {
+  id: number;
+  hub_id: number;
+  hall_id?: number | null;
+  lane_code: string;
+  name: string;
+  carrier_code?: string | null;
+  destination_zone?: string | null;
+  vehicle_no?: string | null;
+  driver_id?: number | null;
+  driver_name?: string | null;
+  dock_door?: string | null;
+  status: string;
+  is_active: boolean;
+  staged_count: number;
+  created_at: string;
+}
+
+export interface HubDispatchFloorOut {
+  hub_id: number;
+  halls: HubDispatchHallOut[];
+  lanes: HubDispatchLaneOut[];
+}
+
+export interface HubStaffShiftOut {
+  id: number;
+  hub_id: number;
+  user_id: number;
+  staff_name?: string | null;
+  staff_role?: string | null;
+  shift_date: string;
+  shift_name: string;
+  start_time: string;
+  end_time: string;
+  work_role?: string | null;
+  status: string;
+  checked_in_at?: string | null;
+  checked_out_at?: string | null;
+  created_at: string;
+}
+
+export interface HubReportMetricsOut {
+  hub_id: number;
+  hub_name: string;
+  hub_code?: string | null;
+  hub_type: string;
+  city?: string | null;
+  state?: string | null;
+  is_active: boolean;
+  daily_capacity: number;
+  window_days: number;
+  inbound_shipments: number;
+  inward_scans: number;
+  outbound_shipments: number;
+  manifests_dispatched: number;
+  inventory_count: number;
+  unscanned_attributed_count: number;
+  damaged_count: number;
+  missing_count: number;
+  aging_under_24h: number;
+  aging_24_to_48h: number;
+  aging_over_48h: number;
+  pending_incoming_handovers: number;
+  pending_outgoing_handovers: number;
+  discrepancy_handovers: number;
+  acknowledged_handovers: number;
+  total_lanes: number;
+  active_lanes: number;
+  dispatched_lanes: number;
+  capacity_utilization_pct: number;
+  staff_count: number;
+  active_staff_count: number;
+  on_duty_staff_count: number;
+  total_scans: number;
+  shifts_active: number;
+  shifts_completed: number;
+  open_exceptions_count: number;
+  exceptions_breakdown: Record<string, number>;
+  staff_productivity: { user_id: number; name: string; role: string; scans_count: number }[];
+}
+
+export interface HubNetworkReportsOut {
+  window_days: number;
+  total_hubs: number;
+  active_hubs: number;
+  total_inventory: number;
+  total_inbound: number;
+  total_outbound: number;
+  total_pending_handovers: number;
+  total_over_48h: number;
+  total_open_exceptions: number;
+  total_staff: number;
+  total_on_duty_staff: number;
+  total_daily_capacity: number;
+  hubs: HubReportMetricsOut[];
 }
 
 export interface HubHandoverPayload {
@@ -212,6 +485,71 @@ export interface HubDispatchOut {
   message: string;
   manifest_no?: string | null;
   shipments: ShipmentAdminOut[];
+}
+
+export interface HubStatusUpdatePayload {
+  is_active: boolean;
+  reason?: string;
+}
+
+export interface HubCapacityOut {
+  hub_id: number;
+  daily_capacity: number;
+  active_inventory_count: number;
+  open_shipments_count: number;
+  current_load: number;
+  utilization_pct: number;
+  remaining_headroom?: number | null;
+}
+
+export interface HubOperationalSummaryOut extends HubCapacityOut {
+  hub_name: string;
+  hub_code?: string | null;
+  hub_type: string;
+  is_active: boolean;
+  open_handovers: number;
+  open_manifests: number;
+  active_inventory: number;
+  loading_lanes: number;
+  staff_count: number;
+}
+
+export interface HubMergeValidationOut {
+  valid: boolean;
+  blockers: string[];
+  warnings: string[];
+  assessment: Record<string, any>;
+}
+
+export interface HubInventoryScanEventOut {
+  id: number;
+  scan_type: string;
+  bin_location?: string | null;
+  scanner_id?: number | null;
+  notes?: string | null;
+  scanned_at: string;
+}
+
+export interface HubInventoryDetailOut extends HubInventoryItemOut {
+  scan_history: HubInventoryScanEventOut[];
+}
+
+export interface HubInventoryAgingReportOut {
+  hub_id: number;
+  total_items: number;
+  aging_summary: Record<string, number>;
+  over_48h_items: HubInventoryItemOut[];
+}
+
+export interface HubDispatchHallUpdatePayload {
+  name?: string;
+  carrier_focus?: string;
+  is_active?: boolean;
+}
+
+export interface HubStaffAssignmentUpdatePayload {
+  is_on_duty?: boolean;
+  role?: string;
 }
 
 // ---- Pricing ----
@@ -1189,6 +1527,8 @@ export interface CRMLead {
   city?: string | null;
   state?: string | null;
   country?: string;
+  origin_country?: string | null;
+  destination_country?: string | null;
   customer_type?: string;
   business_type?: string | null;
   shipment_category?: string;
@@ -1298,7 +1638,175 @@ export interface CRMQuotation {
   status: string;
   notes?: string | null;
   converted_shipment_id?: number | null;
+  vendor_cost_estimate?: number | null;
+  gross_margin_amount?: number | null;
+  gross_margin_pct?: number | null;
+  requires_margin_approval?: boolean;
+  margin_floor_status?: string | null;
+  version?: number;
+  parent_quote_id?: number | null;
+  verification_status?: string;
+  approval_status?: string;
+  approved_by_id?: number | null;
+  approved_at?: string | null;
+  override_reason?: string | null;
+  commercial_terms?: string | null;
+  shipment_frequency?: string | null;
+  expected_monthly_volume?: number | null;
+  valid_until?: string | null;
+  lead_name?: string | null;
+  customer_name?: string | null;
+  verified_by_name?: string | null;
+  approved_by_name?: string | null;
   created_at: string;
+}
+
+export interface PipelineHealth {
+  total_leads: number;
+  open_leads: number;
+  won_leads: number;
+  lost_leads: number;
+  open_pipeline_value_inr: number;
+  weighted_forecast_inr: number;
+  due_or_overdue_followups: number;
+  open_tasks: number;
+  stuck_threshold_days: number;
+  stuck_leads_count: number;
+  stuck_leads: Array<{
+    lead_id: number;
+    full_name: string;
+    company_name?: string | null;
+    pipeline_stage: string;
+    days_in_stage: number;
+    estimated_monthly_value: number;
+    assigned_user_name?: string | null;
+  }>;
+  stages: Array<{
+    stage: string;
+    count: number;
+    total_value_inr: number;
+    avg_days_in_stage: number;
+  }>;
+  stage_summary?: Record<string, number>;
+  leads_by_priority?: Record<string, number>;
+  leads_by_assignee?: Array<{
+    assigned_user_id?: number | null;
+    name: string;
+    count: number;
+    open_value_inr: number;
+  }>;
+  overdue_followup_items?: Array<{
+    id: number;
+    lead_id?: number | null;
+    lead_name?: string | null;
+    title: string;
+    due_date?: string | null;
+    priority: string;
+    assigned_user_name?: string | null;
+  }>;
+  recent_updated_leads?: Array<{
+    id: number;
+    full_name: string;
+    company_name?: string | null;
+    pipeline_stage: string;
+    priority: string;
+    estimated_monthly_value: number;
+    assigned_user_name?: string | null;
+    updated_at?: string | null;
+  }>;
+}
+
+export interface LeadDuplicateMatch {
+  id: number;
+  full_name: string;
+  company_name?: string | null;
+  phone: string;
+  email?: string | null;
+  pipeline_stage: string;
+  match_reason: string;
+}
+
+export interface LeadDuplicateCheckResult {
+  has_duplicates: boolean;
+  matches: LeadDuplicateMatch[];
+}
+
+export interface CrmStaffMember {
+  id: number;
+  full_name: string;
+  email: string;
+  role: string;
+}
+
+export interface SalesCrmAnalyticsFilterParams {
+  from_date?: string;
+  to_date?: string;
+  employee_id?: number;
+  service?: string;
+  customer_id?: number;
+}
+
+export interface SalesCrmAnalyticsSummary {
+  period: string;
+  total_leads: number;
+  new_leads?: number;
+  qualified_leads?: number;
+  won_leads: number;
+  lost_leads: number;
+  open_leads: number;
+  lead_conversion_rate_pct: number;
+  avg_time_to_conversion_days?: number;
+  overdue_followups?: number;
+  estimated_pipeline_value_inr?: number;
+  avg_lead_age_days?: number;
+  total_quotes: number;
+  sent_quotes: number;
+  accepted_quotes: number;
+  rejected_quotes?: number;
+  pending_quotes?: number;
+  rejected_or_expired_quotes: number;
+  quote_win_rate_pct: number;
+  total_quoted_value_inr: number;
+  accepted_quote_value_inr: number;
+  avg_quotation_value_inr?: number;
+  avg_time_to_generate_quote_hours?: number;
+  total_estimated_quote_cost_inr?: number;
+  estimated_gross_profit_inr?: number;
+  avg_gross_margin_pct: number;
+  margin_approval_flagged_quotes: number;
+  quotations_requiring_verification?: number;
+  realised_revenue_inr?: number;
+  realised_shipments_count?: number;
+  total_customers?: number;
+  active_customers?: number;
+  newly_converted_customers?: number;
+  repeat_customers_count?: number;
+  customer_retention_rate_pct?: number;
+  leads_by_stage: Array<{ stage: string; count: number; estimated_value_inr?: number; avg_age_days?: number }>;
+  leads_by_source: Array<{ source: string; count: number }>;
+  lead_source_performance?: Array<{ source: string; count: number; won: number; conversion_rate_pct: number }>;
+  lost_reasons?: Array<{ reason: string; count: number }>;
+  top_quoted_countries: Array<{ country: string; count: number; value_inr: number }>;
+  salesperson_performance: Array<{ user_id?: number | null; salesperson: string; leads: number; won: number; conversion_rate_pct?: number; value: number }>;
+  lead_acquisition_trend?: Array<{ bucket: string; leads: number; won: number; pipeline_value_inr: number }>;
+  quotation_acceptance_trend?: Array<{ bucket: string; generated: number; accepted: number; value_inr: number }>;
+  quotation_value_distribution?: Array<{ band: string; count: number; total_value_inr: number }>;
+  customer_quoted_business?: Array<{ customer_id: number; customer_name: string; quotes_count: number; quoted_value_inr: number; avg_margin_pct: number }>;
+  customer_acquisition_trend?: Array<{ bucket: string; new_customers: number }>;
+  customer_activity_trend?: Array<{ bucket: string; activities: number }>;
+  margin_by_service?: Array<{ service: string; count: number; total_cost_inr: number; selling_value_inr: number; avg_margin_pct: number }>;
+  gross_margin_distribution?: Array<{ band: string; count: number }>;
+  period_comparison?: {
+    current_leads?: number;
+    previous_leads?: number;
+    leads_delta_pct?: number;
+    current_quotes?: number;
+    previous_quotes?: number;
+    quotes_delta_pct?: number;
+    current_realised_revenue_inr?: number;
+    previous_realised_revenue_inr?: number;
+    revenue_delta_pct?: number;
+  };
 }
 
 export interface QuotationBreakdown {
@@ -1332,6 +1840,13 @@ export interface QuotationBreakdown {
   discount_amount: number;
   final_customer_price: number;
   currency: string;
+  itemized_costs?: Array<{ component: string; amount: number; source: string }>;
+  missing_cost_components?: string[];
+  warnings?: string[];
+  recommendations?: string[];
+  verification_status?: string;
+  approval_status?: string;
+  min_margin_threshold_pct?: number;
 
   reference_rates?: Array<{
     provider: string;
@@ -1358,6 +1873,97 @@ export interface CRMDashboardStats {
   salesperson_performance: { salesperson: string; leads: number; won: number; value: number }[];
 }
 
+export interface CRMCustomerRow {
+  id: number;
+  email: string;
+  full_name: string | null;
+  phone: string | null;
+  role: string;
+  hub_id?: number | null;
+  is_active: boolean;
+  is_verified: boolean;
+  customer_status?: 'active' | 'inactive' | 'archived' | string;
+  company_name?: string | null;
+  business_type?: string | null;
+  industry?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+  address?: string | null;
+  billing_info?: string | null;
+  business_requirements?: string | null;
+  customer_preferences?: string | null;
+  commercial_terms?: string | null;
+  internal_notes?: string | null;
+  account_manager_id?: number | null;
+  account_manager_name?: string | null;
+  services_used?: string[];
+  shipments_count?: number;
+  active_quotes_count?: number;
+  awaiting_acceptance_quotes_count?: number;
+  total_business_value?: number;
+  ongoing_business?: boolean;
+  requires_followup?: boolean;
+  last_contacted_at?: string | null;
+  created_at: string;
+  credit_limit?: number;
+  credit_used?: number;
+  credit_balance?: number;
+  credit_expiry?: string | null;
+  is_credit_approved?: boolean;
+}
+
+export interface CustomerDashboardSummary {
+  total_customers: number;
+  active_customers: number;
+  inactive_customers: number;
+  archived_customers: number;
+  recently_added: number;
+  with_active_quotations: number;
+  with_ongoing_business: number;
+  requiring_followup: number;
+}
+
+export interface CustomerDuplicateMatch {
+  id: number;
+  full_name: string | null;
+  company_name?: string | null;
+  email: string;
+  phone?: string | null;
+  city?: string | null;
+  customer_status: string;
+  matched_on: string[];
+}
+
+export interface CustomerDuplicateCheckResult {
+  has_duplicates: boolean;
+  matches: CustomerDuplicateMatch[];
+}
+
+export interface CustomerCreateInput {
+  full_name: string;
+  email: string;
+  phone?: string;
+  company_name?: string;
+  business_type?: string;
+  industry?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  address?: string;
+  billing_info?: string;
+  business_requirements?: string;
+  customer_preferences?: string;
+  commercial_terms?: string;
+  internal_notes?: string;
+  account_manager_id?: number | null;
+  customer_status?: 'active' | 'inactive' | 'archived';
+  is_credit_approved?: boolean;
+  credit_limit?: number;
+}
+
+export type CustomerUpdateInput = Partial<CustomerCreateInput>;
+
 export interface Customer360Data {
   customer: {
     id: number;
@@ -1367,6 +1973,26 @@ export interface Customer360Data {
     role: string;
     is_active: boolean;
     is_verified: boolean;
+    customer_status?: string;
+    company_name?: string | null;
+    business_type?: string | null;
+    industry?: string | null;
+    city?: string | null;
+    state?: string | null;
+    country?: string | null;
+    address?: string | null;
+    billing_info?: string | null;
+    business_requirements?: string | null;
+    customer_preferences?: string | null;
+    commercial_terms?: string | null;
+    internal_notes?: string | null;
+    account_manager_id?: number | null;
+    account_manager_name?: string | null;
+    credit_limit?: number;
+    credit_used?: number;
+    credit_balance?: number;
+    credit_expiry?: string | null;
+    is_credit_approved?: boolean;
     created_at: string;
   };
   shipments: any[];
@@ -1384,6 +2010,7 @@ export interface Customer360Data {
   support_tickets: any[];
   timeline: { timestamp: string; type: string; title: string; description: string }[];
   addresses?: any[];
+  linked_leads?: any[];
 }
 
 // ---- SuperAdmin ----
@@ -1398,6 +2025,8 @@ export interface TenantInfo {
   city?: string | null;
   state?: string | null;
   country?: string;
+  origin_country?: string | null;
+  destination_country?: string | null;
   gst_number?: string | null;
   status: string;
   is_active: boolean;
@@ -2035,19 +2664,31 @@ export interface TenantIntegrationOverride {
 // ---- Wallet ----
 export interface WalletTransaction {
   id: number;
+  wallet_id?: number | null;
   amount: number;
+  credit_amount?: number;
+  debit_amount?: number;
   transaction_type: string;
+  status?: string;
   reference_id?: string | null;
+  related_payment_id?: number | null;
+  related_invoice_id?: number | null;
   description?: string | null;
   balance_after: number;
   created_at: string;
 }
 
 export interface WalletSummary {
+  wallet_id?: number | null;
+  wallet_code?: string | null;
+  wallet_type?: string;
   user_id: number;
   balance: number;
+  reserved_balance?: number;
+  available_balance?: number;
   currency: string;
   is_active: boolean;
+  last_transaction_date?: string | null;
   transactions: WalletTransaction[];
 }
 
@@ -2069,13 +2710,20 @@ export interface HubManagerOut {
 export interface StaffIncentiveItem {
   id: number;
   user_id: number;
+  staff_code?: string;
   staff_name: string;
   role: string;
   shipment_id?: number | null;
   booking_number?: string | null;
   event_type: string;
   amount: number;
+  deduction_amount?: number;
+  net_amount?: number;
+  period_month?: string | null;
+  policy_version?: number | null;
   status: string;
+  payment_id?: number | null;
+  scheduled_payment_date?: string | null;
   notes?: string | null;
   created_at: string;
   paid_at?: string | null;
@@ -2083,9 +2731,26 @@ export interface StaffIncentiveItem {
 
 export interface StaffIncentiveSummary {
   total_accrued: number;
+  total_approved?: number;
   total_pending: number;
+  total_awaiting_approval?: number;
   total_paid: number;
   total_amount: number;
+  pickup_bonus_total?: number;
+  delivery_bonus_total?: number;
+  additional_bonus_total?: number;
+  monthly_expenditure?: Array<{ month: string; amount: number }>;
+  employee_breakdown?: Array<{
+    user_id: number;
+    staff_code: string;
+    staff_name: string;
+    role: string;
+    accrued: number;
+    approved: number;
+    paid: number;
+    outstanding: number;
+    records_count: number;
+  }>;
   total_pickups: number;
   total_deliveries: number;
   total_incentives_count: number;

@@ -6,6 +6,7 @@ import {
   financeApi, 
   deliveryPartnersApi,
   FinanceDashboard, 
+  FinanceDashboardFilters,
   InvoiceWidget, 
   PaymentWidget, 
   PartnerAlert 
@@ -49,10 +50,25 @@ export default function FinanceDashboardSection() {
   const [error, setError] = useState<string | null>(null);
 
   // Filters & Search
+  const [dashFilters, setDashFilters] = useState<FinanceDashboardFilters>({
+    from_date: '',
+    to_date: '',
+    payment_status: 'all',
+    vendor_code: 'ALL',
+    category: 'all',
+  });
   const [invoiceStatusFilter, setInvoiceStatusFilter] = useState<'all' | 'pending' | 'paid'>('all');
   const [invoiceSearch, setInvoiceSearch] = useState('');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'reconciled' | 'pending'>('all');
   const [paymentSearch, setPaymentSearch] = useState('');
+
+  // Budget Modal State
+  const [budgetModalOpen, setBudgetModalOpen] = useState(false);
+  const [budgetCategory, setBudgetCategory] = useState('general');
+  const [budgetPeriod, setBudgetPeriod] = useState(() => new Date().toISOString().slice(0, 7));
+  const [budgetAmount, setBudgetAmount] = useState('50000');
+  const [budgetWarnPct, setBudgetWarnPct] = useState('80');
+  const [savingBudget, setSavingBudget] = useState(false);
 
   // Quick Margin Fix Modal State
   const [editingPartner, setEditingPartner] = useState<PartnerAlert | null>(null);
@@ -62,12 +78,13 @@ export default function FinanceDashboardSection() {
   const [savingMargin, setSavingMargin] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
 
-  const fetchData = useCallback(async (isRefresh = false) => {
+  const fetchData = useCallback(async (isRefresh = false, overrideFilters?: FinanceDashboardFilters) => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
     setError(null);
+    const active = overrideFilters ?? dashFilters;
     try {
-      const res = await financeApi.getDashboard();
+      const res = await financeApi.getDashboard(active);
       setData(res);
     } catch (err: any) {
       setError(err?.message || 'Failed to load finance dashboard');
@@ -75,7 +92,26 @@ export default function FinanceDashboardSection() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [dashFilters]);
+
+  const handleSaveBudget = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingBudget(true);
+    try {
+      await financeApi.upsertBudget({
+        category: budgetCategory,
+        fiscal_period: budgetPeriod,
+        allocated_amount: parseFloat(budgetAmount) || 0,
+        warning_threshold_pct: parseFloat(budgetWarnPct) || 80,
+      });
+      setBudgetModalOpen(false);
+      await fetchData(true);
+    } catch (err: any) {
+      alert(err?.message || 'Failed to save budget');
+    } finally {
+      setSavingBudget(false);
+    }
+  };
 
   useEffect(() => {
     void fetchData();
@@ -250,6 +286,160 @@ export default function FinanceDashboardSection() {
           </div>
         }
       />
+
+      {/* ── Filter Bar ── */}
+      <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-3 flex flex-wrap items-end gap-3 shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+        <div className="flex flex-col gap-1 min-w-[130px]">
+          <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">From Date</label>
+          <input
+            type="date"
+            aria-label="From Date"
+            value={dashFilters.from_date || ''}
+            onChange={(e) => setDashFilters((f) => ({ ...f, from_date: e.target.value }))}
+            className="px-2.5 py-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
+          />
+        </div>
+        <div className="flex flex-col gap-1 min-w-[130px]">
+          <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">To Date</label>
+          <input
+            type="date"
+            aria-label="To Date"
+            value={dashFilters.to_date || ''}
+            onChange={(e) => setDashFilters((f) => ({ ...f, to_date: e.target.value }))}
+            className="px-2.5 py-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
+          />
+        </div>
+        <div className="flex flex-col gap-1 min-w-[135px]">
+          <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Payment Status</label>
+          <select
+            aria-label="Payment Status"
+            value={dashFilters.payment_status || 'all'}
+            onChange={(e) => setDashFilters((f) => ({ ...f, payment_status: e.target.value }))}
+            className="px-2.5 py-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
+          >
+            <option value="all">All Statuses</option>
+            <option value="paid">Paid</option>
+            <option value="partially_paid">Partially Paid</option>
+            <option value="pending">Pending</option>
+            <option value="unpaid">Unpaid</option>
+            <option value="overdue">Overdue</option>
+            <option value="failed">Failed</option>
+          </select>
+        </div>
+        <div className="flex flex-col gap-1 min-w-[120px]">
+          <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Vendor / Carrier</label>
+          <input
+            type="text"
+            aria-label="Vendor Code Filter"
+            placeholder="ALL / DHL / FEDEX"
+            value={dashFilters.vendor_code === 'ALL' ? '' : (dashFilters.vendor_code || '')}
+            onChange={(e) => setDashFilters((f) => ({ ...f, vendor_code: e.target.value.toUpperCase() || 'ALL' }))}
+            className="px-2.5 py-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
+          />
+        </div>
+        <div className="flex flex-col gap-1 min-w-[135px]">
+          <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Budget Category</label>
+          <select
+            aria-label="Budget Category"
+            value={dashFilters.category || 'all'}
+            onChange={(e) => setDashFilters((f) => ({ ...f, category: e.target.value }))}
+            className="px-2.5 py-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
+          >
+            <option value="all">All Categories</option>
+            <option value="general">General</option>
+            <option value="carrier_payouts">Carrier Payouts</option>
+            <option value="incentives">Staff Incentives</option>
+            <option value="operations">Operations</option>
+            <option value="marketing">Marketing</option>
+          </select>
+        </div>
+        <div className="flex items-center gap-2 ml-auto">
+          <Button
+            variant="outline"
+            className="btn-compact h-8 px-3 text-xs"
+            onClick={() => {
+              const reset: FinanceDashboardFilters = { from_date: '', to_date: '', payment_status: 'all', vendor_code: 'ALL', category: 'all' };
+              setDashFilters(reset);
+              void fetchData(true, reset);
+            }}
+          >
+            Reset
+          </Button>
+          <Button
+            variant="outline"
+            className="btn-compact h-8 px-3 text-xs font-semibold"
+            onClick={() => setBudgetModalOpen(true)}
+          >
+            + Set Budget
+          </Button>
+        </div>
+      </div>
+
+      {/* ── Prompt 2 Secondary 6-Card Operational Liquidity, Payables & Budget Strip ── */}
+      <div className="@container">
+        <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+          {[
+            { label: 'Payments Received', badge: 'Actual', val: data.total_payments_received, sub: 'Captured cash & online', tone: 'text-emerald-600 dark:text-emerald-400' },
+            { label: 'Overdue Receivables', badge: 'Pending', val: data.total_overdue_payments, sub: 'Past 7-day / due date', tone: 'text-rose-600 dark:text-rose-400' },
+            { label: 'Vendor Liabilities', badge: 'Outstanding', val: data.outstanding_vendor_bills, sub: `Paid ₹${(data.total_paid_vendor_bills || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })} / ₹${(data.total_vendor_liabilities || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, tone: 'text-amber-600 dark:text-amber-400' },
+            { label: 'Approved Proforma', badge: 'Estimated', val: data.approved_proforma_value_inr, sub: `${data.total_approved_proforma_invoices || 0} confirmed invoices`, tone: 'text-indigo-600 dark:text-indigo-400' },
+            { label: 'Wallet & Budgets', badge: 'Available', val: data.available_budget, sub: `Alloc ₹${(data.allocated_budget || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })} · Wallet ₹${(data.total_wallet_balances || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, tone: 'text-sky-600 dark:text-sky-400' },
+            { label: 'Accrued Incentives', badge: 'Accrued', val: data.accrued_staff_incentives, sub: 'Field pickup & delivery bonuses', tone: 'text-purple-600 dark:text-purple-400' },
+          ].map((card) => (
+            <li key={card.label} className="bg-[var(--bg-card)] px-4 py-3 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">{card.label}</span>
+                <span className="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-default)] text-[9px] font-bold uppercase text-[var(--text-secondary)]">
+                  {card.badge}
+                </span>
+              </div>
+              <div className={`text-xl font-black tracking-tight mt-1 tabular-nums ${card.tone}`}>
+                ₹{(card.val || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+              </div>
+              <span className="text-[10px] text-[var(--text-muted)] font-medium mt-1 truncate">{card.sub}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* ── Finance Actionable Alerts Strip ── */}
+      {data.finance_alerts && data.finance_alerts.length > 0 && (
+        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-2">
+              <AlertTriangle size={14} className="text-amber-500" />
+              Active Finance Alerts ({data.finance_alerts.length})
+            </h2>
+            <span className="text-[11px] text-[var(--text-muted)]">Click any alert to open the target ledger</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {data.finance_alerts.map((al, i) => (
+              <Link
+                key={`${al.category}-${i}`}
+                href={al.target_route}
+                className="flex items-start justify-between gap-3 p-3 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-[var(--brand-primary)] transition-colors"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                      al.severity === 'high'
+                        ? 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
+                        : al.severity === 'medium'
+                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                          : 'bg-sky-500/15 text-sky-700 dark:text-sky-400'
+                    }`}>
+                      {al.severity}
+                    </span>
+                    <span className="text-xs font-bold text-[var(--text-primary)] truncate">{al.title}</span>
+                  </div>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-1 line-clamp-2">{al.detail}</p>
+                </div>
+                <ArrowUpRight size={14} className="text-[var(--text-muted)] shrink-0 mt-0.5" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ── Contiguous Executive 6-KPI Ribbon ── */}
       <div className="crm-kpi-bar @container">
@@ -500,6 +690,169 @@ export default function FinanceDashboardSection() {
             </Link>
           </div>
         </div>
+      </div>
+
+      {/* ── Prompt 2 Financial Visualisations & Timeline Grid (8 Real-Data Views) ── */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* 1. Monthly Payment Collection Trend */}
+        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">Collection Trend</h3>
+            <span className="text-[10px] text-[var(--text-muted)]">Monthly (INR)</span>
+          </div>
+          {data.monthly_payment_collection_trend?.length ? (
+            <div className="space-y-2">
+              {(() => {
+                const maxVal = Math.max(1, ...data.monthly_payment_collection_trend.map((x) => Number(x.incoming_inr ?? 0)));
+                return data.monthly_payment_collection_trend.slice(-5).map((row) => {
+                  const amt = Number(row.incoming_inr ?? 0);
+                  return (
+                    <div key={row.month} className="space-y-1">
+                      <div className="flex justify-between text-[11px] tabular-nums">
+                        <span className="font-mono text-[var(--text-secondary)]">{row.month}</span>
+                        <span className="font-bold text-[var(--text-primary)]">₹{amt.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-[var(--bg-surface)] overflow-hidden">
+                        <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${Math.min(100, (amt / maxVal) * 100)}%` }} />
+                      </div>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+          ) : (
+            <p className="text-xs text-[var(--text-muted)] py-4">No collections recorded for selected filters.</p>
+          )}
+        </section>
+
+        {/* 2. Paid vs Unpaid Distribution */}
+        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">Paid vs Unpaid Mix</h3>
+            <span className="text-[10px] text-[var(--text-muted)]">Receivables</span>
+          </div>
+          <div className="space-y-2">
+            {(data.paid_vs_unpaid_distribution || []).map((row) => (
+              <div key={row.status} className="flex items-center justify-between text-xs py-1 border-b border-[var(--border-default)] last:border-0">
+                <span className="capitalize font-medium text-[var(--text-secondary)]">{row.status.replace('_', ' ')} ({row.count})</span>
+                <span className="font-bold tabular-nums text-[var(--text-primary)]">₹{Number(row.amount_inr ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 3. Receivables Ageing */}
+        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">Receivables Ageing</h3>
+            <span className="text-[10px] text-[var(--text-muted)]">Buckets</span>
+          </div>
+          <div className="space-y-2">
+            {(data.receivables_ageing || []).map((b) => {
+              const amt = Number(b.amount_inr ?? 0);
+              return (
+                <div key={b.bucket} className="flex items-center justify-between text-xs py-1 border-b border-[var(--border-default)] last:border-0">
+                  <span className="font-mono text-[var(--text-secondary)]">{b.bucket} ({b.count})</span>
+                  <span className={`font-bold tabular-nums ${b.bucket !== '0-7d' && amt > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-[var(--text-primary)]'}`}>
+                    ₹{amt.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 4. Revenue vs Expenses */}
+        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">Revenue vs Expense</h3>
+            <span className="text-[10px] text-[var(--text-muted)]">Monthly P&amp;L</span>
+          </div>
+          {data.revenue_vs_expenses?.length ? (
+            <div className="space-y-2">
+              {data.revenue_vs_expenses.slice(-4).map((m) => {
+                const rev = Number(m.revenue_inr ?? 0);
+                const exp = Number(m.vendor_expense_inr ?? 0) + Number(m.incentive_expense_inr ?? 0);
+                return (
+                  <div key={m.month} className="text-[11px] flex items-center justify-between py-1 border-b border-[var(--border-default)] last:border-0">
+                    <span className="font-mono text-[var(--text-secondary)]">{m.month}</span>
+                    <div className="flex gap-2 tabular-nums">
+                      <span className="text-emerald-600 dark:text-emerald-400 font-bold">+₹{rev.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                      <span className="text-rose-600 dark:text-rose-400 font-bold">-₹{exp.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-xs text-[var(--text-muted)] py-4">No monthly revenue/expense series yet.</p>
+          )}
+        </section>
+      </div>
+
+      {/* ── Vendor Liabilities Breakdown, Budget Utilisation & Financial Activity Timeline ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-4">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] mb-3">Vendor Liabilities &amp; Payout Trend</h3>
+          {data.outstanding_vendor_liabilities_by_vendor?.length ? (
+            <div className="space-y-2.5">
+              {data.outstanding_vendor_liabilities_by_vendor.slice(0, 5).map((v) => (
+                <div key={v.vendor_code} className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[var(--text-primary)]">{v.vendor_name} <span className="font-mono text-[10px] text-[var(--text-muted)]">({v.vendor_code})</span></span>
+                  <span className="font-bold tabular-nums text-amber-600 dark:text-amber-400">Due ₹{v.balance_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-[var(--text-muted)]">Zero outstanding vendor liabilities.</p>
+          )}
+        </section>
+
+        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-4">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">Budget Utilisation</h3>
+            <button type="button" onClick={() => setBudgetModalOpen(true)} className="text-[11px] font-bold text-[var(--brand-primary)] hover:underline">+ Allocate</button>
+          </div>
+          {data.budget_utilisation?.length ? (
+            <div className="space-y-2.5">
+              {data.budget_utilisation.map((b) => (
+                <div key={b.id} className="space-y-1">
+                  <div className="flex justify-between text-[11px]">
+                    <span className="capitalize font-semibold text-[var(--text-primary)]">{b.category.replace('_', ' ')} ({b.fiscal_period})</span>
+                    <span className="font-mono tabular-nums text-[var(--text-secondary)]">{b.utilisation_pct.toFixed(0)}%</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-[var(--bg-surface)] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${b.utilisation_pct >= b.warning_threshold_pct ? 'bg-rose-500' : 'bg-sky-500'}`}
+                      style={{ width: `${Math.min(100, b.utilisation_pct)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-[var(--text-muted)]">No budgets configured yet. Click + Allocate to track period caps.</p>
+          )}
+        </section>
+
+        <section className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] p-4">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] mb-3">Financial Activity Timeline</h3>
+          {data.financial_activity_timeline?.length ? (
+            <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
+              {data.financial_activity_timeline.slice(0, 8).map((item, idx) => (
+                <div key={idx} className="text-[11px] border-l-2 border-[var(--border-strong)] pl-2.5 py-0.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[var(--text-primary)] truncate">{item.title}</span>
+                    <span className="text-[10px] text-[var(--text-muted)] shrink-0">{new Date(item.timestamp).toLocaleDateString('en-IN')}</span>
+                  </div>
+                  <p className="text-[10px] text-[var(--text-muted)] truncate">{item.actor} · {item.description}</p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-[var(--text-muted)]">No financial audit activity logged yet.</p>
+          )}
+        </section>
       </div>
 
       {/* ── Main Operations Bento Grid ── */}
@@ -1041,6 +1394,44 @@ export default function FinanceDashboardSection() {
           </section>
         </div>
       </div>
+
+      {/* ── Allocate Finance Budget Modal ── */}
+      {budgetModalOpen && (
+        <PortalModal isOpen={true} onClose={() => setBudgetModalOpen(false)} title="Allocate Period Finance Budget">
+          <form onSubmit={handleSaveBudget} className="space-y-3 p-1 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold mb-1 text-[var(--text-secondary)]">Category</label>
+                <select value={budgetCategory} onChange={(e) => setBudgetCategory(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)]">
+                  <option value="general">General</option>
+                  <option value="carrier_payouts">Carrier Payouts</option>
+                  <option value="incentives">Staff Incentives</option>
+                  <option value="operations">Operations</option>
+                  <option value="marketing">Marketing</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold mb-1 text-[var(--text-secondary)]">Fiscal Period (YYYY-MM)</label>
+                <input type="month" required value={budgetPeriod} onChange={(e) => setBudgetPeriod(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)]" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold mb-1 text-[var(--text-secondary)]">Allocated Amount (INR)</label>
+                <input type="number" min="0" step="100" required value={budgetAmount} onChange={(e) => setBudgetAmount(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)]" />
+              </div>
+              <div>
+                <label className="block font-bold mb-1 text-[var(--text-secondary)]">Warning Threshold (%)</label>
+                <input type="number" min="10" max="100" required value={budgetWarnPct} onChange={(e) => setBudgetWarnPct(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)]" />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setBudgetModalOpen(false)}>Cancel</Button>
+              <Button type="submit" variant="primary" disabled={savingBudget}>{savingBudget ? 'Saving...' : 'Save Budget'}</Button>
+            </div>
+          </form>
+        </PortalModal>
+      )}
 
       {/* ── Quick Margin Adjustment Modal ── */}
       {editingPartner && (

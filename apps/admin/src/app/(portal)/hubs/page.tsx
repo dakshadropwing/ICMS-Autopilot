@@ -3,7 +3,18 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { hubsApi, HubOut, HubDetailOut, HubCreatePayload, HubUpdatePayload } from '@/lib/api';
+import {
+  adminApi,
+  hubsApi,
+  HubOut,
+  HubCreatePayload,
+  HubUpdatePayload,
+  HubMergePreviewOut,
+  HubMergeOut,
+  HubNetworkReportsOut,
+  HubReportMetricsOut,
+  UserOut,
+} from '@/lib/api';
 import { validatePhone } from '@/lib/validation';
 import { lookupIndianPincode } from '@/lib/pincode';
 import { OperatingHoursPicker, PincodeChipsInput } from '@/components/hub/HubFormFields';
@@ -43,6 +54,7 @@ import {
 } from 'lucide-react';
 import PageIntro from '../components/PageIntro';
 import PortalModal from '../components/PortalModal';
+import SectionHubAIAssistant from '@/components/hub-agent/SectionHubAIAssistant';
 
 const CAN_MANAGE_HUBS = ['admin', 'superadmin'];
 
@@ -170,6 +182,7 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   const [form, setForm] = useState<HubCreatePayload>({
     name: '',
     code: '',
+    hub_type: 'spoke',
     city: '',
     state: '',
     pincode: '',
@@ -178,11 +191,30 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
     serviceable_pincodes: '',
     daily_capacity: undefined,
     operating_hours: '08:00 AM - 08:00 PM',
+    manager_id: undefined,
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [pincodeLoading, setPincodeLoading] = useState(false);
   const [pincodeMessage, setPincodeMessage] = useState('');
+  const [managers, setManagers] = useState<UserOut[]>([]);
+  const [showPreview, setShowPreview] = useState(false);
+  const [createdHub, setCreatedHub] = useState<HubOut | null>(null);
+
+  useEffect(() => {
+    adminApi
+      .getUsers(0, 100)
+      .then((users) => {
+        if (Array.isArray(users)) {
+          setManagers(
+            users.filter(
+              (u) => u.is_active && ['hub_manager', 'operations', 'admin', 'superadmin'].includes(u.role)
+            )
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handlePincodeChange = async (val: string) => {
     const clean = val.replace(/\D/g, '').slice(0, 6);
@@ -303,9 +335,14 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
       }
     }
 
+    if (!showPreview) {
+      setShowPreview(true);
+      return;
+    }
+
     setSaving(true);
     try {
-      await hubsApi.create({
+      const created = await hubsApi.create({
         ...form,
         name: nameTrim,
         code: codeTrim,
@@ -316,18 +353,21 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
         phone: form.phone?.trim() || undefined,
         serviceable_pincodes: form.serviceable_pincodes?.trim() || undefined,
         operating_hours: form.operating_hours?.trim() || '08:00 AM - 08:00 PM',
+        manager_id: form.manager_id ?? undefined,
         daily_capacity: form.daily_capacity !== undefined && form.daily_capacity !== null && String(form.daily_capacity).trim() !== ''
           ? Number(form.daily_capacity)
           : undefined,
       });
+      setCreatedHub(created);
       onSaved();
-      onClose();
     } catch (err: any) {
       setError(err?.message || 'Failed to create hub.');
     } finally {
       setSaving(false);
     }
   };
+
+  const selectedManager = managers.find((m) => m.id === form.manager_id);
 
   return (
     <PortalModal onClose={onClose} title="Register New Operations Hub" maxWidth="max-w-xl">
@@ -348,6 +388,20 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
             placeholder="e.g. Chennai Central Distribution Center"
             required
           />
+        </div>
+
+        <div>
+          <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Hub Classification</label>
+          <select
+            className="crm-input mt-1 w-full"
+            value={form.hub_type ?? 'spoke'}
+            onChange={(e) => setForm({ ...form, hub_type: e.target.value })}
+          >
+            <option value="spoke">Spoke Hub (Regional Pickup &amp; Delivery)</option>
+            <option value="mother_hub">Mother Hub (Primary Sortation &amp; Consolidation)</option>
+            <option value="gateway">Gateway Hub (International Linehaul Exit)</option>
+            <option value="micro_hub">Micro Hub (Hyperlocal Drop Point)</option>
+          </select>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -492,15 +546,87 @@ function HubFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
             value={form.serviceable_pincodes || ''}
             onChange={(val) => setForm({ ...form, serviceable_pincodes: val })}
           />
+
+          <div>
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">
+              Assign Hub Manager (Optional)
+            </label>
+            <select
+              className="crm-input mt-1 w-full"
+              value={form.manager_id ?? ''}
+              onChange={(e) => setForm({ ...form, manager_id: e.target.value ? Number(e.target.value) : undefined })}
+            >
+              <option value="">Unassigned (assign later)</option>
+              {managers.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.full_name || m.email} ({m.role.replace(/_/g, ' ')})
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
+        {showPreview && !createdHub && (
+          <div
+            data-testid="hub-create-modal-preview"
+            className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.06] p-3.5 text-xs space-y-1.5"
+          >
+            <div className="font-bold text-emerald-800 dark:text-emerald-300">
+              Preview Before Creation — Confirm Hub Details
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 text-[var(--text-primary)]">
+              <span>Name: <strong>{form.name}</strong></span>
+              <span>Code: <strong className="font-mono">{form.code}</strong></span>
+              <span>City/State: <strong>{form.city || '—'}, {form.state || '—'}</strong></span>
+              <span>Pincode: <strong className="font-mono">{form.pincode}</strong></span>
+              <span>Capacity: <strong>{form.daily_capacity ?? 'Flexible'}</strong></span>
+              <span>Manager: <strong>{selectedManager?.full_name || selectedManager?.email || 'Unassigned'}</strong></span>
+            </div>
+          </div>
+        )}
+
+        {createdHub && (
+          <div
+            data-testid="hub-create-modal-receipt"
+            className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-xs space-y-1 text-emerald-900 dark:text-emerald-200"
+          >
+            <div className="font-bold flex items-center gap-1.5">
+              <CheckCircle2 size={15} className="text-emerald-600" />
+              Hub Registered Successfully (ID #{createdHub.id})
+            </div>
+            <div>
+              <strong>{createdHub.name}</strong> ({createdHub.code}) · {createdHub.city || '—'} ·{' '}
+              Capacity: {createdHub.daily_capacity ?? 'Flexible'}
+            </div>
+          </div>
+        )}
+
         <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--border-soft)]">
-          <button type="button" onClick={onClose} className="crm-btn-secondary">
-            Cancel
-          </button>
-          <button type="button" onClick={submit} disabled={saving} className="crm-btn-primary">
-            <Save size={14} /> {saving ? 'Registering Hub…' : 'Register Hub'}
-          </button>
+          {createdHub ? (
+            <button type="button" onClick={onClose} className="crm-btn-primary">
+              Done
+            </button>
+          ) : (
+            <>
+              {showPreview ? (
+                <button type="button" onClick={() => setShowPreview(false)} className="crm-btn-secondary">
+                  Back to Edit
+                </button>
+              ) : (
+                <button type="button" onClick={onClose} className="crm-btn-secondary">
+                  Cancel
+                </button>
+              )}
+              <button type="button" onClick={submit} disabled={saving} className="crm-btn-primary">
+                <Save size={14} />{' '}
+                {saving
+                  ? 'Registering Hub…'
+                  : showPreview
+                    ? 'Confirm & Register Hub'
+                    : 'Preview & Validate Hub'}
+              </button>
+            </>
+          )}
         </div>
       </div>
     </PortalModal>
@@ -526,6 +652,7 @@ function EditHubModal({
     pincode: hub.pincode ?? '',
     address: hub.address ?? '',
     phone: hub.phone ?? '',
+    hub_type: hub.hub_type ?? 'spoke',
     serviceable_pincodes: hub.serviceable_pincodes ?? '',
     daily_capacity: hub.daily_capacity ?? undefined,
     operating_hours: hub.operating_hours ?? '08:00 AM - 08:00 PM',
@@ -654,6 +781,19 @@ function EditHubModal({
 
         <div className="pt-2 border-t border-[var(--border-soft)] space-y-3">
           <div>
+            <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Hub Classification</label>
+            <select
+              className="crm-input mt-1 w-full"
+              value={form.hub_type ?? 'spoke'}
+              onChange={(e) => setForm({ ...form, hub_type: e.target.value })}
+            >
+              <option value="spoke">Spoke Hub (Regional Pickup &amp; Delivery)</option>
+              <option value="mother_hub">Mother Hub (Primary Sortation &amp; Consolidation)</option>
+              <option value="gateway">Gateway Hub (International Linehaul Exit)</option>
+              <option value="micro_hub">Micro Hub (Hyperlocal Drop Point)</option>
+            </select>
+          </div>
+          <div>
             <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">Daily Capacity</label>
             <input
               type="number"
@@ -704,10 +844,17 @@ function MergeHubModal({
 }) {
   const [sourceId, setSourceId] = useState<string>('');
   const [targetId, setTargetId] = useState<string>('');
+  const [reason, setReason] = useState<string>('');
+  const [preview, setPreview] = useState<HubMergePreviewOut | null>(null);
+  const [mergeResult, setMergeResult] = useState<HubMergeOut | null>(null);
+  const [confirmedPolicy, setConfirmedPolicy] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const submit = async () => {
+  const wizardStep = mergeResult ? 4 : preview ? (confirmedPolicy ? 3 : 2) : 1;
+
+  const loadPreview = async () => {
     const sId = Number(sourceId);
     const tId = Number(targetId);
     if (!sId || !tId) {
@@ -718,22 +865,41 @@ function MergeHubModal({
       setError('Cannot merge a hub into itself.');
       return;
     }
-    const sourceHub = hubs.find((h) => h.id === sId);
-    const targetHub = hubs.find((h) => h.id === tId);
-    if (
-      !confirm(
-        `Merge "${sourceHub?.name}" into "${targetHub?.name}"? All assigned staff and active shipments will transfer to the target hub, and the source hub will be soft-deactivated.`
-      )
-    ) {
-      return;
+    setPreviewing(true);
+    setError('');
+    setPreview(null);
+    try {
+      const p = await hubsApi.previewMerge(sId, {
+        target_hub_id: tId,
+        transfer_open_shipments: true,
+        preserve_closed_history: true,
+        transfer_staff: true,
+        merge_pincodes: true,
+      });
+      setPreview(p);
+    } catch (err: any) {
+      setError(err?.message || 'Failed to inspect merge dependencies.');
+    } finally {
+      setPreviewing(false);
     }
+  };
 
+  const submit = async () => {
+    if (!preview || !preview.can_merge) return;
     setSaving(true);
     setError('');
     try {
-      await hubsApi.merge(sId, { target_hub_id: tId });
+      const res = await hubsApi.merge(Number(sourceId), {
+        target_hub_id: Number(targetId),
+        transfer_open_shipments: true,
+        preserve_closed_history: true,
+        transfer_staff: true,
+        merge_pincodes: true,
+        reason: reason.trim() || undefined,
+        confirmation_token: preview.confirmation_token || undefined,
+      });
+      setMergeResult(res);
       onSaved();
-      onClose();
     } catch (err: any) {
       setError(err?.message || 'Failed to merge hubs.');
     } finally {
@@ -742,27 +908,51 @@ function MergeHubModal({
   };
 
   return (
-    <PortalModal onClose={onClose} title="Merge Operations Hubs" maxWidth="max-w-md">
+    <PortalModal onClose={onClose} title="Merge Operations Hubs" maxWidth="max-w-lg">
       <div className="space-y-4">
+        {/* Stepper Indicator */}
+        <div className="grid grid-cols-4 gap-1.5 text-[10px] font-bold uppercase tracking-wide">
+          {[
+            ['1. Select', 1],
+            ['2. Preview', 2],
+            ['3. Confirm', 3],
+            ['4. Result', 4],
+          ].map(([label, stepNum]) => (
+            <div
+              key={label}
+              className={cn(
+                'rounded-lg px-2 py-1 text-center border',
+                wizardStep >= Number(stepNum)
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-muted)]'
+              )}
+            >
+              {label}
+            </div>
+          ))}
+        </div>
         {error && (
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 text-sm border border-rose-200 dark:border-rose-500/30">
             <AlertCircle size={14} /> {error}
           </div>
         )}
         <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-800 dark:text-amber-300 space-y-1">
-          <p className="font-bold">Important Network Action:</p>
+          <p className="font-bold">Controlled Consolidation Policy:</p>
           <p>
-            All staff rosters and unfulfilled consignments at the source hub will immediately transfer to the target hub. The source hub will be deactivated.
+            Active staff rosters and open shipments transfer cleanly to the target hub. Historical delivered shipments remain preserved on the source hub, and active handovers/draft manifests block merge until resolved.
           </p>
         </div>
         <div>
           <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">
-            Source Hub (To Transfer & Deactivate)
+            Source Hub (To Transfer &amp; Deactivate)
           </label>
           <select
             className="crm-input mt-1 w-full"
             value={sourceId}
-            onChange={(e) => setSourceId(e.target.value)}
+            onChange={(e) => {
+              setSourceId(e.target.value);
+              setPreview(null);
+            }}
           >
             <option value="">Select source hub…</option>
             {hubs.map((h) => (
@@ -779,7 +969,10 @@ function MergeHubModal({
           <select
             className="crm-input mt-1 w-full"
             value={targetId}
-            onChange={(e) => setTargetId(e.target.value)}
+            onChange={(e) => {
+              setTargetId(e.target.value);
+              setPreview(null);
+            }}
           >
             <option value="">Select destination hub…</option>
             {hubs
@@ -791,18 +984,103 @@ function MergeHubModal({
               ))}
           </select>
         </div>
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--border-soft)]">
-          <button type="button" onClick={onClose} className="crm-btn-secondary">
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={submit}
-            disabled={saving || !sourceId || !targetId}
-            className="crm-btn-primary"
+        <div>
+          <label className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">
+            Consolidation Reason (Audit Trail)
+          </label>
+          <input
+            className="crm-input mt-1 w-full text-xs"
+            placeholder="e.g. Regional hub consolidation Q4"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </div>
+
+        {preview && !mergeResult && (
+          <div className="p-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] space-y-2.5 text-xs">
+            <div className="font-bold text-[var(--text-primary)]">
+              Impact Preview: {preview.source_hub_name} → {preview.target_hub_name}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+              <span>Staff to reassign: <strong>{preview.staff_to_transfer}</strong></span>
+              <span>Open shipments: <strong>{preview.open_shipments_to_transfer}</strong></span>
+              <span>Historical preserved: <strong>{preview.closed_shipments_preserved}</strong></span>
+              <span>PIN coverage union: <strong>{preview.merged_pincodes_count}</strong></span>
+            </div>
+            {preview.blockers.length > 0 && (
+              <div className="text-rose-600 font-semibold space-y-0.5">
+                {preview.blockers.map((b, i) => <div key={i}>• Blocker: {b}</div>)}
+              </div>
+            )}
+            {preview.warnings.length > 0 && (
+              <div className="text-amber-700 dark:text-amber-300 space-y-0.5">
+                {preview.warnings.map((w, i) => <div key={i}>• Warning: {w}</div>)}
+              </div>
+            )}
+            {preview.can_merge && (
+              <label className="flex items-start gap-2 pt-2 border-t border-[var(--border-default)] text-[11px] font-semibold text-[var(--text-primary)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={confirmedPolicy}
+                  onChange={(e) => setConfirmedPolicy(e.target.checked)}
+                />
+                <span>
+                  I confirm consolidating open operations into {preview.target_hub_name} while preserving {preview.source_hub_name} historical custody records.
+                </span>
+              </label>
+            )}
+          </div>
+        )}
+
+        {mergeResult && (
+          <div
+            data-testid="hub-merge-result-card"
+            className="p-3.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 space-y-2 text-xs text-emerald-900 dark:text-emerald-200"
           >
-            <GitMerge size={14} /> {saving ? 'Merging…' : 'Confirm Merge'}
-          </button>
+            <div className="font-bold flex items-center gap-1.5">
+              <CheckCircle2 size={15} className="text-emerald-600" />
+              Consolidation Completed {mergeResult.merge_log_id ? `(Log #${mergeResult.merge_log_id})` : ''}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+              <span>Shipments Transferred: <strong>{mergeResult.shipments_transferred}</strong></span>
+              <span>History Preserved: <strong>{mergeResult.closed_shipments_preserved}</strong></span>
+              <span>Staff Transferred: <strong>{mergeResult.staff_transferred}</strong></span>
+              <span>Rider Apps Moved: <strong>{mergeResult.rider_apps_transferred}</strong></span>
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--border-soft)]">
+          {mergeResult ? (
+            <button type="button" onClick={onClose} className="crm-btn-primary">
+              Done
+            </button>
+          ) : (
+            <>
+              <button type="button" onClick={onClose} className="crm-btn-secondary">
+                Cancel
+              </button>
+              {!preview ? (
+                <button
+                  type="button"
+                  onClick={loadPreview}
+                  disabled={previewing || !sourceId || !targetId}
+                  className="crm-btn-primary"
+                >
+                  {previewing ? 'Inspecting…' : 'Preview Merge Impact'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={submit}
+                  disabled={saving || !preview.can_merge || !confirmedPolicy}
+                  className="crm-btn-primary"
+                >
+                  <GitMerge size={14} /> {saving ? 'Merging…' : 'Confirm Consolidation'}
+                </button>
+              )}
+            </>
+          )}
         </div>
       </div>
     </PortalModal>
@@ -815,11 +1093,18 @@ export default function HubsPage() {
   const router = useRouter();
   const { user } = useAuth();
   const [hubs, setHubs] = useState<HubOut[]>([]);
-  const [detailsMap, setDetailsMap] = useState<Record<number, HubDetailOut>>({});
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const HUBS_PAGE_SIZE = 24;
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [cityFilter, setCityFilter] = useState<string>('all');
+  const [stateFilter, setStateFilter] = useState<string>('all');
+  const [typeFilter, setTypeFilter] = useState<string>('all');
+  const [utilFilter, setUtilFilter] = useState<'all' | 'high' | 'moderate' | 'low'>('all');
+  const [managerFilter, setManagerFilter] = useState<string>('all');
+  const [networkSummary, setNetworkSummary] = useState<HubNetworkReportsOut | null>(null);
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [showCreate, setShowCreate] = useState(false);
   const [showMerge, setShowMerge] = useState(false);
@@ -836,20 +1121,12 @@ export default function HubsPage() {
     setLoading(true);
     setError('');
     try {
-      const data = await hubsApi.list();
+      const [data, netRep] = await Promise.all([
+        hubsApi.list(),
+        hubsApi.networkReports(7).catch(() => null),
+      ]);
       setHubs(data);
-
-      // Fetch live details/stats in parallel for accurate throughput
-      const detailedResults = await Promise.allSettled(
-        data.map((h) => hubsApi.get(h.id))
-      );
-      const map: Record<number, HubDetailOut> = {};
-      detailedResults.forEach((res) => {
-        if (res.status === 'fulfilled') {
-          map[res.value.id] = res.value;
-        }
-      });
-      setDetailsMap(map);
+      setNetworkSummary(netRep);
     } catch (err: any) {
       setError(err?.message || 'Failed to load hubs.');
     } finally {
@@ -875,11 +1152,7 @@ export default function HubsPage() {
 
     setTogglingId(hub.id);
     try {
-      if (activating) {
-        await hubsApi.update(hub.id, { is_active: true });
-      } else {
-        await hubsApi.remove(hub.id);
-      }
+      await hubsApi.changeStatus(hub.id, { is_active: activating });
       load();
     } catch (err: any) {
       setError(err?.message || 'Failed to toggle hub status.');
@@ -909,31 +1182,61 @@ export default function HubsPage() {
     }
   };
 
+  const networkMetricsByHubId = useMemo(() => {
+    const map: Record<number, HubReportMetricsOut> = {};
+    for (const m of networkSummary?.hubs || []) {
+      map[m.hub_id] = m;
+    }
+    return map;
+  }, [networkSummary]);
+
   // ── Metrics Computation ──
   const stats = useMemo(() => {
     const total = hubs.length;
     const active = hubs.filter((h) => h.is_active).length;
     const inactive = total - active;
     const totalStaff = hubs.reduce((acc, h) => {
-      const detail = detailsMap[h.id];
-      return acc + (detail?.staff?.length ?? h.staff_count ?? 0);
+      return acc + (h.staff_count ?? networkMetricsByHubId[h.id]?.staff_count ?? 0);
     }, 0);
-    const totalShipments = Object.values(detailsMap).reduce((acc, d) => acc + (d.shipments?.length ?? 0), 0);
+    const totalShipments =
+      networkSummary?.total_inventory ??
+      hubs.reduce((acc, h) => acc + (networkMetricsByHubId[h.id]?.inventory_count ?? 0), 0);
     const totalCapacity = hubs.reduce((acc, h) => acc + (h.daily_capacity ?? 0), 0);
     const zeroStaffHubs = hubs.filter((h) => {
-      const detail = detailsMap[h.id];
-      const count = detail?.staff?.length ?? h.staff_count ?? 0;
+      const count = h.staff_count ?? networkMetricsByHubId[h.id]?.staff_count ?? 0;
       return h.is_active && count === 0;
     });
 
     return { total, active, inactive, totalStaff, totalShipments, totalCapacity, zeroStaffHubs };
-  }, [hubs, detailsMap]);
+  }, [hubs, networkMetricsByHubId, networkSummary]);
+
+  const filterOptions = useMemo(() => {
+    const cities = Array.from(new Set(hubs.map((h) => h.city).filter(Boolean) as string[])).sort();
+    const states = Array.from(new Set(hubs.map((h) => h.state).filter(Boolean) as string[])).sort();
+    const managers = Array.from(
+      new Set(hubs.map((h) => h.manager_name).filter(Boolean) as string[])
+    ).sort();
+    return { cities, states, managers };
+  }, [hubs]);
 
   // ── Filtered Hubs ──
   const filteredHubs = useMemo(() => {
     return hubs.filter((h) => {
       if (statusFilter === 'active' && !h.is_active) return false;
       if (statusFilter === 'inactive' && h.is_active) return false;
+      if (cityFilter !== 'all' && (h.city || '') !== cityFilter) return false;
+      if (stateFilter !== 'all' && (h.state || '') !== stateFilter) return false;
+      if (typeFilter !== 'all' && (h.hub_type || 'spoke') !== typeFilter) return false;
+      if (managerFilter !== 'all' && (h.manager_name || '') !== managerFilter) return false;
+
+      if (utilFilter !== 'all') {
+        const cap = h.daily_capacity || 0;
+        const inHub = networkMetricsByHubId[h.id]?.inventory_count ?? 0;
+        const util = cap > 0 ? Math.round((inHub / cap) * 100) : 0;
+        if (utilFilter === 'high' && util < 80) return false;
+        if (utilFilter === 'moderate' && (util < 40 || util >= 80)) return false;
+        if (utilFilter === 'low' && util >= 40) return false;
+      }
 
       if (search.trim()) {
         const q = search.toLowerCase();
@@ -949,7 +1252,18 @@ export default function HubsPage() {
       }
       return true;
     });
-  }, [hubs, statusFilter, search]);
+  }, [hubs, statusFilter, cityFilter, stateFilter, typeFilter, utilFilter, managerFilter, networkMetricsByHubId, search]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter, cityFilter, stateFilter, typeFilter, utilFilter, managerFilter, search]);
+
+  const totalHubPages = Math.max(1, Math.ceil(filteredHubs.length / HUBS_PAGE_SIZE));
+  const paginatedHubs = useMemo(() => {
+    const safePage = Math.min(page, totalHubPages);
+    const start = (safePage - 1) * HUBS_PAGE_SIZE;
+    return filteredHubs.slice(start, start + HUBS_PAGE_SIZE);
+  }, [filteredHubs, page, totalHubPages]);
 
   return (
     <div className="crm-smooth flex flex-col gap-6">
@@ -1104,6 +1418,45 @@ export default function HubsPage() {
         </ul>
       </div>
 
+      {/* ── Authoritative Network Operations Telemetry Strip ───────────────── */}
+      {networkSummary && (
+        <div
+          data-testid="hub-network-telemetry-strip"
+          className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs"
+        >
+          <div className="crm-card p-3">
+            <div className="text-[10px] font-bold uppercase text-[var(--text-muted)]">Inactive Hubs</div>
+            <div className="mt-1 text-lg font-black text-[var(--text-primary)] tabular-nums">
+              {Math.max(0, networkSummary.total_hubs - networkSummary.active_hubs)}
+            </div>
+          </div>
+          <div className="crm-card p-3">
+            <div className="text-[10px] font-bold uppercase text-[var(--text-muted)]">Pending Handovers</div>
+            <div className="mt-1 text-lg font-black text-amber-600 tabular-nums">
+              {networkSummary.total_pending_handovers}
+            </div>
+          </div>
+          <div className="crm-card p-3">
+            <div className="text-[10px] font-bold uppercase text-[var(--text-muted)]">Verified Inventory</div>
+            <div className="mt-1 text-lg font-black text-indigo-600 dark:text-indigo-400 tabular-nums">
+              {networkSummary.total_inventory}
+            </div>
+          </div>
+          <div className="crm-card p-3">
+            <div className="text-[10px] font-bold uppercase text-[var(--text-muted)]">Aged &gt;48h</div>
+            <div className="mt-1 text-lg font-black text-amber-600 tabular-nums">
+              {networkSummary.total_over_48h}
+            </div>
+          </div>
+          <div className="crm-card p-3">
+            <div className="text-[10px] font-bold uppercase text-[var(--text-muted)]">Open Exceptions</div>
+            <div className="mt-1 text-lg font-black text-rose-600 tabular-nums">
+              {networkSummary.total_open_exceptions}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Network Command Insights Panels ─────────────────────────────────── */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {/* Panel 1: Throughput & Capacity Balance */}
@@ -1122,9 +1475,8 @@ export default function HubsPage() {
           }
         >
           <div className="space-y-3">
-            {hubs.map((h) => {
-              const detail = detailsMap[h.id];
-              const inHub = detail?.shipments?.length ?? 0;
+            {hubs.slice(0, 12).map((h) => {
+              const inHub = networkMetricsByHubId[h.id]?.inventory_count ?? 0;
               const cap = h.daily_capacity || 0;
               const pct = cap > 0 ? Math.min(100, Math.round((inHub / cap) * 100)) : 0;
 
@@ -1170,9 +1522,8 @@ export default function HubsPage() {
           }
         >
           <div className="space-y-2.5">
-            {hubs.map((h) => {
-              const detail = detailsMap[h.id];
-              const staffCount = detail?.staff?.length ?? h.staff_count ?? 0;
+            {hubs.slice(0, 12).map((h) => {
+              const staffCount = h.staff_count ?? networkMetricsByHubId[h.id]?.staff_count ?? 0;
               const isZero = staffCount === 0;
 
               return (
@@ -1365,15 +1716,80 @@ export default function HubsPage() {
             </button>
           </div>
         </div>
+
+        {/* Multi-Dimensional Attribute Filters */}
+        <div className="w-full flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-soft)] text-xs">
+          <select
+            aria-label="Filter by city"
+            className="crm-input !text-xs !py-1.5 w-36"
+            value={cityFilter}
+            onChange={(e) => setCityFilter(e.target.value)}
+          >
+            <option value="all">All Cities</option>
+            {filterOptions.cities.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by state"
+            className="crm-input !text-xs !py-1.5 w-36"
+            value={stateFilter}
+            onChange={(e) => setStateFilter(e.target.value)}
+          >
+            <option value="all">All States</option>
+            {filterOptions.states.map((st) => (
+              <option key={st} value={st}>{st}</option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by hub type"
+            className="crm-input !text-xs !py-1.5 w-36"
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+          >
+            <option value="all">All Types</option>
+            <option value="mother_hub">Mother Hub</option>
+            <option value="spoke">Spoke</option>
+            <option value="micro_hub">Micro Hub</option>
+            <option value="gateway">Gateway</option>
+          </select>
+
+          <select
+            aria-label="Filter by utilization"
+            className="crm-input !text-xs !py-1.5 w-40"
+            value={utilFilter}
+            onChange={(e) => setUtilFilter(e.target.value as 'all' | 'high' | 'moderate' | 'low')}
+          >
+            <option value="all">All Utilization</option>
+            <option value="high">High Load (≥80%)</option>
+            <option value="moderate">Moderate (40–79%)</option>
+            <option value="low">Low (&lt;40%)</option>
+          </select>
+
+          {filterOptions.managers.length > 0 && (
+            <select
+              aria-label="Filter by hub manager"
+              className="crm-input !text-xs !py-1.5 w-40"
+              value={managerFilter}
+              onChange={(e) => setManagerFilter(e.target.value)}
+            >
+              <option value="all">All Managers</option>
+              {filterOptions.managers.map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
+          )}
+        </div>
       </div>
 
       {/* ── Content View (Cards or Table) ─────────────────────────────────── */}
       {viewMode === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredHubs.map((hub) => {
-            const detail = detailsMap[hub.id];
-            const inHubShipments = detail?.shipments?.length ?? 0;
-            const staffCount = detail?.staff?.length ?? hub.staff_count ?? 0;
+          {paginatedHubs.map((hub) => {
+            const inHubShipments = networkMetricsByHubId[hub.id]?.inventory_count ?? 0;
+            const staffCount = hub.staff_count ?? networkMetricsByHubId[hub.id]?.staff_count ?? 0;
             const cap = hub.daily_capacity || 0;
             const utilization = cap > 0 ? Math.min(100, Math.round((inHubShipments / cap) * 100)) : 0;
             const serviceablePins = (hub.serviceable_pincodes || '')
@@ -1384,6 +1800,7 @@ export default function HubsPage() {
             return (
               <div
                 key={hub.id}
+                data-testid={`hub-card-${hub.id}`}
                 onClick={() => router.push(`/hubs/${hub.id}`)}
                 className="crm-card p-5 flex flex-col justify-between hover:border-[var(--brand-primary)]/40 hover:-translate-y-0.5 transition-all cursor-pointer group relative"
               >
@@ -1405,6 +1822,11 @@ export default function HubsPage() {
                           <Tag tone={hub.is_active ? 'brand' : 'slate'}>
                             {hub.is_active ? 'Active' : 'Inactive'}
                           </Tag>
+                          {hub.hub_type && (
+                            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-soft)]">
+                              {hub.hub_type.replace(/_/g, ' ')}
+                            </span>
+                          )}
                           {hub.state && (
                             <span className="text-[10px] text-[var(--text-muted)] font-medium">
                               {hub.state}
@@ -1579,10 +2001,9 @@ export default function HubsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-soft)]">
-                {filteredHubs.map((hub) => {
-                  const detail = detailsMap[hub.id];
-                  const inHub = detail?.shipments?.length ?? 0;
-                  const staffCount = detail?.staff?.length ?? hub.staff_count ?? 0;
+                {paginatedHubs.map((hub) => {
+                  const inHub = networkMetricsByHubId[hub.id]?.inventory_count ?? 0;
+                  const staffCount = hub.staff_count ?? networkMetricsByHubId[hub.id]?.staff_count ?? 0;
 
                   return (
                     <tr
@@ -1669,6 +2090,38 @@ export default function HubsPage() {
           </div>
         </div>
       )}
+
+      {filteredHubs.length > HUBS_PAGE_SIZE && (
+        <div className="flex items-center justify-between px-4 py-2.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] text-xs font-semibold">
+          <span className="text-[var(--text-muted)]">
+            Showing {(page - 1) * HUBS_PAGE_SIZE + 1}–{Math.min(page * HUBS_PAGE_SIZE, filteredHubs.length)} of {filteredHubs.length} hubs
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="crm-btn-secondary !py-1 !px-2.5 text-xs disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <span className="text-[var(--text-primary)] tabular-nums">
+              Page {page} / {totalHubPages}
+            </span>
+            <button
+              type="button"
+              disabled={page >= totalHubPages}
+              onClick={() => setPage((p) => Math.min(totalHubPages, p + 1))}
+              className="crm-btn-secondary !py-1 !px-2.5 text-xs disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Embedded Hub Management AI Assistant ──────────────────────────── */}
+      <SectionHubAIAssistant section="hubs" onActionCompleted={() => { void load(); }} />
 
       {/* ── Modals ───────────────────────────────────────────────────────── */}
       {showCreate && <HubFormModal onClose={() => setShowCreate(false)} onSaved={load} />}

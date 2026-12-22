@@ -6,7 +6,7 @@ made to them.
 """
 import datetime
 from sqlalchemy import (
-    Column, Integer, String, Float, DateTime, Date, Text, ForeignKey, Index
+    Boolean, Column, Integer, String, Float, DateTime, Date, Text, ForeignKey, Index
 )
 from sqlalchemy.orm import relationship
 
@@ -43,6 +43,25 @@ class VendorBill(Base):
 
     # Status: unpaid | partially_paid | paid | overdue | disputed
     payment_status = Column(String(30), default="unpaid", index=True)
+    workflow_status = Column(String(32), default="draft", nullable=False, index=True)  # draft | pending_review | pending_approval | approved | scheduled_payment | partially_paid | paid | overdue | rejected
+    approval_status = Column(String(32), default="pending", nullable=False)  # pending | approved | rejected | flagged
+    verification_status = Column(String(32), default="unverified", nullable=False)  # unverified | verified | warning | flagged
+    verification_flags_json = Column(Text, nullable=True)
+    is_flagged = Column(Boolean, default=False, nullable=False)
+    tax_rate = Column(Float, default=18.0, nullable=False)
+    carrier_id = Column(Integer, ForeignKey("carriers.id", ondelete="SET NULL"), nullable=True, index=True)
+    carrier_name = Column(String(150), nullable=True)
+    service_reference = Column(String(150), nullable=True)
+    supporting_docs_json = Column(Text, nullable=True)
+    extracted_fields_json = Column(Text, nullable=True)
+    reviewed_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    approved_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    approved_at = Column(DateTime, nullable=True)
+    rejected_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    rejected_at = Column(DateTime, nullable=True)
+    rejection_reason = Column(Text, nullable=True)
+    scheduled_payment_date = Column(Date, nullable=True)
 
     # Latest payment info (denormalized for quick list view)
     payment_method = Column(String(50), nullable=True)  # bank_transfer, neft_rtgs, upi, cheque, cash, corporate_card

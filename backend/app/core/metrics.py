@@ -160,7 +160,12 @@ def generate_prometheus_metrics() -> str:
     lines.append("# TYPE icms_ai_circuit_breaker_open gauge")
     lines.append(f"icms_ai_circuit_breaker_open {cb_open}")
 
-    # 5. Append per-process AI invocation metrics from MetricsCollector
+    # 5. Append Hub Management SRE operational counters
+    from app.core.hub_observability import hub_prometheus_lines
+
+    lines.extend(hub_prometheus_lines())
+
+    # 6. Append per-process AI invocation metrics from MetricsCollector
     base_text = metrics_collector.generate_prometheus_output().strip()
     if base_text:
         lines.append(base_text)

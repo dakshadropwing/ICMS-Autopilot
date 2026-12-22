@@ -10,7 +10,7 @@ import datetime
 import random
 import string
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -25,6 +25,20 @@ from app.models.user import User
 from app.schemas.enums import (
     SLA_HOURS, TicketCategory, TicketPriority, TicketStatus,
 )
+from app.schemas.support_helpdesk import (
+    HelpdeskAgentConfirmRequest,
+    HelpdeskAgentMessageRequest,
+    HelpdeskAssignRequest,
+    HelpdeskEscalateRequest,
+    HelpdeskReplyRequest,
+    HelpdeskStatusRequest,
+    HelpdeskTicketCreateRequest,
+    HelpdeskTicketUpdateRequest,
+    SLAPolicyUpsertRequest,
+)
+from app.services import support_helpdesk_service
+from app.services.support_helpdesk_service import HelpdeskServiceError
+from app.ai.agents import support_helpdesk_agent
 
 router = APIRouter(prefix="/support", tags=["support"])
 
@@ -106,18 +120,7 @@ def _is_support_staff(user: Optional[User]) -> bool:
     return bool(user and user.role in SUPPORT_STAFF_ROLES)
 
 
-# Allowed ticket status transitions (spec 6 lifecycle). Same-status is a no-op;
-# resolved/closed may be reopened. Anything else is rejected.
-TICKET_TRANSITIONS = {
-    "open": {"assigned", "in_progress", "waiting_customer", "waiting_vendor", "escalated", "resolved", "closed"},
-    "assigned": {"open", "in_progress", "waiting_customer", "waiting_vendor", "escalated", "resolved", "closed"},
-    "in_progress": {"assigned", "waiting_customer", "waiting_vendor", "escalated", "resolved", "closed"},
-    "waiting_customer": {"in_progress", "escalated", "resolved", "closed"},
-    "waiting_vendor": {"in_progress", "escalated", "resolved", "closed"},
-    "escalated": {"assigned", "in_progress", "waiting_customer", "waiting_vendor", "resolved", "closed"},
-    "resolved": {"closed", "in_progress", "open"},   # reopen
-    "closed": {"open", "in_progress"},               # reopen
-}
+from app.services.support_service import TICKET_TRANSITIONS
 
 
 def _can_access_ticket(ticket: SupportTicket, user: User) -> bool:
@@ -137,8 +140,11 @@ def _can_access_ticket(ticket: SupportTicket, user: User) -> bool:
     return False
 
 
-def _format_ticket(ticket: SupportTicket) -> TicketOut:
+def _format_ticket(ticket: SupportTicket, *, include_internal: bool = False) -> TicketOut:
     out = TicketOut.model_validate(ticket)
+    if not include_internal:
+        visible_ids = {r.id for r in (ticket.replies or []) if not getattr(r, "is_internal_note", False)}
+        out.replies = [r for r in out.replies if r.id in visible_ids]
     if ticket.user:
         out.user_email = ticket.user.email
         out.user_name = ticket.user.full_name
@@ -408,6 +414,321 @@ def add_reply(
 
 
 # --- Admin Endpoints ---
+
+_HELPDESK_STAFF_ROLES = ("superadmin", "admin", "operations", "crm", "marketing", "finance")
+
+
+@router.get("/admin/overview")
+def get_helpdesk_overview_admin(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_HELPDESK_STAFF_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return support_helpdesk_service.get_helpdesk_overview(
+            db, tenant_id=tenant_id, actor=current_user
+        )
+    except HelpdeskServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.get("/admin/tickets")
+def list_helpdesk_tickets_admin(
+    q: Optional[str] = Query(default=None),
+    status: Optional[str] = Query(default=None),
+    priority: Optional[str] = Query(default=None),
+    category: Optional[str] = Query(default=None),
+    assigned_to_id: Optional[int] = Query(default=None),
+    escalated_only: bool = Query(default=False),
+    overdue_only: bool = Query(default=False),
+    awaiting_staff_only: bool = Query(default=False),
+    sort_by: str = Query(default="updated_at"),
+    sort_order: str = Query(default="desc"),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=500),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_HELPDESK_STAFF_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return support_helpdesk_service.list_helpdesk_tickets(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            q=q,
+            status=status,
+            priority=priority,
+            category=category,
+            assigned_to_id=assigned_to_id,
+            escalated_only=escalated_only,
+            overdue_only=overdue_only,
+            awaiting_staff_only=awaiting_staff_only,
+            sort_by=sort_by,
+            sort_order=sort_order,
+            skip=skip,
+            limit=limit,
+        )
+    except HelpdeskServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/tickets", status_code=201)
+def create_helpdesk_ticket_admin(
+    body: HelpdeskTicketCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_HELPDESK_STAFF_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return support_helpdesk_service.create_helpdesk_ticket(
+            db, tenant_id=tenant_id, actor=current_user, payload=body.model_dump()
+        )
+    except HelpdeskServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.get("/admin/sla-policies")
+def list_sla_policies_admin(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_HELPDESK_STAFF_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return support_helpdesk_service.list_sla_policies(
+            db, tenant_id=tenant_id, actor=current_user
+        )
+    except HelpdeskServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/sla-policies")
+def upsert_sla_policy_admin(
+    body: SLAPolicyUpsertRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_HELPDESK_STAFF_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return support_helpdesk_service.upsert_sla_policy(
+            db, tenant_id=tenant_id, actor=current_user, payload=body.model_dump()
+        )
+    except HelpdeskServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.get("/admin/analytics")
+def get_helpdesk_analytics_admin(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_HELPDESK_STAFF_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return support_helpdesk_service.get_helpdesk_analytics(
+            db, tenant_id=tenant_id, actor=current_user
+        )
+    except HelpdeskServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/automation/sla-scan")
+def trigger_helpdesk_sla_scan(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_HELPDESK_STAFF_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return support_helpdesk_service.run_sla_monitoring_scan(
+            db, tenant_id=tenant_id, actor=current_user
+        )
+    except HelpdeskServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/agent/message")
+def helpdesk_agent_message(
+    body: HelpdeskAgentMessageRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_HELPDESK_STAFF_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return support_helpdesk_agent.process_helpdesk_agent_message(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            message=body.message,
+            ticket_id=body.ticket_id,
+            session_id=body.session_id,
+        )
+    except HelpdeskServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/agent/confirm")
+def helpdesk_agent_confirm(
+    body: HelpdeskAgentConfirmRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_HELPDESK_STAFF_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return support_helpdesk_agent.confirm_helpdesk_agent_action(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            confirmation_token=body.confirmation_token,
+        )
+    except HelpdeskServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.get("/admin/tickets/{ticket_id}")
+def get_helpdesk_ticket_detail_admin(
+    ticket_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_HELPDESK_STAFF_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return support_helpdesk_service.get_ticket_detail(
+            db, tenant_id=tenant_id, actor=current_user, ticket_id=ticket_id
+        )
+    except HelpdeskServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.patch("/admin/tickets/{ticket_id}")
+def update_helpdesk_ticket_admin(
+    ticket_id: int,
+    body: HelpdeskTicketUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_HELPDESK_STAFF_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return support_helpdesk_service.update_ticket_metadata(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            ticket_id=ticket_id,
+            payload=body.model_dump(exclude_unset=True),
+        )
+    except HelpdeskServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/tickets/{ticket_id}/reply", status_code=201)
+def reply_helpdesk_ticket_admin(
+    ticket_id: int,
+    body: HelpdeskReplyRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_HELPDESK_STAFF_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return support_helpdesk_service.add_reply_or_note(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            ticket_id=ticket_id,
+            message=body.message,
+            is_internal_note=body.is_internal_note,
+            set_status=body.set_status,
+        )
+    except HelpdeskServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/tickets/{ticket_id}/attachment", status_code=201)
+def attach_to_helpdesk_ticket_admin(
+    ticket_id: int,
+    message: str = Form(default="Attached evidence file"),
+    is_internal_note: bool = Form(default=False),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_HELPDESK_STAFF_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return support_helpdesk_service.add_reply_or_note(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            ticket_id=ticket_id,
+            message=message,
+            is_internal_note=is_internal_note,
+            attachment_file=file,
+        )
+    except HelpdeskServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/tickets/{ticket_id}/escalate")
+def escalate_helpdesk_ticket_admin(
+    ticket_id: int,
+    body: HelpdeskEscalateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_HELPDESK_STAFF_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return support_helpdesk_service.escalate_ticket(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            ticket_id=ticket_id,
+            reason=body.reason,
+            target_level=body.target_level,
+            department=body.department,
+            assign_to_id=body.assign_to_id,
+        )
+    except HelpdeskServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/tickets/{ticket_id}/transition")
+def transition_helpdesk_ticket_admin(
+    ticket_id: int,
+    body: HelpdeskStatusRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_HELPDESK_STAFF_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return support_helpdesk_service.transition_ticket_status(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            ticket_id=ticket_id,
+            new_status=body.status,
+            resolution_summary=body.resolution_summary,
+            reason=body.reason,
+        )
+    except HelpdeskServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/admin/tickets/{ticket_id}/assign")
+def assign_helpdesk_ticket_admin_v2(
+    ticket_id: int,
+    body: HelpdeskAssignRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*_HELPDESK_STAFF_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return support_helpdesk_service.assign_helpdesk_ticket(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            ticket_id=ticket_id,
+            agent_id=body.agent_id,
+            department=body.department,
+            reason=body.reason,
+        )
+    except HelpdeskServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
 
 @router.get("/admin/all", response_model=List[TicketOut])
 def list_all_tickets_admin(

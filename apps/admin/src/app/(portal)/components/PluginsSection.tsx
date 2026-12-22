@@ -422,6 +422,41 @@ export default function PluginsSection() {
                       <span>{feat}</span>
                     </div>
                   ))}
+                  {plugin.key === 'ai_agent' && (
+                    <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] px-2.5 py-2 text-[11px]">
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                        Embedded Copilots: Booking, Fleet, Day-End, Hubs &amp; Reports
+                      </span>
+                      {plugin.is_enabled && (
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <Link
+                            href="/booking"
+                            className="font-semibold text-emerald-700 underline hover:text-emerald-600 dark:text-emerald-300"
+                          >
+                            Booking
+                          </Link>
+                          <Link
+                            href="/pickup-executives"
+                            className="font-semibold text-emerald-700 underline hover:text-emerald-600 dark:text-emerald-300"
+                          >
+                            Fleet
+                          </Link>
+                          <Link
+                            href="/hubs"
+                            className="font-semibold text-emerald-700 underline hover:text-emerald-600 dark:text-emerald-300"
+                          >
+                            Hubs
+                          </Link>
+                          <Link
+                            href="/hub-reports"
+                            className="font-semibold text-emerald-700 underline hover:text-emerald-600 dark:text-emerald-300"
+                          >
+                            Reports
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 

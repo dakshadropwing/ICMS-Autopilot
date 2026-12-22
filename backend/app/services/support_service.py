@@ -51,12 +51,14 @@ logger = logging.getLogger("icms.services.support")
 # Allowed ticket status transitions (spec 6 lifecycle). Same-status is a
 # no-op; resolved/closed may be reopened. Anything else is rejected.
 TICKET_TRANSITIONS = {
-    "open": {"assigned", "in_progress", "waiting_customer", "waiting_vendor", "escalated", "resolved", "closed"},
-    "assigned": {"open", "in_progress", "waiting_customer", "waiting_vendor", "escalated", "resolved", "closed"},
-    "in_progress": {"assigned", "waiting_customer", "waiting_vendor", "escalated", "resolved", "closed"},
-    "waiting_customer": {"in_progress", "escalated", "resolved", "closed"},
-    "waiting_vendor": {"in_progress", "escalated", "resolved", "closed"},
-    "escalated": {"assigned", "in_progress", "waiting_customer", "waiting_vendor", "resolved", "closed"},
+    "new": {"open", "assigned", "in_progress", "waiting_customer", "waiting_internal", "waiting_vendor", "escalated", "resolved", "closed"},
+    "open": {"assigned", "in_progress", "waiting_customer", "waiting_internal", "waiting_vendor", "escalated", "resolved", "closed"},
+    "assigned": {"open", "in_progress", "waiting_customer", "waiting_internal", "waiting_vendor", "escalated", "resolved", "closed"},
+    "in_progress": {"assigned", "waiting_customer", "waiting_internal", "waiting_vendor", "escalated", "resolved", "closed"},
+    "waiting_customer": {"in_progress", "waiting_internal", "escalated", "resolved", "closed"},
+    "waiting_internal": {"in_progress", "waiting_customer", "escalated", "resolved", "closed"},
+    "waiting_vendor": {"in_progress", "waiting_customer", "escalated", "resolved", "closed"},
+    "escalated": {"assigned", "in_progress", "waiting_customer", "waiting_internal", "waiting_vendor", "resolved", "closed"},
     "resolved": {"closed", "in_progress", "open"},   # reopen
     "closed": {"open", "in_progress"},               # reopen
 }

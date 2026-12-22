@@ -13,6 +13,11 @@ _INSECURE_DEFAULTS = {
     "INTERNAL_SERVICE_SECRET": "local-dev-only-distinct-not-production-000000000000000000000000",
 }
 
+_LEGACY_INSECURE_DEFAULTS = {
+    "JWT_SECRET": {"icms-secret-key-change-in-production-2024"},
+    "INTERNAL_SERVICE_SECRET": {"change-me-internal-secret-shared-with-superadmin-backend"},
+}
+
 
 _DEVELOPMENT_ORIGINS: List[str] = [
     "http://localhost:3000",
@@ -503,7 +508,8 @@ class Settings(BaseSettings):
 
         problems = []
         for field, insecure in _INSECURE_DEFAULTS.items():
-            if getattr(self, field, None) == insecure:
+            val = getattr(self, field, None)
+            if val == insecure or val in _LEGACY_INSECURE_DEFAULTS.get(field, set()):
                 problems.append(f"{field} is still the committed default value")
         if self.AUTH_COOKIES_ENABLED and not self.auth_cookie_secure:
             problems.append("AUTH_COOKIE_SECURE must not be false in production")
@@ -511,7 +517,7 @@ class Settings(BaseSettings):
             problems.append("AUTH_COOKIE_SAMESITE must be lax, strict or none")
         if str(self.AUTH_COOKIE_SAMESITE).lower() == "none" and not self.auth_cookie_secure:
             problems.append("AUTH_COOKIE_SAMESITE=none requires Secure cookies")
-        if "changeme" in self.DATABASE_URL:
+        if "changeme" in self.DATABASE_URL or "uniex_pass" in self.DATABASE_URL:
             problems.append("DATABASE_URL still contains a placeholder password")
         if len(self.INTERNAL_SERVICE_SECRET or "") < 16:
             problems.append("INTERNAL_SERVICE_SECRET must be set explicitly (at least 16 characters); it is no longer derived from JWT_SECRET")

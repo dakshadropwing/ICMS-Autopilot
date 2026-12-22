@@ -18,8 +18,9 @@ import {
 } from 'lucide-react';
 import PortalModal from '../PortalModal';
 import SearchableCountrySelect from '../SearchableCountrySelect';
+import PricingAutomationSubpanel from './PricingAutomationSubpanel';
 
-export type PricingRulesChip = 'surcharges' | 'global' | 'lane' | 'customer' | 'legacy';
+export type PricingRulesChip = 'surcharges' | 'global' | 'lane' | 'customer' | 'legacy' | 'automation';
 
 interface PricingRulesPanelProps {
   partner: DeliveryPartner;
@@ -1626,6 +1627,7 @@ export default function PricingRulesPanel({
           { id: 'lane', label: 'Country Lane Rules', icon: Globe, scope: partner.code },
           { id: 'customer', label: 'Customer Contract Rates', icon: Users, scope: 'B2B' },
           { id: 'legacy', label: 'Master Rate Cards', icon: Layers, scope: 'Legacy' },
+          { id: 'automation', label: 'Pricing Automation & Alerts', icon: Zap, scope: 'Governance' },
         ].map((chip) => {
           const isActive = activeChip === chip.id;
           const Icon = chip.icon;
@@ -1685,6 +1687,10 @@ export default function PricingRulesPanel({
 
       {activeChip === 'legacy' && (
         <LegacyLanesSubpanel />
+      )}
+
+      {activeChip === 'automation' && (
+        <PricingAutomationSubpanel />
       )}
     </div>
   );

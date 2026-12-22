@@ -49,6 +49,28 @@ def clean_hubs_and_users(db):
     """Ensure clean slate for hubs and users across tests."""
     def _cleanup():
         try:
+            from app.models.hub_operations import (
+                HubDispatchHall,
+                HubDispatchLane,
+                HubHandover,
+                HubHandoverItem,
+                HubInventoryRecord,
+                HubInventoryScan,
+                HubMergeLog,
+                HubStaffShift,
+            )
+            from app.models.manifest import Manifest, ManifestItem
+
+            db.query(ManifestItem).delete()
+            db.query(Manifest).delete()
+            db.query(HubHandoverItem).delete()
+            db.query(HubHandover).delete()
+            db.query(HubInventoryScan).delete()
+            db.query(HubInventoryRecord).delete()
+            db.query(HubDispatchLane).delete()
+            db.query(HubDispatchHall).delete()
+            db.query(HubStaffShift).delete()
+            db.query(HubMergeLog).delete()
             db.query(TrackingEvent).delete()
             db.query(Shipment).delete()
             db.query(User).filter(User.hub_id.isnot(None)).update({"hub_id": None})

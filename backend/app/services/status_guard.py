@@ -36,6 +36,7 @@ NON_FORWARD_STATUSES = {
 }
 
 CASH_MODES = {"cash_on_pickup", "pay_on_pickup", "cash"}
+CREDIT_MODES = {"approved_credit", "credit", "monthly_credit"}
 
 # Placeholders that represent missing address details
 PLACEHOLDER_SUBSTRINGS = (
@@ -83,11 +84,15 @@ def is_shipment_payment_pending(shipment: Shipment, target_status: str) -> Tuple
     p_status = (shipment.payment_status or "pending").lower()
 
     is_cash = p_mode in CASH_MODES
+    is_credit = p_mode in CREDIT_MODES
 
     total_val = float(shipment.total_price or 0.0)
     bal_val = float(shipment.balance_due or 0.0)
 
-    if is_cash:
+    if is_credit:
+        if p_status not in ("credit_account", "paid"):
+            return True, f"Monthly credit authorization is pending for booking {shipment.booking_number}"
+    elif is_cash:
         # Cash on pickup is allowed to be assigned for pickup so executive can go collect the cash,
         # and vendor can be chosen/assigned before physical handover.
         # But it CANNOT be marked picked_up or move to any hub/transit/delivery stage without cash collected!

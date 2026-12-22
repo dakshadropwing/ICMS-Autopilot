@@ -8,7 +8,7 @@ that no revision had ever created).
 import logging
 import re
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 
 from app.base_class import Base  # re-exported for existing imports
@@ -19,7 +19,29 @@ logger = logging.getLogger("icms.database")
 
 def _make_engine(url: str):
     if url.startswith("sqlite"):
-        return create_engine(url, pool_pre_ping=True, pool_recycle=300, connect_args={"check_same_thread": False})
+        is_file_db = url.startswith("sqlite:///") and ":memory:" not in url
+        kwargs = {
+            "pool_pre_ping": True,
+            "pool_recycle": 300,
+            "connect_args": {"check_same_thread": False, "timeout": 15},
+        }
+        if is_file_db:
+            kwargs["pool_size"] = 20
+            kwargs["max_overflow"] = 30
+        eng = create_engine(url, **kwargs)
+
+        @event.listens_for(eng, "connect")
+        def _set_sqlite_pragmas(dbapi_conn, _conn_record):
+            cur = dbapi_conn.cursor()
+            try:
+                cur.execute("PRAGMA busy_timeout=10000")
+                if is_file_db:
+                    cur.execute("PRAGMA journal_mode=WAL")
+                    cur.execute("PRAGMA synchronous=NORMAL")
+            finally:
+                cur.close()
+
+        return eng
     connect_args = {}
     if settings.DB_STATEMENT_TIMEOUT_MS > 0:
         # Sent in the connection start-up packet, so it is in force for every connection the pool ever opens

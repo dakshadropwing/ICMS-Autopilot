@@ -123,6 +123,11 @@ class _ReadOnlySessionProxy:
     def rollback(self, *args, **kwargs):
         return None
 
+    def merge(self, instance, load: bool = True, **kwargs):
+        if isinstance(instance, PricingConfig):
+            return self._pricing_config
+        return instance
+
 
 class _CachedReadOnlyQuery:
     """Forwards chainable filter/order_by calls and memoizes identical SQL reads within one request."""
@@ -140,6 +145,15 @@ class _CachedReadOnlyQuery:
 
     def order_by(self, *args, **kwargs):
         return _CachedReadOnlyQuery(self._q.order_by(*args, **kwargs), self._db, self._cache)
+
+    def distinct(self, *args, **kwargs):
+        return _CachedReadOnlyQuery(self._q.distinct(*args, **kwargs), self._db, self._cache)
+
+    def limit(self, *args, **kwargs):
+        return _CachedReadOnlyQuery(self._q.limit(*args, **kwargs), self._db, self._cache)
+
+    def offset(self, *args, **kwargs):
+        return _CachedReadOnlyQuery(self._q.offset(*args, **kwargs), self._db, self._cache)
 
     def _cache_key(self, op: str):
         compiled = self._q.statement.compile(dialect=self._db.bind.dialect)
@@ -263,7 +277,6 @@ def _lookup_vendor_card_landed_cost(
             country,
             chargeable_weight,
             postal_code=postal_code,
-            origin_country=origin_country,
             is_document=is_document,
             service=service_hint,
             category=category,
@@ -278,7 +291,6 @@ def _lookup_vendor_card_landed_cost(
         country,
         chargeable_weight,
         postal_code=postal_code,
-        origin_country=origin_country,
         is_document=is_document,
         reference_cost=reference_cost,
         service=service_hint,
@@ -499,7 +511,7 @@ def _simulate_vendor_matrix(
     alias_to_code: Dict[str, str],
     zone_rules: Dict[Tuple[str, str], PartnerZoneRule],
 ) -> Tuple[List[VendorWeightMatrixGroup], List[VendorRateComparisonRow], List[str], set]:
-    from app.core.country_registry import eligible_couriers_for_lane
+    from app.core.country_registry import eligible_couriers_for_lane, get_country_code
 
     ro_db = _ReadOnlySessionProxy(db, config)
     is_doc = category.strip().upper() == "DOC"
@@ -525,11 +537,18 @@ def _simulate_vendor_matrix(
             pricing_res = calculate_pricing(req, ro_db)
             if not getattr(pricing_res, "route_supported", True):
                 continue
+            orig_code = (
+                getattr(pricing_res, "origin_country_code", None)
+                or get_country_code(origin_country or "IN")
+                or "IN"
+            )
+            dest_code = (
+                getattr(pricing_res, "destination_country_code", None)
+                or get_country_code(country)
+                or ""
+            )
             allowed_codes = {
-                c.upper() for c in eligible_couriers_for_lane(
-                    pricing_res.origin_country_code or "IN",
-                    pricing_res.destination_country_code or "",
-                )
+                c.upper() for c in eligible_couriers_for_lane(orig_code, dest_code)
             }
             group_rows: List[VendorRateComparisonRow] = []
             seen_codes: set = set()

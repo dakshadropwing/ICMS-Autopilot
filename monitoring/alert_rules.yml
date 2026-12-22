@@ -97,3 +97,77 @@ groups:
         annotations:
           summary: "Celery queue depth critical (> 500 queued tasks)"
           description: "Total queued background tasks is {{ $value }}; check worker liveness immediately."
+
+  - name: uniex_hub_sre_alerts
+    rules:
+      - alert: HubInventoryDiscrepancyHigh
+        expr: increase(icms_hub_reconcile_discrepancies_total[15m]) >= 10
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Abnormal hub inventory reconciliation discrepancy spike"
+          description: "Hub inventory reconciliation flagged >= 10 missing/unexpected parcels in 15m."
+
+      - alert: HubDelayedHandoversHigh
+        expr: sum(icms_hub_delayed_handovers) >= 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Excessive delayed inter-hub handovers (>24h open)"
+          description: "5 or more inter-hub handovers have remained pending/in-transit past 24 hours."
+
+      - alert: HubRepeatedDispatchFailures
+        expr: increase(icms_hub_dispatch_failures_total[10m]) + increase(icms_hub_manifest_failures_total[10m]) >= 3
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Repeated hub dispatch or manifest generation failures"
+          description: "3 or more dispatch/manifest failures detected within 10 minutes."
+
+      - alert: HubCapacityExceeded
+        expr: sum(icms_hub_capacity_exceeded_hubs) >= 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Hub daily parcel capacity exceeded"
+          description: "One or more active hubs exceeded configured daily parcel capacity."
+
+      - alert: HubMergeFailed
+        expr: increase(icms_hub_merge_failures_total[15m]) >= 1
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Hub merge consolidation failed"
+          description: "A hub merge operation failed or rolled back; check HubMergeLog and AuditLog."
+
+      - alert: HubDuplicateScansSpike
+        expr: increase(icms_hub_duplicate_scans_total[10m]) >= 10
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Repeated duplicate inward parcel scans detected"
+          description: "10 or more duplicate inward scans occurred within 10 minutes."
+
+      - alert: HubUnauthorizedAccessSpike
+        expr: increase(icms_hub_unauthorized_access_total[10m]) >= 5
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Repeated unauthorized hub access attempts"
+          description: "5 or more cross-hub or unauthorized hub access requests were denied in 10 minutes."
+
+      - alert: HubReportLatencyHigh
+        expr: increase(icms_hub_report_high_latency_total[10m]) >= 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High hub report generation latency (>1000ms)"
+          description: "Hub report generation exceeded the 1000ms p95 SLO."

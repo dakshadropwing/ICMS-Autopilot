@@ -220,7 +220,7 @@ def download_proforma_invoice(
     branding = db.query(TenantBranding).filter(TenantBranding.tenant_id == shipment.tenant_id).first()
     
     pdf_bytes = generate_proforma_invoice_pdf(shipment, branding=branding, invoice_record=inv_rec)
-    filename = f"Performa_Invoice_{inv_rec.airwaybill_no or shipment.awb_number or shipment.booking_number}.pdf"
+    filename = f"Performa_Invoice_{(inv_rec.airwaybill_no if inv_rec else None) or shipment.awb_number or shipment.booking_number}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

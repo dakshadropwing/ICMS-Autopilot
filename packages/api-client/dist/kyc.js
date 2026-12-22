@@ -78,4 +78,49 @@ export const kycApi = {
         method: 'POST',
     }),
 };
+export const kycAdminApi = {
+    getOverview: () => request('/api/kyc/admin/overview'),
+    listSubmissions: (params) => {
+        const q = new URLSearchParams();
+        if (params) {
+            Object.entries(params).forEach(([k, v]) => {
+                if (v !== undefined && v !== null && v !== '')
+                    q.set(k, String(v));
+            });
+        }
+        const qs = q.toString();
+        return request(`/api/kyc/admin/submissions${qs ? `?${qs}` : ''}`);
+    },
+    exportCsvUrl: (params) => {
+        const q = new URLSearchParams();
+        if (params?.entity_type)
+            q.set('entity_type', params.entity_type);
+        if (params?.status)
+            q.set('status', params.status);
+        const qs = q.toString();
+        return `/api/kyc/admin/submissions/export${qs ? `?${qs}` : ''}`;
+    },
+    uploadSubmissionDoc: (formData) => request('/api/kyc/admin/submissions/upload', {
+        method: 'POST',
+        body: formData,
+    }),
+    getSubmission: (submissionId) => request(`/api/kyc/admin/submissions/${submissionId}`),
+    assignReviewer: (submissionId, reviewer_id, notes) => request(`/api/kyc/admin/submissions/${submissionId}/assign`, {
+        method: 'POST',
+        body: JSON.stringify({ reviewer_id, notes }),
+    }),
+    verifyDocument: (docId, is_valid, reviewer_notes) => request(`/api/kyc/admin/documents/${docId}/verify`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_valid, reviewer_notes }),
+    }),
+    transitionLifecycle: (submissionId, status, reason, reviewer_notes) => request(`/api/kyc/admin/submissions/${submissionId}/lifecycle`, {
+        method: 'POST',
+        body: JSON.stringify({ status, reason, reviewer_notes }),
+    }),
+    runAutomationScan: () => request('/api/kyc/admin/automation/scan', { method: 'POST', body: '{}' }),
+    queryAgent: (message, submission_id) => request('/api/kyc/admin/agent/query', {
+        method: 'POST',
+        body: JSON.stringify({ message, submission_id }),
+    }),
+};
 //# sourceMappingURL=kyc.js.map

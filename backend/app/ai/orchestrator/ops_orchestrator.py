@@ -34,7 +34,6 @@ from app.ai.governance.guardrails import guardrail_engine
 from app.ai.llm_client import reset_ai_tenant_context, set_ai_tenant_context
 
 from app.ai.orchestrator.ops_router import classify_ops_intent
-from app.models.ai_conversation import AIConversation
 from app.models.user import User
 from app.services import (
     ai_accounts_service,
@@ -51,6 +50,7 @@ from app.services import (
     ai_crm_service,
     ai_coupon_service,
     ai_cms_service,
+    ai_ops_logistics_service,
 )
 from app.services.exception_service import EXCEPTION_STAFF_ROLES
 from app.services.marketing_campaign_service import MARKETING_STAFF_ROLES
@@ -75,6 +75,7 @@ HANDLERS = {
     "crm": ai_crm_service.handle_crm_request,
     "coupon": ai_coupon_service.handle_coupon_request,
     "cms": ai_cms_service.handle_cms_request,
+    "ops_logistics": ai_ops_logistics_service.handle_ops_logistics_message,
 }
 
 AGENT_TYPE_BY_INTENT = {
@@ -92,6 +93,7 @@ AGENT_TYPE_BY_INTENT = {
     "crm": ai_crm_service.AGENT_TYPE,
     "coupon": ai_coupon_service.AGENT_TYPE,
     "cms": ai_cms_service.AGENT_TYPE,
+    "ops_logistics": ai_ops_logistics_service.AGENT_TYPE,
 }
 
 # Every tuple below is copied verbatim from the one real route it mirrors —
@@ -118,6 +120,7 @@ ROLE_REQUIREMENTS = {
     "crm": ("superadmin", "admin", "operations", "crm"),
     "coupon": ("superadmin", "admin", "marketing", "finance"),
     "cms": ("superadmin", "admin", "marketing", "crm"),
+    "ops_logistics": ai_ops_logistics_service.OPS_LOGISTICS_ROLES,
 }
 
 FORBIDDEN_REPLY = {
@@ -135,6 +138,7 @@ FORBIDDEN_REPLY = {
     "crm": "CRM pipeline management needs a CRM, Operations, Admin, or Superadmin role — your account doesn't have access to this tool.",
     "coupon": "Coupon management needs a Marketing, Finance, Admin, or Superadmin role — your account doesn't have access to this tool.",
     "cms": "Content drafting needs a Marketing, CRM, Admin, or Superadmin role — your account doesn't have access to this tool.",
+    "ops_logistics": "Operations & Logistics Agent needs an Operations, Hub Manager, Admin, or Superadmin role — your account doesn't have access to this tool.",
 }
 
 
@@ -167,6 +171,7 @@ FEATURE_REQUIREMENTS = {
     "crm": "ai_growth_crm",
     "coupon": "ai_growth_crm",
     "cms": "ai_growth_crm",
+    "ops_logistics": "ai_ops_copilot",
 }
 
 
@@ -174,6 +179,8 @@ def _has_feature(db: Session, tenant_id: int, intent: str) -> Optional[str]:
     """Return missing plugin key when an intent's AI/domain module is disabled, else None."""
     from app.core.tenant import has_tenant_feature
 
+    if intent == "ops_logistics" and not has_tenant_feature(db, tenant_id, "ai_agent"):
+        return "ai_agent"
     req_flag = FEATURE_REQUIREMENTS.get(intent)
     if req_flag and not has_tenant_feature(db, tenant_id, req_flag):
         return req_flag
@@ -253,6 +260,14 @@ def _normalize_result(intent: str, result: Any) -> Dict[str, Any]:
         normalized["post_id"] = result.post_id
         normalized["section_id"] = result.section_id
         normalized["missing_fields"] = result.missing_fields
+    elif intent == "ops_logistics":
+        normalized["ops_logistics_intent"] = getattr(result, "intent", None)
+        normalized["pending_confirmation"] = bool(getattr(result, "pending_confirmation", False))
+        normalized["confirmation_token"] = getattr(result, "confirmation_token", None)
+        normalized["confirmation_expires_at"] = getattr(result, "confirmation_expires_at", None)
+        normalized["preview"] = getattr(result, "preview", None)
+        normalized["action_result"] = getattr(result, "action_result", None)
+        normalized["missing_fields"] = getattr(result, "missing_fields", []) or []
     return normalized
 
 
@@ -355,7 +370,7 @@ async def route_and_dispatch(
         normalized.setdefault("missing_fields", [])
         if normalized.get("reply"):
             # Mask credentials/tokens/secrets unconditionally; mask contact PII for non-CRM/pickup replies
-            mask_contacts = intent not in ("crm", "pickup", "kyc_review")
+            mask_contacts = intent not in ("crm", "pickup", "kyc_review", "ops_logistics")
             normalized["reply"] = guardrail_engine.sanitize_output(
                 normalized["reply"], mask_contact_pii=mask_contacts, role=user.role,
             )

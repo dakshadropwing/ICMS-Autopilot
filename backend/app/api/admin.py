@@ -1,7 +1,6 @@
 import datetime
-import json
 
-from fastapi import APIRouter, Depends, Query, HTTPException
+from fastapi import APIRouter, Depends, Query, HTTPException, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, selectinload, joinedload
 from sqlalchemy import func
@@ -11,15 +10,12 @@ from typing import List, Optional
 from app.core.deps import get_db, require_role, get_tenant_id
 from app.core.tenant import require_tenant_feature
 from app.core.rbac import require_permission, can_grant_role, can_manage_user
-from app.core.timeutils import ist_day_bounds
 from app.core.security import (
     get_password_hash,
     validate_password_strength,
     PasswordStrengthError,
 )
 from app.models.address import Address
-from app.models.audit_log import AuditLog
-from app.models.cash import CashTransaction
 from app.models.shipment import Shipment
 from app.models.tracking import TrackingEvent
 from app.models.user import User
@@ -28,6 +24,13 @@ from app.models.delivery import NonDeliveryReport, ProofOfDelivery
 from app.schemas.shipment import ShipmentAdminOut, ShipmentOut
 from app.models.pricing_rule import CustomerPricingRule
 from app.schemas.user import UserOut, StaffCreate, StaffUpdate, AddressOut
+from app.schemas.staff import (
+    StaffAgentConfirmRequest,
+    StaffAgentMessageRequest,
+    StaffCreateRequest,
+    StaffLifecycleRequest,
+    StaffUpdateRequest,
+)
 
 class CustomerPricingRuleCreate(BaseModel):
     partner_code: Optional[str] = None
@@ -39,7 +42,11 @@ class CustomerPricingRuleUpdate(BaseModel):
     margin_override_percentage: Optional[float] = None
     discount_percentage: Optional[float] = None
 
-from app.services import audit_service, assignment_alert_service
+from app.services import audit_service, assignment_alert_service, day_end_service, fleet_service, staff_management_service
+from app.services.day_end_service import DayEndServiceError
+from app.services.fleet_service import FLEET_TARGET_ROLES, FleetServiceError
+from app.services.staff_management_service import StaffServiceError
+from app.ai.agents import staff_management_agent
 from app.services.shipment_service import validate_status_transition
 from app.services.document_service import check_shipment_has_kyc
 from app.services.status_guard import check_advancement_prerequisites
@@ -86,7 +93,7 @@ def _batch_shipments_with_kyc(db, shipments) -> set:
 # role is built out in rbac.py.
 VALID_ROLES = {
     "superadmin", "admin", "pickup_executive", "customer", "operations", "driver", "finance", "crm", "marketing",
-    "hub_manager",
+    "hub_manager", "sorting_staff", "dispatch_staff",
 }
 
 ADMIN_ROLES = ("superadmin", "admin", "operations", "crm", "marketing", "finance", "hub_manager")
@@ -600,12 +607,15 @@ def get_stats(
 def list_all_users(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=500),
+    role: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(*USER_ROSTER_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Return all registered users for the current tenant (paginated)."""
     q = db.query(User).filter(User.tenant_id == tenant_id)
+    if role:
+        q = q.filter(User.role == role)
     if current_user.role == "hub_manager" and getattr(current_user, "hub_id", None):
         # A Hub Manager only sees users assigned to their hub
         q = q.filter(User.hub_id == current_user.hub_id)
@@ -775,12 +785,8 @@ def update_user(
         user.phone = body.phone
     if body.role is not None:
         user.role = body.role
-    if body.is_active is not None:
-        user.is_active = body.is_active
     if body.hub_id is not None:
         user.hub_id = body.hub_id if body.hub_id > 0 else None
-    if body.is_on_duty is not None:
-        user.is_on_duty = body.is_on_duty
     if body.current_lat is not None:
         user.current_lat = body.current_lat
     if body.current_lng is not None:
@@ -794,17 +800,274 @@ def update_user(
     if body.is_credit_approved is not None:
         user.is_credit_approved = bool(body.is_credit_approved)
 
-    after = audit_service.snapshot(user, ("email", "full_name", "phone", "role", "is_active", "hub_id", "credit_limit", "credit_used", "is_credit_approved"))
-    if before != after or (body.password is not None and body.password.strip()):
+    is_fleet_status_change = (
+        (user.role or "").lower() in FLEET_TARGET_ROLES
+        and (body.is_active is not None or body.is_on_duty is not None)
+    )
+    if not is_fleet_status_change:
+        if body.is_active is not None:
+            user.is_active = body.is_active
+        if body.is_on_duty is not None:
+            user.is_on_duty = body.is_on_duty
+
+    after_non_fleet = audit_service.snapshot(user, ("email", "full_name", "phone", "role", "is_active", "hub_id", "credit_limit", "credit_used", "is_credit_approved"))
+    if before != after_non_fleet or (body.password is not None and body.password.strip()):
         audit_service.record(
             db, action="user.update", actor=current_user,
             entity_type="user", entity_id=user.id,
-            old_value=before, new_value={**after, "password_changed": bool(body.password and body.password.strip())},
+            old_value=before, new_value={**after_non_fleet, "password_changed": bool(body.password and body.password.strip())},
         )
+
+    if is_fleet_status_change:
+        db.flush()
+        try:
+            fleet_service.set_executive_active_status(
+                db,
+                actor=current_user,
+                tenant_id=tenant_id,
+                executive_id=user.id,
+                is_active=body.is_active,
+                is_on_duty=body.is_on_duty,
+                resolution=body.deactivation_resolution,
+                reassign_to_executive_id=body.reassign_to_executive_id,
+                reason="Updated via admin user endpoint",
+                require_resolution_when_open=True,
+                commit=False,
+            )
+        except FleetServiceError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 
     db.commit()
     db.refresh(user)
     return user
+
+
+# ---------------------------------------------------------------------------
+# Administration & Tools Prompt 2 — Extended Staff Management & AI Agent
+# ---------------------------------------------------------------------------
+
+STAFF_READ_ROLES = ("superadmin", "admin", "hub_manager", "operations")
+
+
+@router.get("/staff/overview")
+def get_staff_overview(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*STAFF_READ_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    return staff_management_service.get_staff_overview(
+        db, tenant_id=tenant_id, actor=current_user
+    )
+
+
+@router.get("/staff")
+def list_staff_directory(
+    q: Optional[str] = Query(default=None),
+    role: Optional[str] = Query(default=None),
+    department: Optional[str] = Query(default=None),
+    employment_status: Optional[str] = Query(default=None),
+    employment_type: Optional[str] = Query(default=None),
+    hub_id: Optional[int] = Query(default=None),
+    incomplete_only: bool = Query(default=False),
+    sort_by: str = Query(default="created_at"),
+    sort_order: str = Query(default="desc"),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=500),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*STAFF_READ_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    return staff_management_service.list_staff(
+        db,
+        tenant_id=tenant_id,
+        actor=current_user,
+        q=q,
+        role=role,
+        department=department,
+        employment_status=employment_status,
+        employment_type=employment_type,
+        hub_id=hub_id,
+        incomplete_only=incomplete_only,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        skip=skip,
+        limit=limit,
+    )
+
+
+@router.get("/staff/export")
+def export_staff_directory_csv(
+    q: Optional[str] = Query(default=None),
+    role: Optional[str] = Query(default=None),
+    employment_status: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*STAFF_READ_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    csv_text = staff_management_service.export_staff_csv(
+        db,
+        tenant_id=tenant_id,
+        actor=current_user,
+        q=q,
+        role=role,
+        employment_status=employment_status,
+    )
+    return Response(
+        content=csv_text,
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="staff_directory.csv"'},
+    )
+
+
+@router.post("/staff", status_code=201)
+def create_staff_record(
+    body: StaffCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*STAFF_READ_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return staff_management_service.create_staff_member(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            payload=body.model_dump(),
+        )
+    except StaffServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/staff/automation/scan")
+def trigger_staff_automation_scan(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*STAFF_READ_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return staff_management_service.run_staff_automation_scan(
+            db, tenant_id=tenant_id, actor=current_user
+        )
+    except StaffServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/staff/agent/message")
+def staff_agent_chat(
+    body: StaffAgentMessageRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*STAFF_READ_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return staff_management_agent.process_staff_agent_message(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            message=body.message,
+            session_id=body.session_id,
+        )
+    except StaffServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/staff/agent/confirm")
+def staff_agent_confirm(
+    body: StaffAgentConfirmRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*STAFF_READ_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return staff_management_agent.confirm_staff_agent_action(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            confirmation_token=body.confirmation_token,
+            deactivation_resolution=body.deactivation_resolution,
+            reassign_to_executive_id=body.reassign_to_executive_id,
+            reason=body.reason,
+        )
+    except StaffServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.get("/staff/{user_id}/profile")
+def get_staff_profile_detail(
+    user_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*STAFF_READ_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return staff_management_service.get_staff_profile(
+            db, tenant_id=tenant_id, actor=current_user, user_id=user_id
+        )
+    except StaffServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.patch("/staff/{user_id}")
+def update_staff_record(
+    user_id: int,
+    body: StaffUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*STAFF_READ_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return staff_management_service.update_staff_member(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            user_id=user_id,
+            payload=body.model_dump(exclude_unset=True),
+        )
+    except StaffServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.post("/staff/{user_id}/lifecycle")
+def apply_staff_lifecycle_action(
+    user_id: int,
+    body: StaffLifecycleRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*STAFF_READ_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return staff_management_service.apply_staff_lifecycle(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            user_id=user_id,
+            action=body.action,
+            reason=body.reason,
+            deactivation_resolution=body.deactivation_resolution,
+            reassign_to_executive_id=body.reassign_to_executive_id,
+        )
+    except StaffServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@router.delete("/staff/{user_id}")
+def delete_staff_record(
+    user_id: int,
+    reason: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*STAFF_READ_ROLES)),
+    tenant_id: int = Depends(get_tenant_id),
+):
+    try:
+        return staff_management_service.apply_staff_lifecycle(
+            db,
+            tenant_id=tenant_id,
+            actor=current_user,
+            user_id=user_id,
+            action="delete",
+            reason=reason,
+        )
+    except StaffServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 
 
 @router.get("/users/{user_id}/pricing-rules", dependencies=[Depends(require_tenant_feature("pricing"))])
@@ -1209,180 +1472,7 @@ def reports_day_end(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Operational summary for one IST calendar day (tenant-scoped)."""
-    start, end = ist_day_bounds(date)
-
-    booked_q = db.query(Shipment).filter(
-        Shipment.tenant_id == tenant_id,
-        Shipment.created_at >= start,
-        Shipment.created_at < end,
-    )
-    total_bookings = booked_q.count()
-    total_revenue = (
-        booked_q.with_entities(func.sum(Shipment.total_price)).scalar() or 0.0
-    )
-    total_carrier_cost = (
-        booked_q.with_entities(func.sum(Shipment.base_price)).scalar() or 0.0
-    )
-
-    net_rev = round(float(total_revenue) / 1.18, 2)
-    gst_col = round(float(total_revenue) - net_rev, 2)
-    gross_prof = round(net_rev - float(total_carrier_cost), 2)
-    margin_pct = round((gross_prof / net_rev * 100.0), 2) if net_rev > 0 else 0.0
-
-    day_incentives = (
-        db.query(func.sum(StaffIncentive.amount))
-        .join(Shipment, StaffIncentive.shipment_id == Shipment.id)
-        .filter(
-            Shipment.tenant_id == tenant_id,
-            StaffIncentive.created_at >= start,
-            StaffIncentive.created_at < end,
-        )
-        .scalar() or 0.0
-    )
-
-    def _moved(*statuses) -> int:
-        """Distinct shipments (tenant-scoped) that entered any of these statuses that day."""
-        return (
-            db.query(func.count(func.distinct(TrackingEvent.shipment_id)))
-            .join(Shipment, TrackingEvent.shipment_id == Shipment.id)
-            .filter(
-                Shipment.tenant_id == tenant_id,
-                TrackingEvent.timestamp >= start,
-                TrackingEvent.timestamp < end,
-                TrackingEvent.status.in_(statuses),
-            )
-            .scalar() or 0
-        )
-
-    cash_collected = (
-        db.query(func.sum(CashTransaction.amount))
-        .join(Shipment, CashTransaction.shipment_id == Shipment.id)
-        .filter(
-            Shipment.tenant_id == tenant_id,
-            CashTransaction.collected_at >= start,
-            CashTransaction.collected_at < end,
-        )
-        .scalar() or 0.0
-    )
-    cash_unreconciled = (
-        db.query(func.sum(CashTransaction.amount))
-        .join(Shipment, CashTransaction.shipment_id == Shipment.id)
-        .filter(
-            Shipment.tenant_id == tenant_id,
-            CashTransaction.collected_at >= start,
-            CashTransaction.collected_at < end,
-            CashTransaction.is_reconciled.is_(False),
-        )
-        .scalar() or 0.0
-    )
-
-    # Bank collected (non-cash payments that are paid)
-    bank_collected = (
-        booked_q.filter(
-            Shipment.payment_mode.in_(["prepaid_online", "online", "card", "bank", "netbanking", "upi", "wallet"]),
-            Shipment.payment_status == "paid",
-        )
-        .with_entities(func.sum(Shipment.total_price))
-        .scalar() or 0.0
-    )
-
-    # Pending amount
-    pending_amount = (
-        booked_q.filter(
-            Shipment.payment_status != "paid",
-        )
-        .with_entities(func.sum(Shipment.total_price))
-        .scalar() or 0.0
-    )
-
-    pending = booked_q.filter(
-        Shipment.status.in_(
-            ["pending", "booked", "confirmed", "pickup_assigned"])
-    ).count()
-
-    day_shipments = (
-        booked_q.order_by(Shipment.created_at.asc())
-        .limit(15)
-        .all()
-    )
-
-    rider_ids = [s.assigned_rider_id for s in day_shipments if s.assigned_rider_id]
-    riders_map = {}
-    if rider_ids:
-        riders = db.query(User).filter(User.id.in_(rider_ids)).all()
-        riders_map = {r.id: (r.full_name or r.email) for r in riders}
-
-    pickups_list = []
-    for idx, s in enumerate(day_shipments, start=1):
-        is_cash = ((s.payment_mode or "").lower() in ("cash_on_pickup", "pay_on_pickup", "cod", "cash"))
-        is_paid = (s.payment_status in ("paid", "cash_collected"))
-        amt = float(s.total_price or 0.0)
-
-        slot_code = "M"
-        if s.pickup_slot:
-            lower_slot = s.pickup_slot.lower()
-            if any(x in lower_slot for x in ["afternoon", "12", "13", "14", "15"]):
-                slot_code = "A"
-            elif any(x in lower_slot for x in ["evening", "16", "17", "18", "19"]):
-                slot_code = "E"
-        elif s.created_at:
-            h = s.created_at.hour
-            if 12 <= h < 16:
-                slot_code = "A"
-            elif h >= 16:
-                slot_code = "E"
-
-        cash_val = amt if (is_cash and is_paid) else 0.0
-        bank_val = amt if (not is_cash and is_paid) else 0.0
-        pending_val = amt if not is_paid else 0.0
-
-        pickups_list.append({
-            "s_no": idx,
-            "awb": s.awb_number or s.carrier_awb or s.booking_number or "",
-            "customer_name": s.sender_name or f"Customer #{s.id}",
-            "phone_number": s.sender_phone or "-",
-            "pickup_area": s.sender_city or (s.sender_address[:20] if s.sender_address else "Chennai"),
-            "pickup_time": slot_code,
-            "staff_name": riders_map.get(s.assigned_rider_id) or "Staff",
-            "staff_area": s.sender_city or "Chennai Central",
-            "payment_cash": round(cash_val, 2),
-            "payment_bank": round(bank_val, 2),
-            "total_cash": round(cash_val, 2),
-            "total_bank": round(bank_val, 2),
-            "pending": round(pending_val, 2),
-        })
-
-    return {
-        "date": date.isoformat(),
-        "total_bookings": total_bookings,
-        "pending": pending,
-        "total_revenue": round(float(total_revenue), 2),
-        "net_revenue": net_rev,
-        "gst_collected": gst_col,
-        "carrier_costs": round(float(total_carrier_cost), 2),
-        "gross_profit": gross_prof,
-        "gross_margin_percentage": margin_pct,
-        "staff_incentives": round(float(day_incentives), 2),
-        "picked_up": _moved("picked_up"),
-        "in_transit": _moved("in_transit", "dispatched", "out_for_delivery"),
-        "delivered": _moved("delivered"),
-        "cancelled": _moved("cancelled"),
-        "ndr": _moved("ndr"),
-        "cash_collected": round(float(cash_collected), 2),
-        "cash_unreconciled": round(float(cash_unreconciled), 2),
-        "bank_collected": round(float(bank_collected), 2),
-        "pending_amount": round(float(pending_amount), 2),
-        "pickups": pickups_list,
-        "is_closed": bool(
-            db.query(AuditLog)
-            .filter(
-                AuditLog.tenant_id == tenant_id,
-                AuditLog.action == "EOD_DAY_END_CLOSED",
-                AuditLog.entity_id == date.isoformat(),
-            )
-            .first()
-        ),
-    }
+    return day_end_service.compute_day_end_summary(db, date=date, tenant_id=tenant_id)
 
 
 @router.post("/reports/day-end/close", dependencies=[Depends(require_tenant_feature("reports"))])
@@ -1393,73 +1483,17 @@ def close_day_end_report(
     current_user: User = Depends(require_role(*REPORTS_ROLES)),
     tenant_id: int = Depends(get_tenant_id),
 ):
-    """Staff-only: Automated EOD Operations & Finance Snapshot Closure.
-    
-    1. Computes live operational & financial reconciliation for the specified IST day.
-    2. Runs automated reconciliation audit checks (cash, unreconciled, NDRs, pending).
-    3. Calculates an operational health compliance score (0-100).
-    4. Persists an immutable EOD closure snapshot into the AuditLog ledger.
-    """
-    report = reports_day_end(date=date, db=db, current_user=current_user, tenant_id=tenant_id)
-
-    flags = []
-    if report["cash_unreconciled"] > 0:
-        flags.append(f"₹{report['cash_unreconciled']:,.2f} in collected cash remains unreconciled with accounts.")
-    if report["pending_amount"] > 0:
-        flags.append(f"₹{report['pending_amount']:,.2f} pending balance across daily shipments.")
-    if report["ndr"] > 0:
-        flags.append(f"{report['ndr']} shipment(s) currently in Non-Delivery Exception (NDR).")
-    if report["pending"] > 0:
-        flags.append(f"{report['pending']} shipment(s) pending pickup execution.")
-
-    score = 100
-    if report["cash_unreconciled"] > 0:
-        score -= 15
-    if report["pending_amount"] > 0:
-        score -= 10
-    if report["ndr"] > 0:
-        score -= 15
-    if report["pending"] > 0:
-        score -= 10
-    health_score = max(50, score)
-
-    now = datetime.datetime.utcnow()
-    audit_entry = AuditLog(
-        tenant_id=tenant_id,
-        actor_id=current_user.id,
-        actor_email=current_user.email,
-        actor_role=current_user.role,
-        action="EOD_DAY_END_CLOSED",
-        entity_type="DayEndReport",
-        entity_id=date.isoformat(),
-        new_value=json.dumps({
-            "health_score": health_score,
-            "flags": flags,
-            "total_bookings": report["total_bookings"],
-            "total_revenue": report["total_revenue"],
-            "gross_profit": report["gross_profit"],
-            "cash_collected": report["cash_collected"],
-            "cash_unreconciled": report["cash_unreconciled"],
-            "carrier_costs": report["carrier_costs"],
-        }),
-        reason=notes or f"Automated EOD Closure for {date.isoformat()} by {current_user.full_name or current_user.email}",
-        created_at=now,
-    )
-    db.add(audit_entry)
-    db.commit()
-
-    return {
-        "success": True,
-        "date": date.isoformat(),
-        "is_closed": True,
-        "health_score": health_score,
-        "flags": flags,
-        "closed_at": now.isoformat(),
-        "closed_by": current_user.full_name or current_user.email,
-        "report": report,
-        "message": f"EOD for {date.isoformat()} closed successfully with Health Score {health_score}%."
-    }
-
+    """Staff-only: Automated EOD Operations & Finance Snapshot Closure."""
+    try:
+        return day_end_service.execute_day_end_closure(
+            db,
+            date=date,
+            tenant_id=tenant_id,
+            actor=current_user,
+            notes=notes,
+        )
+    except DayEndServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 
 
 @router.get("/reports/day-end/history", dependencies=[Depends(require_tenant_feature("reports"))])
@@ -1471,39 +1505,7 @@ def get_eod_history(
     tenant_id: int = Depends(get_tenant_id),
 ):
     """Return past EOD closure records from the audit log, most-recent first."""
-    entries = (
-        db.query(AuditLog)
-        .filter(
-            AuditLog.action == "EOD_DAY_END_CLOSED",
-            AuditLog.tenant_id == tenant_id,
-        )
-        .order_by(AuditLog.created_at.desc())
-        .offset(skip)
-        .limit(limit)
-        .all()
-    )
-    result = []
-    for e in entries:
-        try:
-            data = json.loads(e.new_value or "{}")
-        except Exception:
-            data = {}
-        result.append({
-            "id": e.id,
-            "date": e.entity_id,
-            "closed_at": e.created_at.isoformat() if e.created_at else None,
-            "closed_by": e.actor_email,
-            "health_score": data.get("health_score"),
-            "flags": data.get("flags", []),
-            "total_bookings": data.get("total_bookings"),
-            "total_revenue": data.get("total_revenue"),
-            "gross_profit": data.get("gross_profit"),
-            "cash_collected": data.get("cash_collected"),
-            "cash_unreconciled": data.get("cash_unreconciled"),
-            "carrier_costs": data.get("carrier_costs"),
-            "reason": e.reason,
-        })
-    return result
+    return day_end_service.get_day_end_history(db, tenant_id=tenant_id, skip=skip, limit=limit)
 
 
 @router.get("/reports/shipments", dependencies=[Depends(require_tenant_feature("reports"))])

@@ -32,9 +32,14 @@ def get_or_create_wallet(db: Session, user_id: int, tenant_id: int, for_update: 
         query = query.with_for_update()
     wallet = query.first()
     if not wallet:
+        owner = db.query(User).filter(User.id == user_id).first()
+        w_type = "staff" if (owner and owner.role in ("pickup_executive", "driver", "rider", "operations", "sales", "hub_manager", "finance", "admin", "superadmin")) else "customer"
         wallet = WalletAccount(
+            tenant_id=tenant_id or (owner.tenant_id if owner else None),
             user_id=user_id,
+            wallet_type=w_type,
             balance=0.0,
+            reserved_balance=0.0,
             currency="INR",
             is_active=True,
         )
@@ -91,14 +96,18 @@ def credit_wallet(
         if dup:
             return dup
 
+    now = datetime.datetime.utcnow()
     wallet.balance = round(wallet.balance + amount, 2)
-    wallet.updated_at = datetime.datetime.utcnow()
+    wallet.last_transaction_at = now
+    wallet.updated_at = now
 
     tx = WalletTransaction(
+        tenant_id=wallet.tenant_id or tenant_id,
         wallet_id=wallet.id,
         user_id=user_id,
         amount=amount,
         transaction_type=transaction_type,
+        status="completed",
         reference_id=reference_id,
         description=description or f"Wallet credit of ₹{amount:,.2f}",
         balance_after=wallet.balance,
@@ -170,14 +179,18 @@ def debit_wallet(
             detail=f"Insufficient wallet balance. Available: ₹{wallet.balance:,.2f}, Required: ₹{amount:,.2f}",
         )
 
+    now = datetime.datetime.utcnow()
     wallet.balance = round(wallet.balance - amount, 2)
-    wallet.updated_at = datetime.datetime.utcnow()
+    wallet.last_transaction_at = now
+    wallet.updated_at = now
 
     tx = WalletTransaction(
+        tenant_id=wallet.tenant_id or tenant_id,
         wallet_id=wallet.id,
         user_id=user_id,
         amount=-amount,
         transaction_type=transaction_type,
+        status="completed",
         reference_id=reference_id,
         description=description or f"Wallet debit for booking {reference_id}",
         balance_after=wallet.balance,

@@ -36,6 +36,25 @@ class Coupon(Base):
     # Comma-separated eligibility categories (e.g. "student,new_customer").
     # Null / empty string means all customers are eligible.
     eligible_for = Column(String, nullable=True)
+
+    # Prompt 4 Campaign & Restriction Extensions
+    campaign_name = Column(String(160), nullable=True)
+    lifecycle_status = Column(String(32), nullable=True, default="active", index=True)
+    # draft | pending_approval | scheduled | active | expired | exhausted | disabled | archived
+    applicable_service = Column(String(80), nullable=True)       # all | domestic | international | express | standard | freight
+    applicable_shipment_type = Column(String(80), nullable=True)  # all | parcel | document | pallet | multi_box
+    customer_eligibility_type = Column(String(32), nullable=True, default="all")  # all | new_customer | existing_customer
+    origin_restriction = Column(String(160), nullable=True)
+    destination_restriction = Column(String(160), nullable=True)
+    campaign_budget = Column(Float, nullable=True)
+    budget_spent = Column(Float, nullable=True, default=0.0)
+    currency = Column(String(10), nullable=True, default="INR")
+    created_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    approved_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    approved_at = Column(DateTime, nullable=True)
+    archived_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow, nullable=True)
+
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
 

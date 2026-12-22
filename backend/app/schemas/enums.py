@@ -46,11 +46,13 @@ class UserRole(_Lenient):
 
 
 class TicketStatus(_Lenient):
-    """The eight statuses named in project-details.pdf section 6."""
+    """The eight statuses named in project-details.pdf section 6 + Prompt 5 new/waiting_internal."""
+    NEW = "new"
     OPEN = "open"
     ASSIGNED = "assigned"
     IN_PROGRESS = "in_progress"
     WAITING_CUSTOMER = "waiting_customer"
+    WAITING_INTERNAL = "waiting_internal"
     WAITING_VENDOR = "waiting_vendor"
     ESCALATED = "escalated"
     RESOLVED = "resolved"
@@ -80,6 +82,9 @@ class TicketCategory(_Lenient):
     TECHNICAL = "technical"
     INQUIRY = "inquiry"
     ACCOUNT = "account"
+    SHIPMENT = "shipment"
+    INVOICE = "invoice"
+    KYC = "kyc"
 
 
 class DocumentStatus(_Lenient):

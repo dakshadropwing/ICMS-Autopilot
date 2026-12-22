@@ -1,16 +1,21 @@
+import csv
 import datetime
+import io
 import json
 import math
 from fastapi import (
     APIRouter, Depends, HTTPException, Query, UploadFile, File, Form, status
 )
-from pydantic import BaseModel
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
+from sqlalchemy import desc, or_
 from typing import Optional, List, Dict, Any
 
 from app.core.deps import get_db, get_tenant_id, require_role, get_current_user
 from app.core.storage import get_storage
+from app.models.audit_log import AuditLog
+from app.models.carrier_onboarding import CarrierAutomationAlert
 from app.models.user import User
 from app.models.vendor_bill import VendorBill
 from app.models.shipment import Shipment
@@ -22,7 +27,7 @@ from app.schemas.vendor_bill import (
     VendorBillSummaryOut, VendorBillListResponse,
     ReconciliationItem, VendorBillReconciliationRequest, VendorBillReconciliationResponse,
 )
-from app.services import vendor_bill_service
+from app.services import vendor_bill_service, carrier_onboarding_service
 
 router = APIRouter(prefix="/vendor-bills", tags=["vendor-bills"])
 
@@ -75,6 +80,340 @@ def list_vendor_bills(
         page_size=page_size,
         pages=pages,
     )
+
+
+# ── Carrier Addition, Onboarding, Document Parsing, Workflow & Automation Schemas/Routes ──
+
+class CarrierCreateIn(BaseModel):
+    code: str
+    name: str
+    carrier_type: str = "international_express"
+    contact_person: str
+    phone: str
+    email: str
+    registered_address: str
+    operating_regions: List[str] | str = []
+    services_provided: List[str] | str = []
+    transport_modes: List[str] | str = []
+    tax_id: Optional[str] = None
+    registration_number: Optional[str] = None
+    bank_account_name: Optional[str] = None
+    bank_account_number: Optional[str] = None
+    bank_ifsc_swift: Optional[str] = None
+    bank_name: Optional[str] = None
+    contract_ref: Optional[str] = None
+    contract_start_date: Optional[datetime.date] = None
+    contract_end_date: Optional[datetime.date] = None
+    default_payment_terms: str = "Net 15 Days"
+    notes: Optional[str] = None
+
+
+class CarrierUpdateIn(BaseModel):
+    code: Optional[str] = None
+    name: Optional[str] = None
+    carrier_type: Optional[str] = None
+    contact_person: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    registered_address: Optional[str] = None
+    operating_regions: Optional[List[str] | str] = None
+    services_provided: Optional[List[str] | str] = None
+    transport_modes: Optional[List[str] | str] = None
+    tax_id: Optional[str] = None
+    registration_number: Optional[str] = None
+    bank_account_name: Optional[str] = None
+    bank_account_number: Optional[str] = None
+    bank_ifsc_swift: Optional[str] = None
+    bank_name: Optional[str] = None
+    contract_ref: Optional[str] = None
+    contract_start_date: Optional[datetime.date] = None
+    contract_end_date: Optional[datetime.date] = None
+    default_payment_terms: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class CarrierDocIn(BaseModel):
+    doc_type: str
+    file_name: str
+    file_url: str
+    expiry_date: Optional[str] = None
+
+
+class CarrierOnboardingIn(BaseModel):
+    step: str  # info_validated | duplicate_checked | docs_collected | docs_reviewed | approved | active | rejected
+    reason: Optional[str] = None
+
+
+class VendorBillWorkflowIn(BaseModel):
+    action: str  # submit_review | submit_approval | approve | schedule_payment | reject
+    reason: Optional[str] = None
+    scheduled_payment_date: Optional[datetime.date] = None
+
+
+@router.get("/carriers")
+def list_carriers_endpoint(
+    search: Optional[str] = Query(None),
+    status_filter: Optional[str] = Query(None, alias="status"),
+    onboarding_status: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role(*ALLOWED_ROLES)),
+):
+    """List tenant carriers with onboarding state & role-based masking on bank/tax fields."""
+    return carrier_onboarding_service.list_carriers(
+        db,
+        tenant_id=tenant_id,
+        search=search,
+        status_filter=status_filter,
+        onboarding_filter=onboarding_status,
+        include_sensitive=current_user.role in carrier_onboarding_service.SENSITIVE_BANK_ROLES,
+    )
+
+
+@router.post("/carriers", status_code=status.HTTP_201_CREATED)
+def create_carrier_endpoint(
+    req: CarrierCreateIn,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role(*ALLOWED_ROLES)),
+):
+    """Register a new carrier inside Vendor Bills with duplicate & banking-permission guards."""
+    return carrier_onboarding_service.create_carrier(
+        db,
+        tenant_id=tenant_id,
+        actor=current_user,
+        **req.model_dump(),
+    )
+
+
+@router.get("/carriers/{carrier_id}")
+def get_carrier_profile_endpoint(
+    carrier_id: int,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role(*ALLOWED_ROLES)),
+):
+    """Full carrier profile: metadata, capabilities, rate-sheet ref, bills, payments & audit trail."""
+    return carrier_onboarding_service.get_carrier_profile(
+        db,
+        tenant_id=tenant_id,
+        carrier_id=carrier_id,
+        include_sensitive=current_user.role in carrier_onboarding_service.SENSITIVE_BANK_ROLES,
+    )
+
+
+@router.patch("/carriers/{carrier_id}")
+def update_carrier_endpoint(
+    carrier_id: int,
+    req: CarrierUpdateIn,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role(*ALLOWED_ROLES)),
+):
+    return carrier_onboarding_service.update_carrier(
+        db,
+        tenant_id=tenant_id,
+        carrier_id=carrier_id,
+        actor=current_user,
+        updates=req.model_dump(exclude_unset=True),
+    )
+
+
+@router.post("/carriers/{carrier_id}/documents")
+def add_carrier_document_endpoint(
+    carrier_id: int,
+    req: CarrierDocIn,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role(*ALLOWED_ROLES)),
+):
+    return carrier_onboarding_service.add_carrier_document(
+        db,
+        tenant_id=tenant_id,
+        carrier_id=carrier_id,
+        actor=current_user,
+        doc_type=req.doc_type,
+        file_name=req.file_name,
+        file_url=req.file_url,
+        expiry_date=req.expiry_date,
+    )
+
+
+@router.post("/carriers/{carrier_id}/onboarding")
+def advance_carrier_onboarding_endpoint(
+    carrier_id: int,
+    req: CarrierOnboardingIn,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role(*ALLOWED_ROLES)),
+):
+    """Advance automated carrier onboarding checklist with validation, review & approval gates."""
+    return carrier_onboarding_service.advance_carrier_onboarding(
+        db,
+        tenant_id=tenant_id,
+        carrier_id=carrier_id,
+        actor=current_user,
+        step=req.step,
+        reason=req.reason,
+    )
+
+
+@router.get("/automation/alerts")
+def get_automation_alerts_endpoint(
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role(*ALLOWED_ROLES)),
+):
+    rows = (
+        db.query(CarrierAutomationAlert)
+        .filter(CarrierAutomationAlert.tenant_id == tenant_id, CarrierAutomationAlert.is_resolved.is_(False))
+        .order_by(desc(CarrierAutomationAlert.created_at))
+        .limit(100)
+        .all()
+    )
+    return [
+        {
+            "id": a.id,
+            "alert_type": a.alert_type,
+            "severity": a.severity,
+            "entity_type": a.entity_type,
+            "entity_id": a.entity_id,
+            "title": a.title,
+            "message": a.message,
+            "notified_at": a.notified_at.isoformat() if a.notified_at else None,
+        }
+        for a in rows
+    ]
+
+
+@router.post("/automation/run")
+def run_automation_scan_endpoint(
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role(*ALLOWED_ROLES)),
+):
+    """Scan upcoming payments, due dates, missing docs, pending approvals, duplicates & carrier expiries."""
+    return carrier_onboarding_service.run_vendor_carrier_automation(db, tenant_id=tenant_id, actor=current_user)
+
+
+@router.post("/parse-document")
+async def parse_bill_document_endpoint(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(*ALLOWED_ROLES)),
+):
+    """Extract vendor bill fields from uploaded PDF/CSV/text for staff review before saving."""
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="No file selected")
+    content_bytes = await file.read()
+    storage = get_storage()
+    file.file.seek(0)
+    stored = storage.save(file, "vendor_bills")
+    parsed = vendor_bill_service.parse_uploaded_bill_document(content_bytes, file.filename)
+    parsed["file_url"] = stored.url
+    parsed["file_name"] = getattr(stored, "filename", None) or file.filename
+    return parsed
+
+
+@router.get("/export/csv")
+def export_vendor_bills_csv(
+    vendor_code: Optional[str] = Query(default=None),
+    payment_status: Optional[str] = Query(default=None),
+    search: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role(*ALLOWED_ROLES)),
+):
+    items, _ = vendor_bill_service.list_vendor_bills(
+        db=db,
+        tenant_id=tenant_id,
+        vendor_code=vendor_code,
+        payment_status=payment_status,
+        search=search,
+        page=1,
+        page_size=5000,
+    )
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow([
+        "Bill ID", "Vendor Code", "Vendor Name", "Carrier", "Invoice Number",
+        "Service / Manifest Ref", "Bill Date", "Due Date", "Total", "Tax",
+        "Currency", "Paid", "Balance", "Payment Status", "Workflow Status", "Approval Status",
+    ])
+    for b in items:
+        w.writerow([
+            b.id, b.vendor_code, b.vendor_name, b.carrier_name or b.vendor_name,
+            b.bill_number, b.service_reference or b.manifest_no or "",
+            b.bill_date, b.due_date or "", b.total_amount, b.tax_amount, b.currency,
+            b.paid_amount, b.balance_amount, b.payment_status, b.workflow_status, b.approval_status,
+        ])
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="vendor_bills.csv"'},
+    )
+
+
+@router.post("/{bill_id}/verify")
+def verify_vendor_bill_endpoint(
+    bill_id: int,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role(*ALLOWED_ROLES)),
+):
+    bill = db.query(VendorBill).filter(VendorBill.id == bill_id, VendorBill.tenant_id == tenant_id).first()
+    if not bill:
+        raise HTTPException(status_code=404, detail="Vendor bill not found")
+    return vendor_bill_service.verify_vendor_bill(db, bill=bill, tenant_id=tenant_id, actor=current_user)
+
+
+@router.post("/{bill_id}/workflow", response_model=VendorBillOut)
+def transition_bill_workflow_endpoint(
+    bill_id: int,
+    req: VendorBillWorkflowIn,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role(*ALLOWED_ROLES)),
+):
+    return vendor_bill_service.transition_bill_workflow(
+        db,
+        bill_id=bill_id,
+        tenant_id=tenant_id,
+        actor=current_user,
+        action=req.action,
+        reason=req.reason,
+        scheduled_payment_date=req.scheduled_payment_date,
+    )
+
+
+@router.get("/{bill_id}/audit-history")
+def get_bill_audit_history_endpoint(
+    bill_id: int,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role(*ALLOWED_ROLES)),
+):
+    bill = db.query(VendorBill).filter(VendorBill.id == bill_id, VendorBill.tenant_id == tenant_id).first()
+    if not bill:
+        raise HTTPException(status_code=404, detail="Vendor bill not found")
+    logs = (
+        db.query(AuditLog)
+        .filter(AuditLog.tenant_id == tenant_id, AuditLog.entity_type == "VendorBill", AuditLog.entity_id == str(bill_id))
+        .order_by(desc(AuditLog.created_at))
+        .all()
+    )
+    return {
+        "items": [
+            {
+                "timestamp": a.created_at.isoformat() if a.created_at else None,
+                "action": a.action,
+                "actor": a.actor_email or "System",
+                "details": a.new_value or a.reason,
+            }
+            for a in logs
+        ]
+    }
 
 
 @router.get("/{bill_id}", response_model=VendorBillOut)

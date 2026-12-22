@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import PageIntro from './PageIntro';
 import FitSheet from '@/components/FitSheet';
+import SectionOpsAIAssistant from '@/components/ops-logistics/SectionOpsAIAssistant';
 
 interface ExpenseItem {
   id: string;
@@ -385,6 +386,15 @@ export default function DayEndReportSection() {
               </button>
             </div>
           }
+        />
+
+        <SectionOpsAIAssistant
+          section="day_end"
+          contextDate={date}
+          onActionCompleted={() => {
+            void fetchReport();
+            void fetchEodHistory();
+          }}
         />
 
         {/* EOD Audit Closure Banner */}

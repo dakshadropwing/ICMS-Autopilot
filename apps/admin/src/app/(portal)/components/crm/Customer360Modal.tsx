@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useAppTheme } from '@/contexts/AppThemeContext';
-import { crmApi, Customer360Data, pricingAdminApi, deliveryPartnersApi, DeliveryPartner, getApiBaseUrl } from '@/lib/api';
+import { useAuth } from '@/contexts/AuthContext';
+import { crmApi, Customer360Data, CrmStaffMember, pricingAdminApi, deliveryPartnersApi, DeliveryPartner, getApiBaseUrl } from '@/lib/api';
 import {
   User, Building, Phone, Mail, Package, ShieldCheck,
   DollarSign, Clock, MessageSquare, FileText, CheckCircle2,
@@ -12,12 +13,16 @@ import {
 interface Customer360ModalProps {
   customerId: number;
   onClose: () => void;
+  onCustomerUpdated?: () => void;
 }
 
-export default function Customer360Modal({ customerId, onClose }: Customer360ModalProps) {
+export default function Customer360Modal({ customerId, onClose, onCustomerUpdated }: Customer360ModalProps) {
+  const { user } = useAuth();
+  const canWrite = ['superadmin', 'admin', 'crm', 'marketing'].includes((user?.role || '').toLowerCase());
   const [mounted, setMounted] = useState(false);
   const appTheme = useAppTheme();
   const [data, setData] = useState<Customer360Data | null>(null);
+  const [staffList, setStaffList] = useState<CrmStaffMember[]>([]);
 
   useEffect(() => {
     setMounted(true);
@@ -30,25 +35,76 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
   const [ruleError, setRuleError] = useState('');
   const [previewDoc, setPreviewDoc] = useState<{ url: string; name: string; isPdf: boolean } | null>(null);
 
+  // Edit profile state
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    company_name: '',
+    full_name: '',
+    phone: '',
+    business_type: '',
+    industry: '',
+    city: '',
+    state: '',
+    country: '',
+    address: '',
+    billing_info: '',
+    business_requirements: '',
+    customer_preferences: '',
+    commercial_terms: '',
+    internal_notes: '',
+    account_manager_id: '',
+  });
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState('');
+
+  // Inline Activity logging state
+  const [actForm, setActForm] = useState({
+    activity_type: 'Call',
+    notes: '',
+    outcome: '',
+    channel: 'Manual',
+    followup_due: '',
+  });
+  const [savingAct, setSavingAct] = useState(false);
+  const [actError, setActError] = useState('');
+
+  const load360 = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [res, staff] = await Promise.all([
+        crmApi.getCustomer360(customerId),
+        crmApi.listStaff().catch(() => []),
+      ]);
+      setData(res);
+      setStaffList(staff || []);
+      const c = res.customer;
+      setProfileForm({
+        company_name: c.company_name || '',
+        full_name: c.full_name || '',
+        phone: c.phone || '',
+        business_type: c.business_type || '',
+        industry: c.industry || '',
+        city: c.city || '',
+        state: c.state || '',
+        country: c.country || '',
+        address: c.address || '',
+        billing_info: c.billing_info || '',
+        business_requirements: c.business_requirements || '',
+        customer_preferences: c.customer_preferences || '',
+        commercial_terms: c.commercial_terms || '',
+        internal_notes: c.internal_notes || '',
+        account_manager_id: c.account_manager_id ? String(c.account_manager_id) : '',
+      });
+    } catch {
+      setData(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [customerId]);
+
   useEffect(() => {
     let isMounted = true;
-    const load = async () => {
-      setLoading(true);
-      try {
-        const res = await crmApi.getCustomer360(customerId);
-        if (isMounted) {
-          setData(res);
-        }
-      } catch (err) {
-        if (isMounted) {
-          setData(null);
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
+    void load360();
     const loadPricing = async () => {
       try {
         const [rules, parts] = await Promise.all([
@@ -63,12 +119,66 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
         console.error(e);
       }
     };
-    load();
     loadPricing();
     return () => {
       isMounted = false;
     };
-  }, [customerId]);
+  }, [customerId, load360]);
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingProfile(true);
+    setProfileError('');
+    try {
+      await crmApi.updateCustomer(customerId, {
+        ...profileForm,
+        account_manager_id: profileForm.account_manager_id ? Number(profileForm.account_manager_id) : null,
+      });
+      setEditingProfile(false);
+      await load360();
+      onCustomerUpdated?.();
+    } catch (err: any) {
+      setProfileError(err?.message || 'Failed to update customer profile');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleLogActivity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!actForm.notes.trim()) {
+      setActError('Activity notes are required.');
+      return;
+    }
+    setSavingAct(true);
+    setActError('');
+    try {
+      await crmApi.createActivity({
+        customer_id: customerId,
+        activity_type: actForm.activity_type,
+        notes: actForm.notes.trim(),
+        outcome: actForm.outcome.trim() || undefined,
+        channel: actForm.channel || 'Manual',
+      });
+      if (actForm.activity_type === 'Follow-up') {
+        const due = actForm.followup_due ? new Date(actForm.followup_due).toISOString() : new Date(Date.now() + 86400000).toISOString();
+        await crmApi.createFollowup({
+          customer_id: customerId,
+          title: `Follow-up: ${data?.customer.company_name || data?.customer.full_name || 'Customer'}`,
+          type: 'Call',
+          due_date: due,
+          notes: actForm.notes.trim(),
+        });
+      }
+      setActForm({ activity_type: 'Call', notes: '', outcome: '', channel: 'Manual', followup_due: '' });
+      await load360();
+      onCustomerUpdated?.();
+    } catch (err: any) {
+      setActError(err?.message || 'Failed to record activity');
+    } finally {
+      setSavingAct(false);
+    }
+  };
 
   if (!mounted || typeof document === 'undefined') return null;
 
@@ -164,6 +274,85 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
             {/* Tab Contents */}
             {activeTab === 'overview' && (
               <div className="space-y-6">
+                {/* B2B Profile, Billing & Commercial Terms */}
+                <div className="rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/70 dark:bg-white/5 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-bold text-sm text-[var(--text-primary)] flex items-center gap-1.5">
+                      <Building size={15} className="text-[var(--brand-primary)]" /> Company, Billing & Commercial Profile
+                    </h4>
+                    {canWrite && (
+                      <button
+                        type="button"
+                        onClick={() => setEditingProfile((v) => !v)}
+                        className="text-xs font-bold text-[var(--brand-primary)] hover:underline cursor-pointer"
+                      >
+                        {editingProfile ? 'Cancel Edit' : 'Edit Profile'}
+                      </button>
+                    )}
+                  </div>
+
+                  {editingProfile ? (
+                    <form onSubmit={handleSaveProfile} className="grid sm:grid-cols-2 gap-3 text-xs pt-1">
+                      <input placeholder="Company Name" value={profileForm.company_name} onChange={(e) => setProfileForm({ ...profileForm, company_name: e.target.value })} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)]" />
+                      <input placeholder="Contact Name" value={profileForm.full_name} onChange={(e) => setProfileForm({ ...profileForm, full_name: e.target.value })} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)]" />
+                      <input placeholder="Business Type (exporter, importer...)" value={profileForm.business_type} onChange={(e) => setProfileForm({ ...profileForm, business_type: e.target.value })} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)]" />
+                      <input placeholder="Industry" value={profileForm.industry} onChange={(e) => setProfileForm({ ...profileForm, industry: e.target.value })} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)]" />
+                      <input placeholder="City" value={profileForm.city} onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)]" />
+                      <select value={profileForm.account_manager_id} onChange={(e) => setProfileForm({ ...profileForm, account_manager_id: e.target.value })} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)]">
+                        <option value="">Unassigned Account Manager</option>
+                        {staffList.map((s) => (
+                          <option key={s.id} value={s.id}>{s.full_name} ({s.role})</option>
+                        ))}
+                      </select>
+                      <input placeholder="Billing / GST Info" value={profileForm.billing_info} onChange={(e) => setProfileForm({ ...profileForm, billing_info: e.target.value })} className="sm:col-span-2 px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)]" />
+                      <input placeholder="Business Requirements" value={profileForm.business_requirements} onChange={(e) => setProfileForm({ ...profileForm, business_requirements: e.target.value })} className="sm:col-span-2 px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)]" />
+                      <input placeholder="Customer Preferences" value={profileForm.customer_preferences} onChange={(e) => setProfileForm({ ...profileForm, customer_preferences: e.target.value })} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)]" />
+                      <input placeholder="Approved Commercial Terms" value={profileForm.commercial_terms} onChange={(e) => setProfileForm({ ...profileForm, commercial_terms: e.target.value })} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)]" />
+                      <textarea placeholder="Internal Notes" rows={2} value={profileForm.internal_notes} onChange={(e) => setProfileForm({ ...profileForm, internal_notes: e.target.value })} className="sm:col-span-2 px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)]" />
+                      {profileError && <div className="sm:col-span-2 text-rose-600 font-semibold">{profileError}</div>}
+                      <div className="sm:col-span-2 flex justify-end gap-2">
+                        <button type="submit" disabled={savingProfile} className="px-4 py-1.5 rounded-lg bg-[var(--brand-primary)] text-white font-bold cursor-pointer">
+                          {savingProfile ? 'Saving...' : 'Save Customer Profile'}
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <dl className="grid sm:grid-cols-3 gap-3 text-xs">
+                      <div><dt className="text-gray-400">Company</dt><dd className="font-semibold text-[var(--text-primary)]">{data.customer.company_name || '—'}</dd></div>
+                      <div><dt className="text-gray-400">Type / Industry</dt><dd className="font-semibold text-[var(--text-primary)]">{[data.customer.business_type, data.customer.industry].filter(Boolean).join(' · ') || '—'}</dd></div>
+                      <div><dt className="text-gray-400">Account Manager</dt><dd className="font-semibold text-[var(--text-primary)]">{data.customer.account_manager_name || 'Unassigned'}</dd></div>
+                      <div><dt className="text-gray-400">Location</dt><dd className="font-semibold text-[var(--text-primary)]">{[data.customer.city, data.customer.state, data.customer.country].filter(Boolean).join(', ') || '—'}</dd></div>
+                      <div className="sm:col-span-2"><dt className="text-gray-400">Billing Info</dt><dd className="font-semibold text-[var(--text-primary)]">{data.customer.billing_info || '—'}</dd></div>
+                      <div className="sm:col-span-3"><dt className="text-gray-400">Business Requirements</dt><dd className="font-medium text-[var(--text-primary)]">{data.customer.business_requirements || '—'}</dd></div>
+                      <div><dt className="text-gray-400">Preferences</dt><dd className="font-medium text-[var(--text-primary)]">{data.customer.customer_preferences || '—'}</dd></div>
+                      <div className="sm:col-span-2"><dt className="text-gray-400">Approved Commercial Terms</dt><dd className="font-semibold text-emerald-700 dark:text-emerald-400">{data.customer.commercial_terms || 'Standard terms'}</dd></div>
+                      {data.customer.internal_notes && (
+                        <div className="sm:col-span-3"><dt className="text-gray-400">Internal Notes</dt><dd className="text-[var(--text-secondary)]">{data.customer.internal_notes}</dd></div>
+                      )}
+                    </dl>
+                  )}
+                </div>
+
+                {/* Linked Leads */}
+                {data.linked_leads && data.linked_leads.length > 0 && (
+                  <div>
+                    <h4 className="font-bold text-sm text-[var(--text-primary)] mb-2">Linked Converted Leads ({data.linked_leads.length})</h4>
+                    <div className="space-y-2">
+                      {data.linked_leads.map((l: any) => (
+                        <div key={l.id} className="p-3 bg-gray-50 dark:bg-white/5 rounded-xl flex justify-between items-center text-xs">
+                          <div>
+                            <span className="font-bold text-[var(--text-primary)]">Lead #{l.id} · {l.company_name || l.full_name}</span>
+                            <span className="text-gray-500 ml-2">Source: {l.source}</span>
+                          </div>
+                          <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 font-semibold">
+                            {l.pipeline_stage} {l.converted_at ? `· ${String(l.converted_at).slice(0, 10)}` : ''}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div>
                   <h4 className="font-bold text-sm text-[var(--text-primary)] mb-2.5">Recent Shipments</h4>
                   {data.shipments.length > 0 ? (
@@ -311,8 +500,9 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                   data.quotes.map((q) => (
                     <div key={q.id} className="p-4 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 rounded-lg flex justify-between items-center text-xs border border-gray-100 dark:border-white/10">
                       <div>
-                        <div className="font-bold text-sm text-[var(--text-primary)]">#{q.quote_number}</div>
-                        <div className="text-gray-500 dark:text-slate-400 mt-0.5">Destination: {q.destination_country}</div>
+                        <div className="font-bold text-sm text-[var(--text-primary)]">#{q.quote_number} {q.courier_name ? `· ${q.courier_name}` : ''}</div>
+                        <div className="text-gray-500 dark:text-slate-400 mt-0.5">Destination: {q.destination_country} {q.valid_until ? `· Valid thru ${String(q.valid_until).slice(0, 10)}` : ''}</div>
+                        {q.commercial_terms && <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5">Terms: {q.commercial_terms}</div>}
                       </div>
                       <div className="text-right">
                         <div className="font-bold text-sm text-[var(--brand-hover)]">₹{q.final_total?.toLocaleString()}</div>
@@ -408,7 +598,34 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
             )}
 
             {activeTab === 'activities' && (
-              <div className="space-y-3">
+              <div className="space-y-4">
+                <form onSubmit={handleLogActivity} className="p-4 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/70 dark:bg-white/5 space-y-3 text-xs">
+                  <div className="font-bold text-[var(--text-primary)]">Record Interaction / Activity</div>
+                  <div className="grid sm:grid-cols-3 gap-2.5">
+                    <select value={actForm.activity_type} onChange={(e) => setActForm({ ...actForm, activity_type: e.target.value })} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)]">
+                      <option value="Call">Call</option>
+                      <option value="Meeting">Meeting</option>
+                      <option value="Email">Email</option>
+                      <option value="Follow-up">Follow-up</option>
+                      <option value="Service Discussion">Service Discussion</option>
+                      <option value="Commercial Discussion">Commercial Discussion</option>
+                      <option value="Internal Note">Internal Note</option>
+                    </select>
+                    <input placeholder="Outcome (optional)" value={actForm.outcome} onChange={(e) => setActForm({ ...actForm, outcome: e.target.value })} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)]" />
+                    <input placeholder="Channel (Phone, Meeting, Email...)" value={actForm.channel} onChange={(e) => setActForm({ ...actForm, channel: e.target.value })} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)]" />
+                  </div>
+                  {actForm.activity_type === 'Follow-up' && (
+                    <input type="date" value={actForm.followup_due} onChange={(e) => setActForm({ ...actForm, followup_due: e.target.value })} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)]" />
+                  )}
+                  <textarea rows={2} placeholder="Summarize call, meeting, commercial terms, or internal notes..." value={actForm.notes} onChange={(e) => setActForm({ ...actForm, notes: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[var(--bg-card)]" />
+                  {actError && <div className="text-rose-600 font-semibold">{actError}</div>}
+                  <div className="flex justify-end">
+                    <button type="submit" disabled={savingAct} className="px-4 py-1.5 rounded-lg bg-[var(--brand-primary)] text-white font-bold cursor-pointer disabled:opacity-50">
+                      {savingAct ? 'Recording...' : 'Record Activity'}
+                    </button>
+                  </div>
+                </form>
+
                 {data.crm_activities.length > 0 ? (
                   data.crm_activities.map((act) => (
                     <div key={act.id} className="p-4 bg-gray-50 dark:bg-gray-500/15 dark:bg-white/5 rounded-xl border border-gray-100 dark:border-white/10 text-xs flex items-start gap-3">
@@ -420,8 +637,9 @@ export default function Customer360Modal({ customerId, onClose }: Customer360Mod
                           </span>
                           <span className="text-gray-400 dark:text-slate-500 text-[10px]">{act.created_at ? new Date(act.created_at).toLocaleString() : ''}</span>
                         </div>
-                        <div className="font-bold text-gray-800 dark:text-slate-200 mt-1.5">{act.subject}</div>
+                        <div className="font-bold text-gray-800 dark:text-slate-200 mt-1.5">{act.subject || act.activity_type}</div>
                         {act.notes && <p className="text-gray-600 dark:text-slate-400 mt-1">{act.notes}</p>}
+                        {act.outcome && <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">Outcome: {act.outcome}</div>}
                       </div>
                     </div>
                   ))

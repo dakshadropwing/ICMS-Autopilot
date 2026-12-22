@@ -69,6 +69,7 @@ const ROUTE_CATEGORY: [string, string][] = [
   ['/crm', 'CRM & Sales'],
   ['/hubs', 'Hub Management'],
   ['/hub-reports', 'Hub Management'],
+  ['/hub-agent', 'Hub Management'],
   ['/finance', 'Finance'],
   ['/invoices', 'Finance'],
   ['/payments', 'Finance'],

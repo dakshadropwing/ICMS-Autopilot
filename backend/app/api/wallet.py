@@ -5,16 +5,18 @@ Provides endpoints for wallet balance, transaction ledger, top-ups, and checkout
 """
 import datetime
 from typing import List, Optional
-from fastapi import APIRouter, Depends, Header, HTTPException, status
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, get_current_user, get_tenant_id, require_role
 from app.core.tenant import require_tenant_feature
 from app.core.idempotency import get_cached_idempotency_response, save_idempotency_response
+from app.models.audit_log import AuditLog
+from app.models.finance_budget import BudgetAutomationAlert, BudgetChangeRequest, FinanceBudget
 from app.models.user import User
 from app.models.shipment import Shipment
-from app.services import wallet_service, audit_service, payment_service
+from app.services import wallet_service, wallet_budget_service, audit_service, payment_service
 from app.services.shipment_service import auto_assign_pickup
 
 router = APIRouter(
@@ -26,9 +28,15 @@ router = APIRouter(
 
 class WalletTransactionOut(BaseModel):
     id: int
+    wallet_id: Optional[int] = None
     amount: float
+    credit_amount: float = 0.0
+    debit_amount: float = 0.0
     transaction_type: str
+    status: str = "completed"
     reference_id: Optional[str] = None
+    related_payment_id: Optional[int] = None
+    related_invoice_id: Optional[int] = None
     description: Optional[str] = None
     balance_after: float
     created_at: str
@@ -37,10 +45,16 @@ class WalletTransactionOut(BaseModel):
 
 
 class WalletSummaryOut(BaseModel):
+    wallet_id: Optional[int] = None
+    wallet_code: Optional[str] = None
+    wallet_type: str = "customer"
     user_id: int
     balance: float
+    reserved_balance: float = 0.0
+    available_balance: float = 0.0
     currency: str
     is_active: bool
+    last_transaction_date: Optional[str] = None
     transactions: List[WalletTransactionOut]
 
 
@@ -100,60 +114,325 @@ def get_wallet_balance(
 @router.get("/admin/lookup", response_model=AdminWalletLookupOut)
 def admin_lookup_wallet(
     q: str,
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
+    transaction_type: Optional[str] = None,
+    tx_status: Optional[str] = None,
+    search: Optional[str] = None,
     db: Session = Depends(get_db),
     tenant_id: int = Depends(get_tenant_id),
     current_user: User = Depends(require_role("superadmin", "admin", "finance", "operations")),
 ):
-    """Admin/finance wallet lookup for any user by id, email, or phone —
-    the customer-facing endpoints above only ever look at the caller's own
-    wallet. `q` is matched, in order: exact numeric id, then a partial
-    (case-insensitive) match on email or phone. Superadmin searches across
-    all tenants; every other role is scoped to their own tenant.
-    """
-    query = db.query(User)
-    if current_user.role != "superadmin":
-        if tenant_id is None:
-            # `User.tenant_id == None` would match users with no tenant: refuse instead
-            raise HTTPException(status_code=400, detail="Tenant context is required for wallet lookup.")
-        query = query.filter(User.tenant_id == tenant_id)
+    """Admin/finance wallet lookup by Wallet ID (W-12 or 12), Employee ID (E-102),
+    User ID, email, name, or phone with filtered transaction ledger."""
+    scope_tenant = None if current_user.role == "superadmin" else tenant_id
+    if current_user.role != "superadmin" and tenant_id is None:
+        raise HTTPException(status_code=400, detail="Tenant context is required for wallet lookup.")
 
-    user: Optional[User] = None
-    q_stripped = q.strip()
-    if q_stripped.isdigit():
-        user = query.filter(User.id == int(q_stripped)).first()
+    user = wallet_budget_service._wallet_owner_lookup(db, scope_tenant, q)
     if not user:
-        like = f"%{q_stripped}%"
-        user = query.filter((User.email.ilike(like)) | (User.phone.ilike(like))).first()
-
-    if not user:
-        raise HTTPException(status_code=404, detail="No user found matching that id, email, or phone.")
+        raise HTTPException(status_code=404, detail="No wallet or user found matching that identifier.")
 
     lookup_tenant_id = user.tenant_id
     wallet = wallet_service.get_or_create_wallet(db, user.id, lookup_tenant_id)
-    txs = wallet_service.get_wallet_history(db, user.id, lookup_tenant_id, limit=50)
-    tx_list = [
-        WalletTransactionOut(
-            id=t.id,
-            amount=t.amount,
-            transaction_type=t.transaction_type,
-            reference_id=t.reference_id,
-            description=t.description,
-            balance_after=t.balance_after,
-            created_at=t.created_at.isoformat() if t.created_at else "",
-        )
-        for t in txs
-    ]
+    tx_dicts = wallet_budget_service.get_filtered_wallet_transactions(
+        db,
+        user_id=user.id,
+        tenant_id=lookup_tenant_id,
+        from_date=from_date,
+        to_date=to_date,
+        transaction_type=transaction_type,
+        tx_status=tx_status,
+        search=search,
+        limit=100,
+    )
+    reserved = round(float(wallet.reserved_balance or 0.0), 2)
+    bal = round(float(wallet.balance or 0.0), 2)
     return AdminWalletLookupOut(
+        wallet_id=wallet.id,
+        wallet_code=f"W-{wallet.id}",
+        wallet_type=wallet.wallet_type or ("staff" if user.role != "customer" else "customer"),
         user_id=user.id,
         full_name=user.full_name,
         email=user.email,
         phone=user.phone,
         role=user.role,
-        balance=wallet.balance,
+        balance=bal,
+        reserved_balance=reserved,
+        available_balance=round(max(0.0, bal - reserved), 2),
         currency=wallet.currency,
         is_active=wallet.is_active,
-        transactions=tx_list,
+        last_transaction_date=wallet.last_transaction_at.isoformat() if wallet.last_transaction_at else None,
+        transactions=[WalletTransactionOut(**d) for d in tx_dicts],
     )
+
+
+@router.get("/admin/wallets")
+def admin_list_wallets(
+    q: Optional[str] = None,
+    wallet_type: Optional[str] = None,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance", "operations")),
+):
+    scope_tenant = None if current_user.role == "superadmin" else tenant_id
+    return wallet_budget_service.list_tenant_wallets(db, scope_tenant, q=q, wallet_type=wallet_type)
+
+
+@router.get("/admin/transactions/export")
+def export_admin_wallet_transactions(
+    user_id: int,
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
+    transaction_type: Optional[str] = None,
+    tx_status: Optional[str] = None,
+    search: Optional[str] = None,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+):
+    owner = db.query(User).filter(User.id == user_id).first()
+    if not owner or (current_user.role != "superadmin" and owner.tenant_id != tenant_id):
+        raise HTTPException(404, "Wallet owner not found.")
+    csv_text = wallet_budget_service.export_wallet_transactions_csv(
+        db,
+        user_id=owner.id,
+        tenant_id=owner.tenant_id,
+        from_date=from_date,
+        to_date=to_date,
+        transaction_type=transaction_type,
+        tx_status=tx_status,
+        search=search,
+    )
+    return Response(
+        content=csv_text,
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="wallet-ledger-{owner.id}.csv"'},
+    )
+
+
+class BudgetUpsertIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    budget_name: Optional[str] = None
+    category: str = "general"
+    department: Optional[str] = None
+    employee_id: Optional[int] = None
+    vendor_code: Optional[str] = None
+    fiscal_period: str
+    currency: str = "INR"
+    allocated_amount: float = Field(..., ge=0)
+    warning_threshold_pct: float = Field(80.0, ge=1, le=100)
+    hub_id: Optional[int] = None
+    effective_from: Optional[str] = None
+    effective_to: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class BudgetSpendIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    amount: float = Field(..., gt=0)
+    reference: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class BudgetChangeReqIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    budget_id: int
+    request_type: str = "increase"  # increase | transfer
+    amount: float = Field(..., gt=0)
+    reason: str = Field(..., min_length=3)
+    target_budget_id: Optional[int] = None
+
+
+class BudgetReqDecisionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: str  # approve | reject
+    review_notes: Optional[str] = None
+
+
+@router.get("/admin/budgets")
+def admin_list_budgets(
+    fiscal_period: Optional[str] = None,
+    category: Optional[str] = None,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance", "operations", "hub_manager")),
+):
+    return wallet_budget_service.list_budgets(db, tenant_id, fiscal_period=fiscal_period, category=category)
+
+
+@router.post("/admin/budgets", status_code=201)
+def admin_upsert_budget(
+    payload: BudgetUpsertIn,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+):
+    b = wallet_budget_service.create_or_update_budget(db, tenant_id, payload.model_dump(), current_user)
+    return wallet_budget_service.serialize_budget(b)
+
+
+@router.post("/admin/budgets/{budget_id}/spend")
+def admin_spend_budget(
+    budget_id: int,
+    payload: BudgetSpendIn,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance", "operations")),
+):
+    b = wallet_budget_service.record_budget_expenditure(
+        db, tenant_id, budget_id, payload.amount, payload.reference, payload.notes, current_user
+    )
+    return wallet_budget_service.serialize_budget(b)
+
+
+@router.get("/admin/budgets/requests")
+def admin_list_budget_requests(
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance", "operations", "hub_manager")),
+):
+    rows = (
+        db.query(BudgetChangeRequest)
+        .filter(BudgetChangeRequest.tenant_id == tenant_id)
+        .order_by(BudgetChangeRequest.created_at.desc(), BudgetChangeRequest.id.desc())
+        .all()
+    )
+    return [
+        {
+            "id": r.id,
+            "budget_id": r.budget_id,
+            "target_budget_id": r.target_budget_id,
+            "request_type": r.request_type,
+            "amount": r.amount,
+            "reason": r.reason,
+            "status": r.status,
+            "review_notes": r.review_notes,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/admin/budgets/requests", status_code=201)
+def admin_request_budget_change(
+    payload: BudgetChangeReqIn,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance", "operations", "hub_manager")),
+):
+    r = wallet_budget_service.request_budget_change(
+        db,
+        tenant_id=tenant_id,
+        budget_id=payload.budget_id,
+        request_type=payload.request_type,
+        amount=payload.amount,
+        reason=payload.reason,
+        target_budget_id=payload.target_budget_id,
+        actor=current_user,
+    )
+    return {"id": r.id, "budget_id": r.budget_id, "request_type": r.request_type, "amount": r.amount, "status": r.status}
+
+
+@router.post("/admin/budgets/requests/{request_id}/decision")
+def admin_decide_budget_request(
+    request_id: int,
+    payload: BudgetReqDecisionIn,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+):
+    r = wallet_budget_service.decide_budget_change_request(
+        db,
+        tenant_id=tenant_id,
+        request_id=request_id,
+        action=payload.action,
+        review_notes=payload.review_notes,
+        actor=current_user,
+    )
+    return {"id": r.id, "status": r.status, "amount": r.amount}
+
+
+@router.post("/admin/budgets/scan")
+def admin_scan_budgets(
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance", "operations")),
+):
+    return wallet_budget_service.run_budget_controls_scan(db, tenant_id, actor=current_user)
+
+
+@router.get("/admin/budgets/alerts")
+def admin_list_budget_alerts(
+    include_resolved: bool = False,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance", "operations", "hub_manager")),
+):
+    q = db.query(BudgetAutomationAlert).filter(BudgetAutomationAlert.tenant_id == tenant_id)
+    if not include_resolved:
+        q = q.filter(BudgetAutomationAlert.is_resolved.is_(False))
+    rows = q.order_by(BudgetAutomationAlert.created_at.desc(), BudgetAutomationAlert.id.desc()).all()
+    return [
+        {
+            "id": a.id,
+            "budget_id": a.budget_id,
+            "alert_type": a.alert_type,
+            "severity": a.severity,
+            "title": a.title,
+            "message": a.message,
+            "is_resolved": a.is_resolved,
+            "created_at": a.created_at.isoformat() if a.created_at else None,
+        }
+        for a in rows
+    ]
+
+
+@router.post("/admin/budgets/alerts/{alert_id}/resolve")
+def admin_resolve_budget_alert(
+    alert_id: int,
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance", "operations")),
+):
+    a = db.query(BudgetAutomationAlert).filter(BudgetAutomationAlert.id == alert_id, BudgetAutomationAlert.tenant_id == tenant_id).first()
+    if not a:
+        raise HTTPException(404, "Budget alert not found.")
+    a.is_resolved = True
+    a.resolved_by_user_id = current_user.id
+    a.resolved_at = datetime.datetime.utcnow()
+    db.commit()
+    return {"id": a.id, "is_resolved": True}
+
+
+@router.get("/admin/audit-trail")
+def admin_wallet_budget_audit(
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    tenant_id: int = Depends(get_tenant_id),
+    current_user: User = Depends(require_role("superadmin", "admin", "finance")),
+):
+    rows = (
+        db.query(AuditLog)
+        .filter(
+            AuditLog.tenant_id == tenant_id,
+            AuditLog.entity_type.in_(("FinanceBudget", "BudgetChangeRequest", "wallet_account", "staff_incentive")),
+        )
+        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        .limit(limit)
+        .all()
+    )
+    return [
+        {
+            "id": r.id,
+            "action": r.action,
+            "entity_type": r.entity_type,
+            "entity_id": r.entity_id,
+            "actor_email": getattr(r, "actor_email", None),
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+        }
+        for r in rows
+    ]
 
 
 @router.get("/transactions", response_model=List[WalletTransactionOut])

@@ -2,13 +2,19 @@ import datetime
 import json
 import csv
 import io
+import re
 from typing import List, Optional, Tuple, Dict, Any
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_, desc, asc
 
+from app.models.audit_log import AuditLog
+from app.models.carrier_onboarding import Carrier
 from app.models.vendor_bill import VendorBill, VendorBillPayment
-from app.models.delivery_partner import DeliveryPartner
+from app.models.delivery_partner import DeliveryPartner, PartnerRateSlab
 from app.models.shipment import Shipment
+from app.models.user import User
+from app.services import audit_service
 from app.schemas.vendor_bill import (
     VendorBillCreate, VendorBillUpdate, VendorBillPaymentCreate,
     VendorBillSummaryOut, VendorSummaryItem,
@@ -30,7 +36,7 @@ def create_vendor_bill(
 
     balance = round(total - paid, 2)
 
-    # Determine status
+    # Determine payment & workflow status cleanly
     today = datetime.date.today()
     if paid >= total:
         status = "paid"
@@ -41,11 +47,16 @@ def create_vendor_bill(
     else:
         status = "unpaid"
 
+    wf_status = payload.workflow_status or ("paid" if status == "paid" else "approved")
+
     bill = VendorBill(
         tenant_id=tenant_id,
         hub_id=hub_id,
         vendor_code=payload.vendor_code.strip().upper(),
         vendor_name=payload.vendor_name.strip(),
+        carrier_id=getattr(payload, "carrier_id", None),
+        carrier_name=getattr(payload, "carrier_name", None),
+        service_reference=getattr(payload, "service_reference", None),
         bill_number=payload.bill_number.strip(),
         bill_date=payload.bill_date or today,
         due_date=payload.due_date,
@@ -53,17 +64,22 @@ def create_vendor_bill(
         period_end=payload.period_end,
         currency=payload.currency or "INR",
         subtotal=round(float(payload.subtotal or 0.0), 2),
+        tax_rate=float(getattr(payload, "tax_rate", 18.0) or 18.0),
         tax_amount=round(float(payload.tax_amount or 0.0), 2),
         other_charges=round(float(payload.other_charges or 0.0), 2),
         total_amount=total,
         paid_amount=paid,
         balance_amount=balance,
         payment_status=status,
+        workflow_status=wf_status,
+        approval_status="approved" if wf_status == "approved" else "pending",
         payment_method=payload.payment_method,
         payment_reference=payload.payment_reference,
         paid_at=datetime.datetime.utcnow() if paid >= total else None,
         attachment_url=payload.attachment_url,
         attachment_name=payload.attachment_name,
+        supporting_docs_json=getattr(payload, "supporting_docs_json", None),
+        extracted_fields_json=getattr(payload, "extracted_fields_json", None),
         notes=payload.notes,
         awb_count=payload.awb_count or 0,
         awb_list=payload.awb_list,
@@ -157,15 +173,30 @@ def record_bill_payment(
     today = datetime.date.today()
     if bill.balance_amount <= 0.01:
         bill.payment_status = "paid"
+        bill.workflow_status = "paid"
         bill.paid_at = datetime.datetime.utcnow()
     elif new_paid > 0:
         bill.payment_status = "partially_paid"
+        if bill.workflow_status in ("draft", "approved", "scheduled_payment"):
+            bill.workflow_status = "partially_paid"
     elif bill.due_date and bill.due_date < today:
         bill.payment_status = "overdue"
     else:
         bill.payment_status = "unpaid"
 
     bill.updated_at = datetime.datetime.utcnow()
+    db.flush()
+    actor_user = db.query(User).filter(User.id == user_id).first() if user_id else None
+    if actor_user:
+        audit_service.record(
+            db,
+            action="vendor_bill.payment_recorded",
+            actor=actor_user,
+            entity_type="VendorBill",
+            entity_id=bill.id,
+            new_value={"amount_paid": amount, "balance_amount": bill.balance_amount, "payment_status": bill.payment_status},
+            tenant_id=tenant_id,
+        )
     db.commit()
     db.refresh(bill)
     db.refresh(pmt)
@@ -278,6 +309,12 @@ def get_vendor_bill_summary(
     part_cnt = 0
     paid_cnt = 0
     overdue_cnt = 0
+    draft_cnt = 0
+    pending_review_cnt = 0
+    pending_approval_cnt = 0
+    approved_cnt = 0
+    scheduled_cnt = 0
+    rejected_cnt = 0
 
     vendor_map = {}
 
@@ -301,6 +338,20 @@ def get_vendor_bill_summary(
             part_cnt += 1
         else:
             unpaid_cnt += 1
+
+        wf = getattr(b, "workflow_status", "approved") or "approved"
+        if wf == "draft":
+            draft_cnt += 1
+        elif wf == "pending_review":
+            pending_review_cnt += 1
+        elif wf == "pending_approval":
+            pending_approval_cnt += 1
+        elif wf == "approved":
+            approved_cnt += 1
+        elif wf == "scheduled_payment":
+            scheduled_cnt += 1
+        elif wf == "rejected":
+            rejected_cnt += 1
 
         # Vendor aggregation
         v_code = b.vendor_code.upper()
@@ -342,6 +393,12 @@ def get_vendor_bill_summary(
         partially_paid_count=part_cnt,
         paid_count=paid_cnt,
         overdue_count=overdue_cnt,
+        draft_count=draft_cnt,
+        pending_review_count=pending_review_cnt,
+        pending_approval_count=pending_approval_cnt,
+        approved_count=approved_cnt,
+        scheduled_payment_count=scheduled_cnt,
+        rejected_count=rejected_cnt,
         vendor_breakdown=breakdown,
     )
 
@@ -548,4 +605,228 @@ def reconcile_vendor_bill(
         discrepancies=discrepancy_items,
         all_items=reconciled_items,
     )
+
+
+# ── Prompt 4: Document Parsing, Bill Verification & Workflow ─────────────────
+
+def parse_uploaded_bill_document(file_bytes: bytes, filename: str) -> Dict[str, Any]:
+    """Extract vendor invoice fields from PDF/CSV/text upload for user review before saving."""
+    ext = (filename or "").lower().rsplit(".", 1)[-1] if "." in (filename or "") else ""
+    raw_text = ""
+    parser_method = "text_regex"
+
+    if ext == "pdf":
+        try:
+            from pypdf import PdfReader
+            reader = PdfReader(io.BytesIO(file_bytes))
+            raw_text = "\n".join((p.extract_text() or "") for p in reader.pages)
+            parser_method = "pypdf_text"
+        except Exception:
+            raw_text = file_bytes.decode("latin-1", errors="ignore")
+            parser_method = "pdf_fallback"
+    elif ext == "csv":
+        raw_text = file_bytes.decode("utf-8", errors="ignore")
+        rows = parse_carrier_invoice_csv(raw_text)
+        sub = round(sum(float(r.get("amount") or 0.0) for r in rows), 2)
+        tax = round(sub * 0.18, 2)
+        return {
+            "parser_method": "csv_rows",
+            "extracted": {
+                "bill_number": None,
+                "vendor_code": None,
+                "vendor_name": None,
+                "bill_date": datetime.date.today().isoformat(),
+                "due_date": (datetime.date.today() + datetime.timedelta(days=15)).isoformat(),
+                "subtotal": sub,
+                "tax_amount": tax,
+                "other_charges": 0.0,
+                "total_amount": round(sub + tax, 2),
+                "awb_count": len(rows),
+                "currency": "INR",
+            },
+            "warnings": ["Review extracted CSV totals and enter Vendor Invoice # before saving."],
+        }
+    else:
+        raw_text = file_bytes.decode("utf-8", errors="ignore")
+
+    inv_m = re.search(r"(?:invoice|bill)\s*(?:no|#|number)[:\s#-]*([A-Z0-9/-]{3,30})", raw_text, re.I)
+    tot_m = re.search(r"(?:\bgrand\s*total|\btotal\s*amount|\bamount\s*payable|\btotal)[:\s]*(?:INR|Rs\.?|₹|\$)?\s*([\d,]+\.?\d*)", raw_text, re.I)
+    tax_m = re.search(r"(?:\bgst|\btax|\bigst|\bcgst)[:\s]*(?:INR|Rs\.?|₹)?\s*([\d,]+\.?\d*)", raw_text, re.I)
+    sub_m = re.search(r"(?:\bsub\s*total|\bsubtotal|\btaxable\s*value)[:\s]*(?:INR|Rs\.?|₹)?\s*([\d,]+\.?\d*)", raw_text, re.I)
+    dt_m = re.search(r"(\d{4}-\d{2}-\d{2})", raw_text)
+
+    def _to_f(m) -> float:
+        if not m:
+            return 0.0
+        try:
+            return round(float(m.group(1).replace(",", "")), 2)
+        except ValueError:
+            return 0.0
+
+    sub_val = _to_f(sub_m)
+    tax_val = _to_f(tax_m)
+    tot_val = _to_f(tot_m) or round(sub_val + tax_val, 2)
+    vendor_code = None
+    for known in ("FEDEX", "DHL", "ARAMEX", "ATLANTIC", "UPS", "SKYNET", "SHIPROCKET"):
+        if known in raw_text.upper():
+            vendor_code = known
+            break
+
+    return {
+        "parser_method": parser_method,
+        "extracted": {
+            "bill_number": inv_m.group(1).strip() if inv_m else None,
+            "vendor_code": vendor_code,
+            "vendor_name": vendor_code.title() if vendor_code else None,
+            "bill_date": dt_m.group(1) if dt_m else datetime.date.today().isoformat(),
+            "due_date": (datetime.date.today() + datetime.timedelta(days=15)).isoformat(),
+            "subtotal": sub_val,
+            "tax_amount": tax_val,
+            "other_charges": 0.0,
+            "total_amount": tot_val,
+            "currency": "USD" if "USD" in raw_text.upper() else "INR",
+        },
+        "warnings": ["Please verify extracted invoice number, vendor identity, tax, and total before saving."],
+    }
+
+
+def verify_vendor_bill(db: Session, *, bill: VendorBill, tenant_id: int, actor=None) -> Dict[str, Any]:
+    """Validate duplicates, vendor identity, math, tax, supporting docs & contracted rates."""
+    flags: List[str] = []
+    warnings: List[str] = []
+
+    # 1. Duplicate invoice number within tenant
+    dup = (
+        db.query(VendorBill)
+        .filter(
+            VendorBill.tenant_id == tenant_id,
+            func.upper(VendorBill.bill_number) == bill.bill_number.strip().upper(),
+            func.upper(VendorBill.vendor_code) == bill.vendor_code.strip().upper(),
+            VendorBill.workflow_status != "rejected",
+            VendorBill.id != bill.id,
+        )
+        .first()
+    )
+    if dup:
+        flags.append(f"Duplicate vendor invoice '{bill.bill_number}' detected for {bill.vendor_code} (matches Bill #{dup.id}).")
+
+    # 2. Vendor / Carrier identity check
+    carrier = db.query(Carrier).filter(Carrier.tenant_id == tenant_id, Carrier.code == bill.vendor_code.upper()).first()
+    partner = db.query(DeliveryPartner).filter(DeliveryPartner.code == bill.vendor_code.upper()).first()
+    if not carrier and not partner:
+        warnings.append(f"Vendor '{bill.vendor_code}' is not yet registered in Carriers or Rate Cards.")
+    elif carrier and not carrier.is_active:
+        warnings.append(f"Carrier '{carrier.name}' is currently '{carrier.onboarding_status}' (not active).")
+
+    # 3. Mathematical breakdown consistency
+    sub = float(bill.subtotal or 0.0)
+    tax = float(bill.tax_amount or 0.0)
+    oth = float(bill.other_charges or 0.0)
+    tot = float(bill.total_amount or 0.0)
+    if sub > 0 and abs((sub + tax + oth) - tot) > 1.0:
+        flags.append(f"Amount mismatch: subtotal ({sub:.2f}) + tax ({tax:.2f}) + other ({oth:.2f}) != total ({tot:.2f}).")
+
+    # 4. Supporting document check
+    if not bill.attachment_url and not bill.supporting_docs_json:
+        warnings.append("Missing supporting vendor invoice PDF / receipt document.")
+
+    # 5. Contracted shipment cost comparison if service_reference or AWBs linked
+    if bill.manifest_no:
+        ship_sum = (
+            db.query(func.coalesce(func.sum(Shipment.base_price), 0.0))
+            .filter(Shipment.tenant_id == tenant_id, Shipment.booking_number == bill.service_reference)
+            .scalar()
+        )
+        if ship_sum and tot > float(ship_sum) * 1.5:
+            flags.append(f"Billed total (INR {tot:.2f}) exceeds shipment base cost spike threshold.")
+
+    bill.verification_flags_json = json.dumps(flags + warnings)
+    bill.is_flagged = len(flags) > 0
+    bill.verification_status = "flagged" if flags else ("warning" if warnings else "verified")
+    if flags:
+        bill.approval_status = "flagged"
+
+    if actor is not None:
+        audit_service.record(
+            db,
+            action="vendor_bill.verified",
+            actor=actor,
+            entity_type="VendorBill",
+            entity_id=bill.id,
+            new_value={"verification_status": bill.verification_status, "flags": flags, "warnings": warnings},
+            tenant_id=tenant_id,
+        )
+    db.commit()
+    db.refresh(bill)
+    return {
+        "valid": len(flags) == 0,
+        "verification_status": bill.verification_status,
+        "flags": flags,
+        "warnings": warnings,
+    }
+
+
+def transition_bill_workflow(
+    db: Session,
+    *,
+    bill_id: int,
+    tenant_id: int,
+    actor,
+    action: str,
+    reason: Optional[str] = None,
+    scheduled_payment_date: Optional[datetime.date] = None,
+) -> VendorBill:
+    bill = db.query(VendorBill).filter(VendorBill.id == bill_id, VendorBill.tenant_id == tenant_id).first()
+    if not bill:
+        raise HTTPException(status_code=404, detail="Vendor bill not found in this tenant.")
+    now = datetime.datetime.utcnow()
+
+    if action == "submit_review":
+        bill.workflow_status = "pending_review"
+    elif action == "submit_approval":
+        bill.workflow_status = "pending_approval"
+        bill.reviewed_by_user_id = actor.id
+        bill.reviewed_at = now
+    elif action == "approve":
+        if actor.role not in ("superadmin", "admin", "finance"):
+            raise HTTPException(status_code=403, detail="Only finance, admin, or superadmin can approve vendor bills.")
+        vcheck = verify_vendor_bill(db, bill=bill, tenant_id=tenant_id)
+        if not vcheck["valid"]:
+            raise HTTPException(status_code=400, detail="Verification flagged issues before approval: " + "; ".join(vcheck["flags"]))
+        bill.workflow_status = "approved"
+        bill.approval_status = "approved"
+        bill.approved_by_user_id = actor.id
+        bill.approved_at = now
+    elif action == "schedule_payment":
+        if actor.role not in ("superadmin", "admin", "finance"):
+            raise HTTPException(status_code=403, detail="Only finance, admin, or superadmin can schedule payments.")
+        if bill.workflow_status not in ("approved", "partially_paid", "overdue"):
+            raise HTTPException(status_code=409, detail="Bill must be approved before scheduling payment.")
+        bill.workflow_status = "scheduled_payment"
+        bill.scheduled_payment_date = scheduled_payment_date or bill.due_date or datetime.date.today()
+    elif action == "reject":
+        if actor.role not in ("superadmin", "admin", "finance"):
+            raise HTTPException(status_code=403, detail="Only finance, admin, or superadmin can reject vendor bills.")
+        if not (reason or "").strip():
+            raise HTTPException(status_code=400, detail="Rejection reason is required.")
+        bill.workflow_status = "rejected"
+        bill.approval_status = "rejected"
+        bill.rejected_by_user_id = actor.id
+        bill.rejected_at = now
+        bill.rejection_reason = reason.strip()
+    else:
+        raise HTTPException(status_code=400, detail=f"Unsupported workflow action '{action}'.")
+
+    audit_service.record(
+        db,
+        action=f"vendor_bill.{action}",
+        actor=actor,
+        entity_type="VendorBill",
+        entity_id=bill.id,
+        new_value={"workflow_status": bill.workflow_status, "approval_status": bill.approval_status, "reason": reason},
+        tenant_id=tenant_id,
+    )
+    db.commit()
+    db.refresh(bill)
+    return bill
 

@@ -71,11 +71,41 @@ import {
   Volume2,
   Sparkles,
   RefreshCw,
+  ArrowRightLeft,
+  Layers,
+  BarChart3,
+  Settings,
+  History,
+  LayoutDashboard,
 } from 'lucide-react';
 import PortalModal from '@/app/(portal)/components/PortalModal';
 import { useCameraScanner } from '@/hooks/useCameraScanner';
+import {
+  HubCustodyAndCyclePanel,
+  HubInterHubTransfersTab,
+  HubLineHallsTab,
+  HubCrewShiftsPanel,
+  HubOverviewTab,
+  HubReportsTab,
+  HubSettingsTab,
+  HubHistoryTab,
+} from './HubExtendedTabs';
+import SectionHubAIAssistant, { type HubAISection } from '@/components/hub-agent/SectionHubAIAssistant';
 
-const HUB_STAFF_ROLES = ['pickup_executive', 'driver'];
+const TAB_TO_AI_SECTION: Record<string, HubAISection> = {
+  overview: 'overview',
+  handover: 'handovers',
+  inventory: 'inventory',
+  transfers: 'handovers',
+  line_halls: 'dispatch',
+  dispatched: 'dispatch',
+  staff: 'staff',
+  reports: 'reports',
+  settings: 'overview',
+  history: 'overview',
+};
+
+const HUB_STAFF_ROLES = ['pickup_executive', 'driver', 'sorting_staff', 'dispatch_staff'];
 
 /** Determine live operating shift status based on hours string */
 function getOperatingShiftStatus(hoursStr?: string | null): { isOpen: boolean; label: string } {
@@ -1876,7 +1906,18 @@ export default function HubWorkspace({
   const [allHubs, setAllHubs] = useState<HubOut[]>([]);
 
   // Navigation tab
-  const [activeTab, setActiveTab] = useState<'handover' | 'inventory' | 'dispatched' | 'staff'>('handover');
+  const [activeTab, setActiveTab] = useState<
+    | 'overview'
+    | 'handover'
+    | 'inventory'
+    | 'transfers'
+    | 'line_halls'
+    | 'dispatched'
+    | 'staff'
+    | 'reports'
+    | 'settings'
+    | 'history'
+  >('handover');
 
   // Modals
   const [handoverShipment, setHandoverShipment] = useState<ShipmentAdminOut | null>(null);
@@ -1885,6 +1926,10 @@ export default function HubWorkspace({
   const [showAssignStaff, setShowAssignStaff] = useState(false);
   const [showCreateStaff, setShowCreateStaff] = useState(false);
   const [showCameraScanner, setShowCameraScanner] = useState(false);
+  const [transferStaffMember, setTransferStaffMember] = useState<UserOut | null>(null);
+  const [transferTargetHubId, setTransferTargetHubId] = useState<string>('');
+  const [transferReason, setTransferReason] = useState<string>('');
+  const [transferringStaff, setTransferringStaff] = useState(false);
 
   // Selection states
   const [selectedInventoryIds, setSelectedInventoryIds] = useState<number[]>([]);
@@ -1893,6 +1938,8 @@ export default function HubWorkspace({
 
   // Search & Barcode Scanner
   const [search, setSearch] = useState('');
+  const [queuePage, setQueuePage] = useState(1);
+  const QUEUE_PAGE_SIZE = 50;
 
   // Interactive PIN Code Tester in Coverage Card
   const [testPin, setTestPin] = useState('');
@@ -1983,6 +2030,17 @@ export default function HubWorkspace({
     }
     return list;
   }, [activeTab, handoverQueue, inventoryQueue, dispatchedQueue, search]);
+
+  useEffect(() => {
+    setQueuePage(1);
+  }, [activeTab, search]);
+
+  const totalQueuePages = Math.max(1, Math.ceil(currentList.length / QUEUE_PAGE_SIZE));
+  const paginatedQueue = useMemo(() => {
+    const safePage = Math.min(queuePage, totalQueuePages);
+    const start = (safePage - 1) * QUEUE_PAGE_SIZE;
+    return currentList.slice(start, start + QUEUE_PAGE_SIZE);
+  }, [currentList, queuePage, totalQueuePages]);
 
   const toggleInventorySelect = (id: number) => {
     setSelectedInventoryIds((prev) =>
@@ -2450,7 +2508,22 @@ export default function HubWorkspace({
       <div className="crm-card overflow-hidden">
         <div className="p-3.5 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-3">
           {/* Segmented Tab Pill Selector */}
-          <div role="tablist" className="inline-flex p-1 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl gap-1 overflow-x-auto">
+          <div role="tablist" className="inline-flex p-1 bg-[var(--bg-card)] border border-[var(--border-default)] rounded-xl gap-1 overflow-x-auto max-w-full">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'overview'}
+              onClick={() => setActiveTab('overview')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer shrink-0 ${
+                activeTab === 'overview'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
+              }`}
+            >
+              <LayoutDashboard size={14} />
+              <span>Overview</span>
+            </button>
+
             <button
               type="button"
               role="tab"
@@ -2494,6 +2567,36 @@ export default function HubWorkspace({
             <button
               type="button"
               role="tab"
+              aria-selected={activeTab === 'transfers'}
+              onClick={() => setActiveTab('transfers')}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'transfers'
+                  ? 'bg-cyan-600 text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
+              }`}
+            >
+              <ArrowRightLeft size={14} />
+              <span>Inter-Hub Transfers</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'line_halls'}
+              onClick={() => setActiveTab('line_halls')}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'line_halls'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
+              }`}
+            >
+              <Layers size={14} />
+              <span>Line Halls</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
               aria-selected={activeTab === 'dispatched'}
               onClick={() => setActiveTab('dispatched')}
               className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
@@ -2530,10 +2633,55 @@ export default function HubWorkspace({
                 {staffList.length}
               </span>
             </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'reports'}
+              onClick={() => setActiveTab('reports')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer shrink-0 ${
+                activeTab === 'reports'
+                  ? 'bg-violet-600 text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
+              }`}
+            >
+              <BarChart3 size={14} />
+              <span>Reports</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'settings'}
+              onClick={() => setActiveTab('settings')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer shrink-0 ${
+                activeTab === 'settings'
+                  ? 'bg-amber-700 text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
+              }`}
+            >
+              <Settings size={14} />
+              <span>Settings</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'history'}
+              onClick={() => setActiveTab('history')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer shrink-0 ${
+                activeTab === 'history'
+                  ? 'bg-slate-700 text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
+              }`}
+            >
+              <History size={14} />
+              <span>History</span>
+            </button>
           </div>
 
           {/* Right Action Tools: Barcode Scanner & Search */}
-          {activeTab !== 'staff' && (
+          {!['staff', 'overview', 'reports', 'settings', 'history'].includes(activeTab) && (
             <div className="flex items-center gap-2 flex-wrap">
               {activeTab === 'inventory' && selectedInventoryIds.length > 0 && (
                 <button
@@ -2599,6 +2747,8 @@ export default function HubWorkspace({
           )}
         </div>
 
+        {activeTab === 'overview' && <HubOverviewTab hub={hub} />}
+
         {/* ─────────────────────────────────────────────────────────────────── */}
         {/* TAB 1: PARCEL HANDOVER & INWARD QUEUE                              */}
         {/* ─────────────────────────────────────────────────────────────────── */}
@@ -2663,7 +2813,7 @@ export default function HubWorkspace({
                   </tr>
                 </thead>
                 <tbody>
-                  {currentList.map((s) => {
+                  {paginatedQueue.map((s) => {
                     const hasPhotos = Boolean(s.package_photo_url || s.scale_photo_url);
                     return (
                       <tr key={s.id} className="hover:bg-[var(--bg-surface)]/60 transition-colors">
@@ -2754,11 +2904,43 @@ export default function HubWorkspace({
           </div>
         )}
 
+        {(activeTab === 'handover' || activeTab === 'inventory' || activeTab === 'dispatched') &&
+          currentList.length > QUEUE_PAGE_SIZE && (
+            <div className="flex items-center justify-between px-4 py-2.5 border-t border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold">
+              <span className="text-[var(--text-muted)]">
+                Showing {(queuePage - 1) * QUEUE_PAGE_SIZE + 1}–{Math.min(queuePage * QUEUE_PAGE_SIZE, currentList.length)} of {currentList.length} rows
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={queuePage <= 1}
+                  onClick={() => setQueuePage((p) => Math.max(1, p - 1))}
+                  className="crm-btn-secondary !py-1 !px-2.5 text-xs disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <span className="text-[var(--text-primary)] tabular-nums">
+                  Page {queuePage} / {totalQueuePages}
+                </span>
+                <button
+                  type="button"
+                  disabled={queuePage >= totalQueuePages}
+                  onClick={() => setQueuePage((p) => Math.min(totalQueuePages, p + 1))}
+                  className="crm-btn-secondary !py-1 !px-2.5 text-xs disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+
         {/* ─────────────────────────────────────────────────────────────────── */}
         {/* TAB 2: IN-HUB INVENTORY & DISPATCH CONSOLE                          */}
         {/* ─────────────────────────────────────────────────────────────────── */}
         {activeTab === 'inventory' && (
-          <div className="overflow-x-auto">
+          <div className="space-y-4">
+            <HubCustodyAndCyclePanel hubId={hub.id} onInventoryUpdated={onRefresh} />
+            <div className="overflow-x-auto">
             {currentList.length === 0 ? (
               <div className="py-12 px-6 text-center">
                 <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-3 border border-indigo-500/20">
@@ -2790,7 +2972,7 @@ export default function HubWorkspace({
                   </tr>
                 </thead>
                 <tbody>
-                  {currentList.map((s) => {
+                  {paginatedQueue.map((s) => {
                     const isSelected = selectedInventoryIds.includes(s.id);
                     return (
                       <tr key={s.id} className={isSelected ? 'bg-emerald-500/10' : 'hover:bg-[var(--bg-surface)]/60 transition-colors'}>
@@ -2855,6 +3037,26 @@ export default function HubWorkspace({
                 </tbody>
               </table>
             )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'transfers' && (
+          <div className="p-4">
+            <HubInterHubTransfersTab hubId={hub.id} allHubs={allHubs} onUpdated={onRefresh} />
+          </div>
+        )}
+
+        {activeTab === 'line_halls' && (
+          <div className="p-4">
+            <HubLineHallsTab
+              hubId={hub.id}
+              selectedInventoryIds={selectedInventoryIds}
+              onDispatched={() => {
+                setSelectedInventoryIds([]);
+                onRefresh();
+              }}
+            />
           </div>
         )}
 
@@ -2885,7 +3087,7 @@ export default function HubWorkspace({
                   </tr>
                 </thead>
                 <tbody>
-                  {currentList.map((s) => (
+                  {paginatedQueue.map((s) => (
                     <tr key={s.id} className="hover:bg-[var(--bg-surface)]/60 transition-colors">
                       <td>
                         <div className="font-bold text-[var(--text-primary)] text-sm font-mono">
@@ -2930,6 +3132,36 @@ export default function HubWorkspace({
             )}
           </div>
         )}
+
+        {(activeTab === 'handover' || activeTab === 'inventory' || activeTab === 'dispatched') &&
+          currentList.length > QUEUE_PAGE_SIZE && (
+            <div className="flex items-center justify-between px-4 py-2.5 border-t border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold">
+              <span className="text-[var(--text-muted)]">
+                Showing {(queuePage - 1) * QUEUE_PAGE_SIZE + 1}–{Math.min(queuePage * QUEUE_PAGE_SIZE, currentList.length)} of {currentList.length} rows
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={queuePage <= 1}
+                  onClick={() => setQueuePage((p) => Math.max(1, p - 1))}
+                  className="crm-btn-secondary !py-1 !px-2.5 text-xs disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <span className="text-[var(--text-primary)] tabular-nums">
+                  Page {queuePage} / {totalQueuePages}
+                </span>
+                <button
+                  type="button"
+                  disabled={queuePage >= totalQueuePages}
+                  onClick={() => setQueuePage((p) => Math.min(totalQueuePages, p + 1))}
+                  className="crm-btn-secondary !py-1 !px-2.5 text-xs disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
 
         {/* ─────────────────────────────────────────────────────────────────── */}
         {/* TAB 4: STAFF & RIDER ROSTER                                        */}
@@ -3021,13 +3253,29 @@ export default function HubWorkspace({
                         </td>
                         <td className="text-right">
                           {canManageStaff && (
-                            <button
-                              onClick={() => unassignSingleStaff(s.id)}
-                              title="Remove from hub roster"
-                              className="btn-icon btn-icon--danger"
-                            >
-                              <UserMinus size={14} />
-                            </button>
+                            <div className="inline-flex items-center gap-1">
+                              {allHubs.filter((h) => h.id !== hub.id && h.is_active).length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setTransferStaffMember(s);
+                                    setTransferTargetHubId('');
+                                    setTransferReason('');
+                                  }}
+                                  title="Transfer staff to another hub"
+                                  className="btn-icon"
+                                >
+                                  <ArrowRightLeft size={14} />
+                                </button>
+                              )}
+                              <button
+                                onClick={() => unassignSingleStaff(s.id)}
+                                title="Remove from hub roster"
+                                className="btn-icon btn-icon--danger"
+                              >
+                                <UserMinus size={14} />
+                              </button>
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -3043,8 +3291,25 @@ export default function HubWorkspace({
                 </tbody>
               </table>
             </div>
+            <div className="p-4 border-t border-[var(--border-default)]">
+              <HubCrewShiftsPanel hubId={hub.id} staffList={staffList} canManageStaff={canManageStaff} />
+            </div>
           </div>
         )}
+
+        {activeTab === 'reports' && <HubReportsTab hubId={hub.id} />}
+        {activeTab === 'settings' && (
+          <HubSettingsTab hub={hub} canManage={canManageStaff} onUpdated={onRefresh} />
+        )}
+        {activeTab === 'history' && <HubHistoryTab hubId={hub.id} />}
+        <SectionHubAIAssistant
+          key={`${hub.id}-${TAB_TO_AI_SECTION[activeTab] ?? 'overview'}`}
+          section={TAB_TO_AI_SECTION[activeTab] ?? 'overview'}
+          hubId={hub.id}
+          onActionCompleted={() => {
+            onRefresh();
+          }}
+        />
       </div>
 
       {/* ─────────────────────────────────────────────────────────────────── */}
@@ -3107,6 +3372,81 @@ export default function HubWorkspace({
           onClose={() => setShowCreateStaff(false)}
           onSaved={onRefresh}
         />
+      )}
+
+      {transferStaffMember && (
+        <PortalModal
+          onClose={() => setTransferStaffMember(null)}
+          title={`Transfer ${transferStaffMember.full_name || transferStaffMember.email}`}
+          maxWidth="max-w-md"
+        >
+          <div className="space-y-3 text-xs">
+            <p className="text-[var(--text-secondary)]">
+              Move this crew member cleanly to another active facility in the tenant network.
+            </p>
+            <div>
+              <label className="text-[11px] font-bold uppercase text-[var(--text-secondary)] block mb-1">
+                Destination Hub *
+              </label>
+              <select
+                className="crm-input w-full"
+                value={transferTargetHubId}
+                onChange={(e) => setTransferTargetHubId(e.target.value)}
+              >
+                <option value="">Select destination hub…</option>
+                {allHubs
+                  .filter((h) => h.id !== hub.id && h.is_active)
+                  .map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.name} {h.code ? `(${h.code})` : ''}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-[11px] font-bold uppercase text-[var(--text-secondary)] block mb-1">
+                Transfer Reason
+              </label>
+              <input
+                className="crm-input w-full"
+                value={transferReason}
+                onChange={(e) => setTransferReason(e.target.value)}
+                placeholder="e.g. Shift balancing across regional hubs"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-default)]">
+              <button
+                type="button"
+                onClick={() => setTransferStaffMember(null)}
+                className="crm-btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!transferTargetHubId || transferringStaff}
+                onClick={async () => {
+                  setTransferringStaff(true);
+                  try {
+                    await hubsApi.transferStaff(hub.id, transferStaffMember.id, {
+                      target_hub_id: Number(transferTargetHubId),
+                      reason: transferReason.trim() || undefined,
+                    });
+                    setTransferStaffMember(null);
+                    onRefresh();
+                  } catch (err: unknown) {
+                    setError(err instanceof Error ? err.message : 'Staff transfer failed.');
+                  } finally {
+                    setTransferringStaff(false);
+                  }
+                }}
+                className="crm-btn-primary"
+              >
+                {transferringStaff ? 'Transferring…' : 'Confirm Staff Transfer'}
+              </button>
+            </div>
+          </div>
+        </PortalModal>
       )}
     </div>
   );

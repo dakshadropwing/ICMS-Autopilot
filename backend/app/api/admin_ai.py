@@ -101,6 +101,7 @@ async def chat_admin_ai(
         session_id=req.session_id,
         work_session_id=req.work_session_id,
         idempotency_key=req.idempotency_key,
+        agent_mode=req.agent_mode,
         ip_address=request.client.host if request.client else None,
     )
 

@@ -221,7 +221,7 @@ CANONICAL_PLUGINS: List[PluginDefinition] = [
         icon="Sparkles",
         plugin_type="ai",
         features=[
-            "Master tenant switch for all AI copilots & agents",
+            "Master tenant switch for all AI copilots & Ops & Logistics Agent (/ops-agent)",
             "Per-tenant daily LLM token budget & circuit breaker guards",
             "Mandatory human approval gates on financial & booking writes",
             "Tenant-isolated telemetry & Prometheus AI metrics",
@@ -294,6 +294,7 @@ CANONICAL_PLUGINS: List[PluginDefinition] = [
         icon="Cpu",
         plugin_type="ai",
         features=[
+            "Ops & Logistics Agent (/ops-agent): staff booking, executive roster & IST EOD closure",
             "Ops Concierge unified router for operations & hub teams",
             "Pickup failure analysis & assignment recommendations",
             "Courier vendor SLA compliance & tariff reconciliation copilot",
@@ -309,7 +310,7 @@ CANONICAL_PLUGINS: List[PluginDefinition] = [
             "enable_kyc_review": True,
         },
         requires_setup=False,
-        setup_route="/ai-assistant",
+        setup_route="/ops-agent",
     ),
     PluginDefinition(
         code="AI-FIN",

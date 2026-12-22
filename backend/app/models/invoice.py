@@ -25,16 +25,45 @@ class Invoice(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
-    shipment_id = Column(Integer, ForeignKey("shipments.id"), unique=True, nullable=False, index=True)
+    shipment_id = Column(Integer, ForeignKey("shipments.id"), unique=True, nullable=True, index=True)
+    customer_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    lead_id = Column(Integer, ForeignKey("crm_leads.id"), nullable=True, index=True)
+    quotation_id = Column(Integer, ForeignKey("crm_quotations.id"), nullable=True, index=True)
     invoice_number = Column(String, unique=True, index=True, nullable=False)
+    invoice_type = Column(String(32), default="customs_shipment", nullable=False, index=True)
     invoice_date = Column(Date, default=datetime.date.today, nullable=False)
+    due_date = Column(Date, nullable=True, index=True)
 
-    # Workflow Status & Audit
+    # Workflow Status & Audit (status stays 'draft' | 'confirmed' for legacy gates; workflow_status tracks full lifecycle)
     status = Column(String, default="draft", nullable=False, index=True)  # draft, confirmed
+    workflow_status = Column(String(32), default="draft", nullable=False, index=True)
+    approval_status = Column(String(32), default="pending", nullable=False)
+    payment_status = Column(String(32), default="unpaid", nullable=False, index=True)
     confirmed_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     confirmed_at = Column(DateTime, nullable=True)
+    reviewed_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    approved_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    approved_at = Column(DateTime, nullable=True)
+    rejected_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    rejected_at = Column(DateTime, nullable=True)
+    rejection_reason = Column(Text, nullable=True)
+    correction_notes = Column(Text, nullable=True)
+    sent_at = Column(DateTime, nullable=True)
+    version = Column(Integer, default=1, nullable=False)
+    parent_invoice_id = Column(Integer, ForeignKey("invoices.id"), nullable=True)
     last_edited_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     last_edited_at = Column(DateTime, nullable=True)
+
+    # Customer & Service Metadata
+    customer_name = Column(String(200), nullable=True)
+    customer_email = Column(String(200), nullable=True)
+    customer_phone = Column(String(64), nullable=True)
+    service_description = Column(Text, nullable=True)
+    origin = Column(String(160), nullable=True)
+    destination = Column(String(160), nullable=True)
+    carrier_code = Column(String(64), nullable=True)
+    carrier_service = Column(String(120), nullable=True)
 
     # Shipper / Exporter Details
     shipper_name = Column(String, nullable=False)
@@ -59,9 +88,20 @@ class Invoice(Base):
     items_json = Column(Text, nullable=False, default="[]")
 
     # Financial Totals
+    subtotal = Column(Float, default=0.0, nullable=False)
+    tax_rate = Column(Float, default=18.0, nullable=False)
+    tax_amount = Column(Float, default=0.0, nullable=False)
+    additional_charges = Column(Float, default=0.0, nullable=False)
+    discount_amount = Column(Float, default=0.0, nullable=False)
     grand_total = Column(Float, default=0.0, nullable=False)
+    paid_amount = Column(Float, default=0.0, nullable=False)
+    outstanding_amount = Column(Float, default=0.0, nullable=False)
     amount_in_words = Column(String, nullable=True)
     currency = Column(String, default="INR", nullable=False)
+    payment_terms = Column(String(160), nullable=True)
+    commercial_conditions = Column(Text, nullable=True)
+    bank_details = Column(Text, nullable=True)
+    notes = Column(Text, nullable=True)
 
     # Declarations & Signatures
     declaration_statement = Column(
@@ -76,6 +116,22 @@ class Invoice(Base):
 
     # Relationships
     shipment = relationship("Shipment", backref="invoice_record")
+    customer = relationship("User", foreign_keys=[customer_id])
     confirmed_by = relationship("User", foreign_keys=[confirmed_by_id])
     last_edited_by = relationship("User", foreign_keys=[last_edited_by_id])
     tenant = relationship("Tenant")
+
+
+class InvoiceRevision(Base):
+    __tablename__ = "invoice_revisions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    invoice_id = Column(Integer, ForeignKey("invoices.id", ondelete="CASCADE"), nullable=False, index=True)
+    version = Column(Integer, nullable=False, default=1)
+    workflow_status = Column(String(32), nullable=False)
+    snapshot_json = Column(Text, nullable=False)
+    change_summary = Column(Text, nullable=True)
+    actor_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    actor_email = Column(String(200), nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)

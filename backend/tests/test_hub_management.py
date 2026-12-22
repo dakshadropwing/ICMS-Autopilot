@@ -426,10 +426,19 @@ def test_hub_merge_functionality(client, make_user, db):
 
     shipment = _create_test_shipment(db, admin_u.tenant_id, "UNX-MERGE-01", hub_id=hub_a["id"])
 
-    # Merge Hub A into Hub B
+    # Preview + Merge Hub A into Hub B with explicit confirmation token
+    prev_resp = client.post(
+        f"/api/hubs/{hub_a['id']}/merge/preview",
+        json={"target_hub_id": hub_b["id"]},
+        headers=admin["headers"],
+    )
+    assert prev_resp.status_code == 200, prev_resp.text
+    conf_tok = prev_resp.json()["confirmation_token"]
+    assert conf_tok
+
     merge_resp = client.post(
         f"/api/hubs/{hub_a['id']}/merge",
-        json={"target_hub_id": hub_b["id"]},
+        json={"target_hub_id": hub_b["id"], "confirmation_token": conf_tok},
         headers=admin["headers"],
     )
     assert merge_resp.status_code == 200, merge_resp.text

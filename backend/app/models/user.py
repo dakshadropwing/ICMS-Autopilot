@@ -46,9 +46,42 @@ class User(Base):
     credit_expiry = Column(DateTime, nullable=True)
     is_credit_approved = Column(Boolean, default=False, nullable=False)
 
+    # CRM B2B Customer Profile
+    company_name = Column(String(255), nullable=True)
+    business_type = Column(String(64), nullable=True)
+    industry = Column(String(120), nullable=True)
+    city = Column(String(120), nullable=True)
+    state = Column(String(120), nullable=True)
+    country = Column(String(120), nullable=True)
+    address = Column(String, nullable=True)
+    billing_info = Column(String, nullable=True)
+    business_requirements = Column(String, nullable=True)
+    customer_preferences = Column(String, nullable=True)
+    commercial_terms = Column(String, nullable=True)
+    internal_notes = Column(String, nullable=True)
+    account_manager_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    customer_status = Column(String(32), default="active", nullable=False)
+
+    # Staff Management Prompt 2 employment & org fields
+    employee_code = Column(String(50), nullable=True, index=True)
+    department = Column(String(80), nullable=True)
+    designation = Column(String(100), nullable=True)
+    employment_type = Column(String(40), nullable=True, default="full_time")  # full_time | part_time | contract | intern
+    employment_status = Column(String(32), nullable=True, default="active", index=True)  # active | inactive | pending_onboarding | suspended | archived
+    joining_date = Column(DateTime, nullable=True)
+    reporting_manager_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    profile_image_url = Column(String(500), nullable=True)
+    identification_ref = Column(String(120), nullable=True)
+    archived_at = Column(DateTime, nullable=True)
+    suspended_reason = Column(String(500), nullable=True)
+    last_active_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow, nullable=True)
+
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
     tenant = relationship("Tenant", back_populates="users", foreign_keys=[tenant_id])
+    account_manager = relationship("User", remote_side=[id], foreign_keys=[account_manager_id])
+    reporting_manager = relationship("User", remote_side=[id], foreign_keys=[reporting_manager_id])
     shipments = relationship("Shipment", back_populates="customer", foreign_keys="Shipment.customer_id")
     addresses = relationship("Address", back_populates="user")
     kyc_documents = relationship("KYCDocument", back_populates="user",

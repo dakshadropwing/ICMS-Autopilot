@@ -7,10 +7,12 @@ export const STAGE_ORDER = [
   'New',
   'Contacted',
   'Qualified',
+  'Proposal Required',
   'Requirement Identified',
   'Quotation Sent',
   'Negotiation',
   'Won',
+  'Converted',
   'Lost',
 ];
 
@@ -19,7 +21,8 @@ export const stageRank = (stage: string) => {
   return i === -1 ? STAGE_ORDER.length : i;
 };
 
-export const isConverted = (lead: CRMLead) => lead.status === 'converted' || lead.pipeline_stage === 'Won';
+export const isConverted = (lead: CRMLead) =>
+  lead.status === 'converted' || lead.pipeline_stage === 'Won' || lead.pipeline_stage === 'Converted';
 
 /* ── Formatting ─────────────────────────────────────────────────────────── */
 

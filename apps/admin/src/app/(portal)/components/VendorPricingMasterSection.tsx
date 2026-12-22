@@ -21,6 +21,9 @@ import RatesAndZonesPanel from './pricing/RatesAndZonesPanel';
 import PricingRulesPanel, { PricingRulesChip } from './pricing/PricingRulesPanel';
 import ImportPanel from './pricing/ImportPanel';
 import LiveRateTestBench from './pricing/LiveRateTestBench';
+import RateCalculatorWorkspace from './pricing/RateCalculatorWorkspace';
+import RateDirectoryPanel from './pricing/RateDirectoryPanel';
+import RateSheetImporterWorkspace from './pricing/RateSheetImporterWorkspace';
 import CourierLogo from '@/components/CourierLogo';
 import {
   PricingKpiStrip,
@@ -707,6 +710,10 @@ export default function VendorPricingMasterSection({
 
         {/* Tab 2: Dedicated Live Rate Calculator Workspace */}
         <div className={activeTab === 'calculator' ? 'block space-y-6' : 'hidden'}>
+          <RateCalculatorWorkspace
+            partners={partners}
+            activePartnerCode={activePartnerCode}
+          />
           <EmbeddedRateSandboxPanel
             partners={partners}
             activePartnerCode={activePartnerCode}
@@ -714,8 +721,15 @@ export default function VendorPricingMasterSection({
           />
         </div>
 
-        {/* Tab 2: Rates & Zones */}
-        <div className={activeTab === 'rates' ? 'block' : 'hidden'}>
+        {/* Tab 3: Carrier Rates, Zones & Multi-Mode Directory */}
+        <div className={activeTab === 'rates' ? 'block space-y-6' : 'hidden'}>
+          <RateDirectoryPanel
+            partners={partners}
+            onRatesChanged={() => {
+              loadInitialData();
+              loadPartnerTables();
+            }}
+          />
           {activePartner ? (
             <RatesAndZonesPanel
               partner={activePartner}
@@ -746,7 +760,7 @@ export default function VendorPricingMasterSection({
           )}
         </div>
 
-        {/* Tab 3: Pricing Rules */}
+        {/* Tab 4: Pricing Rules & Automation */}
         <div className={activeTab === 'rules' ? 'block' : 'hidden'}>
           {activePartner ? (
             <PricingRulesPanel
@@ -759,8 +773,16 @@ export default function VendorPricingMasterSection({
           ) : null}
         </div>
 
-        {/* Tab 4: AI Import (Textract) */}
-        <div className={activeTab === 'import' ? 'block' : 'hidden'}>
+        {/* Tab 5: Rate Sheet Importer, Versioning & Textract Extractor */}
+        <div className={activeTab === 'import' ? 'block space-y-6' : 'hidden'}>
+          <RateSheetImporterWorkspace
+            partners={partners}
+            defaultCarrierCode={activePartner?.code || 'DHL'}
+            onImported={() => {
+              loadInitialData();
+              loadPartnerTables();
+            }}
+          />
           {activePartner ? (
             <ImportPanel
               partner={activePartner}
